@@ -21,6 +21,13 @@ export type InputAction =
   | 'emp'
   | 'pause'
   | 'alt'
+  | 'slot1'
+  | 'slot2'
+  | 'slot3'
+  | 'slot4'
+  | 'lastWeapon'
+  | 'weaponNext'
+  | 'weaponPrev'
   | 'fire'
   | 'turnL'
   | 'turnR'
@@ -65,7 +72,11 @@ export const DEFAULT_KEY_CODE_TO_ACTION: Readonly<Record<string, InputAction>> =
   KeyT: 'emp',
   Escape: 'pause',
   KeyP: 'pause',
-  KeyQ: 'alt',
+  KeyQ: 'lastWeapon',
+  Digit1: 'slot1',
+  Digit2: 'slot2',
+  Digit3: 'slot3',
+  Digit4: 'slot4',
   Enter: 'fire',
   NumpadEnter: 'fire',
   ArrowLeft: 'turnL',

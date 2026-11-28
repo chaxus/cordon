@@ -20,7 +20,8 @@ const zhCN: Record<MessageKey, string> = {
   'ui.gpuLost': '显卡设备停止响应（{reason}），请刷新页面继续游戏。',
   'ui.close': '关闭',
   'ui.controls': '操作说明',
-  'ui.controlsNote': '若无法锁定鼠标，按住键位拖动环视（左键兼开火，右键兼瞄准）。方向键或 <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> 转向，<kbd>Enter</kbd> 开火。',
+  'ui.controlsNote':
+    '若无法锁定鼠标，按住键位拖动环视（左键兼开火，右键兼瞄准）。方向键或 <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> 转向，<kbd>Enter</kbd> 开火。',
   'ui.crouch': '下蹲',
   'ui.cutRelay': '互动',
   'ui.dead': '信号中断',
@@ -36,7 +37,8 @@ const zhCN: Record<MessageKey, string> = {
   'ui.fov': '视野',
   'ui.fsUnavailable': '当前环境无法全屏',
   'ui.gamepad': '手柄',
-  'ui.gamepadNote': '摇杆移动与视角 · RT 开火 · LT 瞄准 · A 跳 · B 蹲 · X 换弹 · Y 互动 · L3 冲刺 · Start 暂停。',
+  'ui.gamepadNote':
+    '摇杆移动与视角 · RT 开火 · LT 瞄准 · A 跳 · B 蹲 · X 换弹 · Y 互动 · L3 冲刺 · Start 暂停。',
   'ui.graphics': '画质',
   'ui.invertY': '反转 Y 轴',
   'ui.highContrast': '高对比 HUD',
@@ -182,6 +184,7 @@ const zhCN: Record<MessageKey, string> = {
   'ui.fireMode': '射击模式',
   'ui.fireAuto': '全自动',
   'ui.fireSemi': '半自动',
+  'ui.firePump': '泵动',
   'ui.lookMouse': '鼠标',
   'ui.fireLmb': '鼠标左键',
   'ui.aimRmb': '鼠标右键',
@@ -294,7 +297,8 @@ const zhCN: Record<MessageKey, string> = {
   'ui.locNote.office': '访客登记 — 最后一条 22:14。没有签名。',
   'ui.locNote.railyard': '值班记录 19:02 — 末班车停在信号机前。班组已遣散。',
   'ui.hudRelays.berth4': '电源',
-  'ui.radioIntro.berth4': '最后一段。北头有根桅杆还在给它们下命令。先去库棚和堆场把电断了，再把它放倒。',
+  'ui.radioIntro.berth4':
+    '最后一段。北头有根桅杆还在给它们下命令。先去库棚和堆场把电断了，再把它放倒。',
   'ui.radioAll.berth4': '倒了。所有机器都转向你了。2 号梯。快跑。',
   'ui.objCutThree.berth4': '切断两路电源',
   'ui.objCutLast.berth4': '切断最后一路电源',
@@ -318,7 +322,8 @@ const zhCN: Record<MessageKey, string> = {
   'ui.chat.dead': '承包人倒下了。联络人，完毕。',
   'ui.radioDone': '你出来了。合同到此为止。',
   'ui.modeTouch': '已启用触控',
-  'ui.modeDrag': '无法锁定鼠标——移动鼠标环视，停在屏幕边缘可持续转向 · 点击开火 · 方向键或 IJKL 亦可转向',
+  'ui.modeDrag':
+    '无法锁定鼠标——移动鼠标环视，停在屏幕边缘可持续转向 · 点击开火 · 方向键或 IJKL 亦可转向',
   'ui.modeLocked': '鼠标已锁定 · Esc 释放',
   'ui.modeClick': '点击画面以锁定鼠标',
   'ui.failedStart': '启动失败',

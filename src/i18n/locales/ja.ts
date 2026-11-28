@@ -80,7 +80,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.compassW': '西',
   'ui.contactWarn': '接触 — {dir}',
   'ui.controls': '操作',
-  'ui.controlsNote': 'ブラウザがマウスを捕捉できない場合は、ボタンを押しながらドラッグで視点操作（左クリックは射撃、右クリックは照準も兼ねる）。矢印キーまたは <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> で旋回、<kbd>Enter</kbd> で射撃。',
+  'ui.controlsNote':
+    'ブラウザがマウスを捕捉できない場合は、ボタンを押しながらドラッグで視点操作（左クリックは射撃、右クリックは照準も兼ねる）。矢印キーまたは <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> で旋回、<kbd>Enter</kbd> で射撃。',
   'ui.crouch': 'しゃがみ',
   'ui.crouchKeys': 'C または Ctrl',
   'ui.cutHoldE': 'E を長押し',
@@ -115,11 +116,13 @@ const catalog: Record<MessageKey, string> = {
   'ui.fireAuto': 'フルオート',
   'ui.fireLmb': '左クリック',
   'ui.fireMode': '射撃モード',
+  'ui.firePump': 'ポンプ',
   'ui.fireSemi': 'セミオート',
   'ui.fov': '視野角',
   'ui.fsUnavailable': 'ここではフルスクリーンを使えません',
   'ui.gamepad': 'ゲームパッド',
-  'ui.gamepadNote': 'スティックで移動と視点 · RT 射撃 · LT 照準 · A ジャンプ · B しゃがみ · X リロード · Y 使用 · L3 ダッシュ · Start 一時停止。',
+  'ui.gamepadNote':
+    'スティックで移動と視点 · RT 射撃 · LT 照準 · A ジャンプ · B しゃがみ · X リロード · Y 使用 · L3 ダッシュ · Start 一時停止。',
   'ui.gear.ap_rounds': '徹甲弾',
   'ui.gear.extra_mag': '予備マガジン',
   'ui.gear.launcher': 'アンダーバレルランチャー',
@@ -132,7 +135,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.gearDesc.med_pouch': '最大体力 +20',
   'ui.gearDesc.steady_grip': '弾散らばり 15% 縮小',
   'ui.gearDesc.suppressor': '銃声が遠方の敵を呼ばなくなる；ダメージ −10%',
-  'ui.gpuLost': 'グラフィックデバイスが応答を停止しました（{reason}）。続行するにはページを再読み込みしてください。',
+  'ui.gpuLost':
+    'グラフィックデバイスが応答を停止しました（{reason}）。続行するにはページを再読み込みしてください。',
   'ui.gradeDamage': '被弾',
   'ui.gradeStealth': 'ステルス',
   'ui.graphics': '画質',
@@ -181,7 +185,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mastSpotted': 'サーチライトに捕捉された',
   'ui.melee': '近接',
   'ui.modeClick': '画面をクリックしてマウスを捕捉',
-  'ui.modeDrag': 'マウス捕捉不可 — マウスを動かして視点操作、画面端で止めると旋回継続 · クリックで射撃 · 矢印または IJKL でも旋回',
+  'ui.modeDrag':
+    'マウス捕捉不可 — マウスを動かして視点操作、画面端で止めると旋回継続 · クリックで射撃 · 矢印または IJKL でも旋回',
   'ui.modeLocked': 'マウス捕捉中 — Esc で解除',
   'ui.modeTouch': 'タッチ操作が有効',
   'ui.move': '移動',
@@ -193,7 +198,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mutations': '変異',
   'ui.newChallenges': 'チャレンジ完了',
   'ui.newRecord': '新記録',
-  'ui.note': '画面・機械・音はすべてブラウザ内で生成されます。画像・モデル・音声のダウンロードはありません。',
+  'ui.note':
+    '画面・機械・音はすべてブラウザ内で生成されます。画像・モデル・音声のダウンロードはありません。',
   'ui.objBoat': 'ボートへ向かえ',
   'ui.objBoat.berth4': '出港前にボートへ到達せよ',
   'ui.objBoat.railyard': 'ゲートを通り抜けろ',
@@ -222,8 +228,10 @@ const catalog: Record<MessageKey, string> = {
   'ui.pressureCalm': 'Calm',
   'ui.pressureHot': 'Hot',
   'ui.pressureStandard': 'Standard',
-  'ui.qnoteAuto': 'この端末向けに画質を選びました（{quality}）。フレームレートが厳しいときは下げてください。',
-  'ui.qnoteManual': '画質変更は即時反映されます。影と反射の再構築に少し時間がかかることがあります。',
+  'ui.qnoteAuto':
+    'この端末向けに画質を選びました（{quality}）。フレームレートが厳しいときは下げてください。',
+  'ui.qnoteManual':
+    '画質変更は即時反映されます。影と反射の再構築に少し時間がかかることがあります。',
   'ui.qualityDefault': 'デフォルト',
   'ui.qualityHigh': '高',
   'ui.qualityLow': '低',
@@ -244,10 +252,14 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioDone': '出た。これで契約終了だ。',
   'ui.radioHold': 'その場を死守せよ。',
   'ui.radioHold.railyard': 'カード受理。ゲートが立ち上がるまで四十秒——パネルから離れるな。',
-  'ui.radioIntro': '最後の区間だ。桟橋にはまだ3基のビーコンが機械を呼び寄せている。止めろ、それからボートへ。',
-  'ui.radioIntro.berth4': '最後の区間だ。北端のマストがまだ命令を流している。電源を切れ——倉庫、スタック——それからマストを倒せ。',
-  'ui.radioIntro.office': 'オフィス街区だ。ビーコンは3基——高い棟の最上階、西側オフィス、ガレージ。誰かが明かりを消し忘れた。',
-  'ui.radioIntro.railyard': '入れた。配車事務所——ゲートカードはまだキャビネットにあるはずだ。誰も取りに戻っていない。',
+  'ui.radioIntro':
+    '最後の区間だ。桟橋にはまだ3基のビーコンが機械を呼び寄せている。止めろ、それからボートへ。',
+  'ui.radioIntro.berth4':
+    '最後の区間だ。北端のマストがまだ命令を流している。電源を切れ——倉庫、スタック——それからマストを倒せ。',
+  'ui.radioIntro.office':
+    'オフィス街区だ。ビーコンは3基——高い棟の最上階、西側オフィス、ガレージ。誰かが明かりを消し忘れた。',
+  'ui.radioIntro.railyard':
+    '入れた。配車事務所——ゲートカードはまだキャビネットにあるはずだ。誰も取りに戻っていない。',
   'ui.radioLow': '重傷だ。鋼の陰に潜り、息を整えろ。',
   'ui.radioMast': '両系統ダウン。マストが開いた——コア3つ、北端だ。光の中に入るな。',
   'ui.radioVoice': '無線ボイス',

@@ -182,6 +182,9 @@ interface AudioEvent {
   pos?: unknown;
   point?: unknown;
   enemy?: unknown;
+  shotPitch?: unknown;
+  shotGain?: unknown;
+  reloadPitch?: unknown;
   part?: unknown;
   from?: unknown;
   dir?: unknown;
@@ -1239,12 +1242,13 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   };
   ln(GameEvents.WeaponFire, (fireEv: AudioEvent): void => {
     shotVariant = (shotVariant + 1) & 3;
-    // Suppressor: A little suffocated, a little light.
+    const pitch = typeof fireEv.shotPitch === 'number' ? fireEv.shotPitch : 1;
+    const gain = typeof fireEv.shotGain === 'number' ? fireEv.shotGain : 1;
     playOneShot(
       'rifle_shot',
       fireEv.suppressed
-        ? { variant: shotVariant, gain: 0.35, pitch: 0.8, jitter: 0.012 }
-        : { variant: shotVariant, gain: 1, jitter: 0.012 },
+        ? { variant: shotVariant, gain: 0.35 * gain, pitch: 0.8 * pitch, jitter: 0.012 }
+        : { variant: shotVariant, gain, pitch, jitter: 0.012 },
     );
     const te = audioCtx.currentTime;
     lastShotTime = te;
@@ -1258,22 +1262,22 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   });
   ln(GameEvents.WeaponDry, (): boolean => playOneShot('rifle_dry', { gain: 0.9 }));
   ln(GameEvents.WeaponReload, (te: AudioEvent): void => {
+    const pitch = typeof te.reloadPitch === 'number' ? te.reloadPitch : 1;
     if (te.phase === 'magout') {
-      playOneShot('reload_magout');
-    } else {
-      if (te.phase === 'magin') {
-        playOneShot('reload_magin');
-      } else {
-        if (te.phase === 'bolt') {
-          playOneShot('reload_bolt');
-        } else {
-          if (te.phase === 'start') {
-            playOneShot('jump', { gain: 0.5, pitch: 1.3 });
-          }
-        }
-      }
+      playOneShot('reload_magout', { pitch });
+    } else if (te.phase === 'magin') {
+      playOneShot('reload_magin', { pitch });
+    } else if (te.phase === 'bolt') {
+      playOneShot('reload_bolt', { pitch });
+    } else if (te.phase === 'start') {
+      playOneShot('jump', { gain: 0.5, pitch: 1.3 * pitch });
     }
   });
+  ln(GameEvents.WeaponEquip, (te: AudioEvent): boolean =>
+    te.phase === 'draw'
+      ? playOneShot('reload_bolt', { gain: 0.35, pitch: 1.25 })
+      : playOneShot('jump', { gain: 0.3, pitch: 1.05 }),
+  );
   // Ammunition picked up: metal sound on cartridges; medical kit: soft on buttons
   ln(GameEvents.Pickup, (te: AudioEvent): boolean =>
     te.kind === 'med'

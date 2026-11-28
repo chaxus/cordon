@@ -80,7 +80,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.compassW': '서',
   'ui.contactWarn': '접촉 — {dir}',
   'ui.controls': '조작',
-  'ui.controlsNote': '브라우저가 마우스를 잠그지 않으면 버튼을 누른 채 드래그해 시야를 돌리세요(좌클릭은 사격, 우클릭은 조준). 방향키 또는 <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>로 회전, <kbd>Enter</kbd>로 사격.',
+  'ui.controlsNote':
+    '브라우저가 마우스를 잠그지 않으면 버튼을 누른 채 드래그해 시야를 돌리세요(좌클릭은 사격, 우클릭은 조준). 방향키 또는 <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd>로 회전, <kbd>Enter</kbd>로 사격.',
   'ui.crouch': '앉기',
   'ui.crouchKeys': 'C 또는 Ctrl',
   'ui.cutHoldE': 'E 길게',
@@ -115,11 +116,13 @@ const catalog: Record<MessageKey, string> = {
   'ui.fireAuto': 'AUTO',
   'ui.fireLmb': '왼쪽 버튼',
   'ui.fireMode': '사격 모드',
+  'ui.firePump': '펌프',
   'ui.fireSemi': 'SEMI',
   'ui.fov': '시야각',
   'ui.fsUnavailable': '여기서는 전체 화면을 쓸 수 없습니다',
   'ui.gamepad': '게임패드',
-  'ui.gamepadNote': '스틱으로 이동·시야 · RT 사격 · LT 조준 · A 점프 · B 앉기 · X 재장전 · Y 사용 · L3 질주 · Start 일시정지.',
+  'ui.gamepadNote':
+    '스틱으로 이동·시야 · RT 사격 · LT 조준 · A 점프 · B 앉기 · X 재장전 · Y 사용 · L3 질주 · Start 일시정지.',
   'ui.gear.ap_rounds': '철갑탄',
   'ui.gear.extra_mag': '여분 탄창',
   'ui.gear.launcher': '언더배럴 런처',
@@ -181,7 +184,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mastSpotted': '서치라이트가 너를 잡았다',
   'ui.melee': '근접',
   'ui.modeClick': '화면을 클릭해 마우스를 잠그세요',
-  'ui.modeDrag': '마우스 잠금 불가 — 마우스를 움직여 시야, 화면 가장자리에 두면 계속 회전 · 클릭 사격 · 방향키 또는 IJKL도 회전',
+  'ui.modeDrag':
+    '마우스 잠금 불가 — 마우스를 움직여 시야, 화면 가장자리에 두면 계속 회전 · 클릭 사격 · 방향키 또는 IJKL도 회전',
   'ui.modeLocked': '마우스 잠김 — Esc로 해제',
   'ui.modeTouch': '터치 조작 활성',
   'ui.move': '이동',
@@ -193,7 +197,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mutations': '변이',
   'ui.newChallenges': '도전 완료',
   'ui.newRecord': '신기록',
-  'ui.note': '모든 표면·기계·사운드는 브라우저에서 생성됩니다. 이미지, 모델, 오디오는 다운로드되지 않습니다.',
+  'ui.note':
+    '모든 표면·기계·사운드는 브라우저에서 생성됩니다. 이미지, 모델, 오디오는 다운로드되지 않습니다.',
   'ui.objBoat': '런치로 이동',
   'ui.objBoat.berth4': '출항 전에 런치에 도달',
   'ui.objBoat.railyard': '게이트를 통과',
@@ -218,7 +223,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': '작전 보류',
   'ui.pickup.ammo': '+{amount} 탄약',
   'ui.pickup.med': '+{amount} 체력',
-  'ui.premise': '코든 안에서 기계들은 마지막으로 받은 명령을 그대로 수행 중이다. 빠져나갈 길을 찾아라.',
+  'ui.premise':
+    '코든 안에서 기계들은 마지막으로 받은 명령을 그대로 수행 중이다. 빠져나갈 길을 찾아라.',
   'ui.pressureCalm': '평온',
   'ui.pressureHot': 'Hot',
   'ui.pressureStandard': '표준',
@@ -245,9 +251,12 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioHold': '위치 사수.',
   'ui.radioHold.railyard': '카드 인식됐다. 게이트가 올라가는 데 사십 초 — 패널에 붙어 있어.',
   'ui.radioIntro': '마지막 구간이다. 비콘 세 개가 아직 기계를 부두로 부르고 있어. 끄고, 런치로.',
-  'ui.radioIntro.berth4': '마지막 구간이다. 북쪽 끝 마스트가 아직 명령을 내리고 있어. 전력부터 끊어 — 창고, 적치장 — 그리고 쓰러뜨려.',
-  'ui.radioIntro.office': '사무실 블록이다. 비콘 셋 — 높은 건물 최상층, 서쪽 사무실, 차고. 누가 불을 켜 놓고 갔어.',
-  'ui.radioIntro.railyard': '들어왔다. 배차실 — 게이트 카드는 아직 캐비닛에 있을 거야. 아무도 안 찾으러 왔어.',
+  'ui.radioIntro.berth4':
+    '마지막 구간이다. 북쪽 끝 마스트가 아직 명령을 내리고 있어. 전력부터 끊어 — 창고, 적치장 — 그리고 쓰러뜨려.',
+  'ui.radioIntro.office':
+    '사무실 블록이다. 비콘 셋 — 높은 건물 최상층, 서쪽 사무실, 차고. 누가 불을 켜 놓고 갔어.',
+  'ui.radioIntro.railyard':
+    '들어왔다. 배차실 — 게이트 카드는 아직 캐비닛에 있을 거야. 아무도 안 찾으러 왔어.',
   'ui.radioLow': '크게 맞았다. 강철 뒤로 숨고 숨 고르자.',
   'ui.radioMast': '둘 다 끊었다. 마스트가 열린다 — 코어 셋, 북쪽 끝. 빛 속에 서지 마.',
   'ui.radioVoice': '무전 음성',

@@ -80,7 +80,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.compassW': 'OESTE',
   'ui.contactWarn': 'Contacto — {dir}',
   'ui.controls': 'Controles',
-  'ui.controlsNote': 'Si el navegador no captura el ratón, mantén pulsado un botón y arrastra para mirar (el izquierdo también dispara, el derecho también apunta). Las flechas o <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> giran, <kbd>Enter</kbd> dispara.',
+  'ui.controlsNote':
+    'Si el navegador no captura el ratón, mantén pulsado un botón y arrastra para mirar (el izquierdo también dispara, el derecho también apunta). Las flechas o <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> giran, <kbd>Enter</kbd> dispara.',
   'ui.crouch': 'Agacharse',
   'ui.crouchKeys': 'C o Ctrl',
   'ui.cutHoldE': 'Mantén E',
@@ -115,11 +116,13 @@ const catalog: Record<MessageKey, string> = {
   'ui.fireAuto': 'AUTO',
   'ui.fireLmb': 'Botón izquierdo',
   'ui.fireMode': 'Modo de fuego',
+  'ui.firePump': 'BOMBA',
   'ui.fireSemi': 'SEMI',
   'ui.fov': 'Campo de visión',
   'ui.fsUnavailable': 'Pantalla completa no disponible aquí',
   'ui.gamepad': 'Mando',
-  'ui.gamepadNote': 'Sticks mueven y miran · RT disparar · LT apuntar · A saltar · B agacharse · X recargar · Y usar · L3 sprint · Start pausa.',
+  'ui.gamepadNote':
+    'Sticks mueven y miran · RT disparar · LT apuntar · A saltar · B agacharse · X recargar · Y usar · L3 sprint · Start pausa.',
   'ui.gear.ap_rounds': 'Munición AP',
   'ui.gear.extra_mag': 'Cargador extra',
   'ui.gear.launcher': 'Lanzagranadas bajo el cañón',
@@ -132,7 +135,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.gearDesc.med_pouch': '+20 de salud máxima',
   'ui.gearDesc.steady_grip': '15% menos de dispersión',
   'ui.gearDesc.suppressor': 'Los disparos dejan de atraer enemigos lejanos; 10% menos de daño',
-  'ui.gpuLost': 'El dispositivo gráfico dejó de responder ({reason}). Recarga la página para seguir jugando.',
+  'ui.gpuLost':
+    'El dispositivo gráfico dejó de responder ({reason}). Recarga la página para seguir jugando.',
   'ui.gradeDamage': 'Daño',
   'ui.gradeStealth': 'Sigilo',
   'ui.graphics': 'Calidad gráfica',
@@ -163,9 +167,11 @@ const catalog: Record<MessageKey, string> = {
   'ui.licences': 'Licencias de código abierto',
   'ui.loadout': 'Equipo inicial',
   'ui.loadoutNote': 'El equipo no se usa en la partida diaria.',
-  'ui.locNote': 'REGISTRO DE MAREA 05:31 — lancha retenida en escalera 2. Tripulación sin respuesta.',
+  'ui.locNote':
+    'REGISTRO DE MAREA 05:31 — lancha retenida en escalera 2. Tripulación sin respuesta.',
   'ui.locNote.office': 'LIBRO DE VISITAS — última entrada 22:14. Sin firma.',
-  'ui.locNote.railyard': 'DIARIO DE TURNO 19:02 — último tren retenido en la señal. Tripulación enviada a casa.',
+  'ui.locNote.railyard':
+    'DIARIO DE TURNO 19:02 — último tren retenido en la señal. Tripulación enviada a casa.',
   'ui.locSub': 'Contract 0417 — uno solo, sin refuerzos',
   'ui.locTitle': 'North Basin · Pier 9 · 05:42',
   'ui.locTitle.office': 'North Basin · Harbour Office · 05:10',
@@ -181,7 +187,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mastSpotted': 'El foco te tiene',
   'ui.melee': 'Cuerpo a cuerpo',
   'ui.modeClick': 'Haz clic en la vista para capturar el ratón',
-  'ui.modeDrag': 'Captura de ratón no disponible — mueve el ratón para mirar, detenlo en el borde de la pantalla para seguir girando · clic dispara · flechas o IJKL también giran',
+  'ui.modeDrag':
+    'Captura de ratón no disponible — mueve el ratón para mirar, detenlo en el borde de la pantalla para seguir girando · clic dispara · flechas o IJKL también giran',
   'ui.modeLocked': 'Ratón capturado — Esc lo libera',
   'ui.modeTouch': 'Controles táctiles activos',
   'ui.move': 'Moverse',
@@ -193,7 +200,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mutations': 'Mutaciones',
   'ui.newChallenges': 'Desafíos completados',
   'ui.newRecord': 'Nuevo récord',
-  'ui.note': 'Cada superficie, máquina y sonido se genera en tu navegador. No se descargan imágenes, modelos ni audio.',
+  'ui.note':
+    'Cada superficie, máquina y sonido se genera en tu navegador. No se descargan imágenes, modelos ni audio.',
   'ui.objBoat': 'Llega a la lancha',
   'ui.objBoat.berth4': 'Llega a la lancha antes de que zarpe',
   'ui.objBoat.railyard': 'Pasa por la puerta',
@@ -218,12 +226,15 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Operación en espera',
   'ui.pickup.ammo': '+{amount} balas',
   'ui.pickup.med': '+{amount} salud',
-  'ui.premise': 'Dentro del cordón, las máquinas siguen la última orden que recibieron. Encuentra una salida.',
+  'ui.premise':
+    'Dentro del cordón, las máquinas siguen la última orden que recibieron. Encuentra una salida.',
   'ui.pressureCalm': 'Calm',
   'ui.pressureHot': 'Hot',
   'ui.pressureStandard': 'Standard',
-  'ui.qnoteAuto': 'La calidad se eligió para este dispositivo ({quality}). Bájala si el frame rate se resiente.',
-  'ui.qnoteManual': 'Los cambios de calidad se aplican al momento; las sombras y los reflejos pueden tardar un poco en reconstruirse.',
+  'ui.qnoteAuto':
+    'La calidad se eligió para este dispositivo ({quality}). Bájala si el frame rate se resiente.',
+  'ui.qnoteManual':
+    'Los cambios de calidad se aplican al momento; las sombras y los reflejos pueden tardar un poco en reconstruirse.',
   'ui.qualityDefault': 'Predeterminada',
   'ui.qualityHigh': 'Alta',
   'ui.qualityLow': 'Baja',
@@ -243,13 +254,19 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioCut1': 'Dos. Ahora vienen más duros.',
   'ui.radioDone': 'Estás fuera. Eso es el contrato.',
   'ui.radioHold': 'Mantén la posición.',
-  'ui.radioHold.railyard': 'Tarjeta aceptada. La puerta necesita cuarenta segundos para arrancar — quédate en el panel.',
-  'ui.radioIntro': 'Último tramo. Tres balizas siguen llamando a las máquinas al muelle. Apágalas, luego la lancha.',
-  'ui.radioIntro.berth4': 'Último tramo. Un mástil en el extremo norte sigue dándoles órdenes. Corta su energía — el cobertizo, las pilas — luego tumba el mástil.',
-  'ui.radioIntro.office': 'El bloque de oficinas. Tres balizas — piso alto del alto, oficinas del oeste, el garaje. Alguien dejó las luces encendidas.',
-  'ui.radioIntro.railyard': 'Estás dentro. La oficina de despacho — la tarjeta de la puerta debería seguir en el armario. Nadie volvió a por ella.',
+  'ui.radioHold.railyard':
+    'Tarjeta aceptada. La puerta necesita cuarenta segundos para arrancar — quédate en el panel.',
+  'ui.radioIntro':
+    'Último tramo. Tres balizas siguen llamando a las máquinas al muelle. Apágalas, luego la lancha.',
+  'ui.radioIntro.berth4':
+    'Último tramo. Un mástil en el extremo norte sigue dándoles órdenes. Corta su energía — el cobertizo, las pilas — luego tumba el mástil.',
+  'ui.radioIntro.office':
+    'El bloque de oficinas. Tres balizas — piso alto del alto, oficinas del oeste, el garaje. Alguien dejó las luces encendidas.',
+  'ui.radioIntro.railyard':
+    'Estás dentro. La oficina de despacho — la tarjeta de la puerta debería seguir en el armario. Nadie volvió a por ella.',
   'ui.radioLow': 'Estás muy herido. Métete detrás del acero y respira.',
-  'ui.radioMast': 'Las dos alimentaciones fuera. El mástil se abre — tres núcleos, extremo norte. No te metas en su luz.',
+  'ui.radioMast':
+    'Las dos alimentaciones fuera. El mástil se abre — tres núcleos, extremo norte. No te metas en su luz.',
   'ui.radioVoice': 'Voz de radio',
   'ui.rating': 'Valoración',
   'ui.ratingClean': 'Limpio',

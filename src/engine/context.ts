@@ -123,6 +123,7 @@ export interface WeaponApi extends EngineModule {
   ammo?: number;
   magSize?: number;
   reserve?: number;
+  maxReserve?: number;
   state?: string;
   ads?: number;
   spread?: number;

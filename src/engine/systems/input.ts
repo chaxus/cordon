@@ -228,6 +228,23 @@ function createInput(ctx: GameContext) {
       event.preventDefault();
     }
   });
+  let lastWheelAt = 0;
+  viewEl.addEventListener(
+    'wheel',
+    (event: WheelEvent): void => {
+      if (!gameplay || Math.abs(event.deltaY) < 4) {
+        return;
+      }
+      event.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelAt < 90) {
+        return;
+      }
+      lastWheelAt = now;
+      pressedThisFrame.add(event.deltaY > 0 ? 'weaponNext' : 'weaponPrev');
+    },
+    { passive: false },
+  );
   addEventListener('mousemove', (event: MouseEvent): void => {
     if (
       gameplay &&

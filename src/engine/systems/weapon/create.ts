@@ -916,6 +916,7 @@ export async function createWeapon(raw: GameContext) {
     weapon.ammo = active.ammo;
     weapon.magSize = active.def.ballistics.magSize;
     weapon.reserve = active.reserve;
+    weapon.maxReserve = active.def.ballistics.reserve;
     weapon.damage = active.def.ballistics.damage;
     weapon.rpm = active.def.ballistics.rpm;
 
@@ -1017,6 +1018,7 @@ export async function createWeapon(raw: GameContext) {
     ammo: active.ammo,
     magSize: active.def.ballistics.magSize,
     reserve: active.reserve,
+    maxReserve: active.def.ballistics.reserve,
     state: 'idle',
     ads: 0,
     spread: active.def.ballistics.spreadHip,

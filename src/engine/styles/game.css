@@ -785,6 +785,37 @@ body {
   text-transform: uppercase;
   color: var(--signal);
 }
+.h-slots {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  font: 600 10px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.h-slots span {
+  padding: 3px 5px;
+  border-bottom: 1.5px solid transparent;
+  color: rgba(237, 237, 239, 0.42);
+  transition:
+    color 0.12s,
+    border-color 0.12s;
+}
+.h-slots span b {
+  font-weight: 700;
+  color: rgba(237, 237, 239, 0.55);
+}
+.h-slots span.on {
+  color: rgba(237, 237, 239, 0.96);
+  border-bottom-color: var(--signal);
+}
+.h-slots span.on b {
+  color: var(--signal);
+}
+.h-slots span.empty {
+  color: rgba(237, 237, 239, 0.22);
+}
 
 /* world-space objective diamonds */
 .h-marks {
