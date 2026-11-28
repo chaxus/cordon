@@ -372,9 +372,8 @@ const boot = async function boot(): Promise<void> {
   };
 
   await bootDom('Waking the renderer (WebGPU)', 0.04);
-  await loadBakeCache();
   try {
-    await loadModule('render', 'render', () => createRender(ctx), true);
+    await Promise.all([loadBakeCache(), loadModule('render', 'render', () => createRender(ctx), true)]);
   } catch (error: unknown) {
     if (error instanceof WebGpuUnavailableError) {
       bootBanner(

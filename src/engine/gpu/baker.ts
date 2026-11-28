@@ -190,8 +190,8 @@ export const createBaker = (device: GPUDevice, textures: TextureStore): Baker =>
         bp.draw(3);
         bp.end();
       }
+      for (const t of [albedo, orm, normal]) textures.generateMips(t, enc);
       device.queue.submit([enc.finish()]);
-      for (const t of [albedo, orm, normal]) textures.generateMips(t);
       for (const b of buffers) b.destroy();
       releaseScratchLater();
       return { albedo, orm, normal };

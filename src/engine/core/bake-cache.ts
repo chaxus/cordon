@@ -104,19 +104,32 @@ export const cached = <T>(key: string, compute: () => T): T => {
   return value;
 };
 
-/** 删掉这次启动没用到的旧结果（旧版本的分包地址），并打印命中情况。 */
+/** 删掉旧版本分包留下的过期结果（保留同一版本下其他地图的缓存），并释放启动期间暂存的内存副本。 */
 export const pruneBakeCache = (): void => {
   log.info(`[bake] hits ${stats.hits} misses ${stats.misses}`);
-  if (!db) return;
-  const stale = [...memory.keys()].filter((key) => !used.has(key));
-  if (!stale.length) return;
-  try {
-    const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
-    for (const key of stale) {
-      store.delete(key);
-      memory.delete(key);
-    }
-  } catch (error: unknown) {
-    log.warn('[bake] cache prune failed', error);
+  if (!db) {
+    memory.clear();
+    return;
   }
+  const activeModules = new Set<string>();
+  for (const key of used) {
+    const sep = key.indexOf('|');
+    activeModules.add(sep >= 0 ? key.slice(0, sep) : key);
+  }
+  const stale = [...memory.keys()].filter((key) => {
+    const sep = key.indexOf('|');
+    const mod = sep >= 0 ? key.slice(0, sep) : key;
+    return activeModules.size > 0 && !activeModules.has(mod);
+  });
+  if (stale.length) {
+    try {
+      const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
+      for (const key of stale) {
+        store.delete(key);
+      }
+    } catch (error: unknown) {
+      log.warn('[bake] cache prune failed', error);
+    }
+  }
+  memory.clear();
 };

@@ -29,10 +29,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@tailwindcss/vite": "^4.1.17",
     "@webgpu/types": "^0.1.74",
     "oxfmt": "0.79.0",
-    "tailwindcss": "^4.1.17",
     "three-oracle": "npm:three@0.180.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",

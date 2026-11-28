@@ -2,22 +2,38 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const CHUNK_SIZE_WARNING_LIMIT_KB = 2000;
 const DEV_PORT = 5174;
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
-
-/** 构建时输出 dist/sw.js：把本次构建的全部资源写进预缓存清单，版本号取清单的哈希（scripts/sw-template.js）。 */
+/** 构建时输出 dist/sw.js：把入口及其静态依赖（含引擎主分包）、样式和字体写进预缓存清单（懒加载图标由 /assets/ 缓存优先按需缓存）。 */
 const serviceWorker = (): Plugin => ({
   name: 'cordon-service-worker',
   apply: 'build',
   generateBundle(_options, bundle) {
-    const assets = Object.keys(bundle)
-      .filter((file) => file.startsWith('assets/') && !file.endsWith('.map'))
-      .sort()
-      .map((file) => `/${file}`);
+    const wanted = new Set<string>();
+    const queue: string[] = [];
+    for (const [file, item] of Object.entries(bundle)) {
+      if (!file.startsWith('assets/') || file.endsWith('.map')) continue;
+      if (item.type === 'asset') {
+        if (file.endsWith('.css') || file.endsWith('.woff2')) wanted.add(file);
+      } else if (item.isEntry || item.name === 'index') {
+        queue.push(file);
+      }
+    }
+    while (queue.length) {
+      const file = queue.pop()!;
+      if (wanted.has(file)) continue;
+      wanted.add(file);
+      const item = bundle[file];
+      if (item && item.type === 'chunk') {
+        for (const imp of item.imports) {
+          if (imp.startsWith('assets/') && !wanted.has(imp)) queue.push(imp);
+        }
+      }
+    }
+    const assets = [...wanted].sort().map((file) => `/${file}`);
     const version = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 12);
     const template = fs.readFileSync(path.resolve(rootDir, 'scripts/sw-template.js'), 'utf8');
     this.emitFile({
@@ -72,7 +88,7 @@ const licenseNotices = (): Plugin => ({
         }
       }
     }
-    // 入口样式表以 ?inline 内联进 JS，它 @import 的包（tailwindcss、ranui 的样式和字体）不在模块清单里
+    // 入口样式表以 ?inline 内联进 JS，它 @import 的包（ranui 的样式和字体）不在模块清单里
     const css = fs.readFileSync(path.resolve(rootDir, 'src/styles.css'), 'utf8');
     for (const [, spec] of css.matchAll(/@import\s+['"]([^'".][^'"]*)['"]/g)) {
       const name = spec?.startsWith('@')
@@ -113,7 +129,7 @@ const licenseNotices = (): Plugin => ({
 
 export default defineConfig({
   base: '/',
-  plugins: [tailwindcss(), serviceWorker(), licenseNotices()],
+  plugins: [serviceWorker(), licenseNotices()],
   resolve: {
     alias: {
       three: path.resolve(rootDir, 'src/engine/three/shim.ts'),

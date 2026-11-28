@@ -29,8 +29,8 @@ export type TextureStore = {
   white: GPUTextureView;
   black: GPUTextureView;
   flatNormal: GPUTextureView;
-  /** 给已写好第 0 级的贴图补齐其余 mip。 */
-  generateMips(texture: GPUTexture): void;
+  /** 给已写好第 0 级的贴图补齐其余 mip；传 enc 时写入同一命令编码器而不额外 submit。 */
+  generateMips(texture: GPUTexture, enc?: GPUCommandEncoder): void;
 };
 
 export const createTextureStore = (device: GPUDevice): TextureStore => {
@@ -42,6 +42,10 @@ export const createTextureStore = (device: GPUDevice): TextureStore => {
   const mipModule = device.createShaderModule({ code: MIP_SHADER });
   const mipPipelines = new Map<GPUTextureFormat, GPURenderPipeline>();
   const mipSampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  const mipChainCache = new WeakMap<
+    GPUTexture,
+    Array<{ group: GPUBindGroup; dst: GPUTextureView }>
+  >();
 
   const solid = (rgba: [number, number, number, number]): GPUTextureView => {
     const t = device.createTexture({
@@ -53,7 +57,7 @@ export const createTextureStore = (device: GPUDevice): TextureStore => {
     return t.createView();
   };
 
-  const generateMips = (texture: GPUTexture): void => {
+  const generateMips = (texture: GPUTexture, outerEnc?: GPUCommandEncoder): void => {
     if (texture.mipLevelCount <= 1) return;
     let pipeline = mipPipelines.get(texture.format);
     if (!pipeline) {
@@ -65,33 +69,45 @@ export const createTextureStore = (device: GPUDevice): TextureStore => {
       });
       mipPipelines.set(texture.format, pipeline);
     }
-    const enc = device.createCommandEncoder();
-    for (let level = 1; level < texture.mipLevelCount; level += 1) {
-      const group = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          {
-            binding: 0,
-            resource: texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 }),
-          },
-          { binding: 1, resource: mipSampler },
-        ],
-      });
+    let chain = mipChainCache.get(texture);
+    if (!chain) {
+      chain = [];
+      const layout = pipeline.getBindGroupLayout(0);
+      for (let level = 1; level < texture.mipLevelCount; level += 1) {
+        chain.push({
+          group: device.createBindGroup({
+            layout,
+            entries: [
+              {
+                binding: 0,
+                resource: texture.createView({ baseMipLevel: level - 1, mipLevelCount: 1 }),
+              },
+              { binding: 1, resource: mipSampler },
+            ],
+          }),
+          dst: texture.createView({ baseMipLevel: level, mipLevelCount: 1 }),
+        });
+      }
+      mipChainCache.set(texture, chain);
+    }
+    const enc = outerEnc ?? device.createCommandEncoder();
+    for (let i = 0; i < chain.length; i += 1) {
+      const step = chain[i]!;
       const pass = enc.beginRenderPass({
         colorAttachments: [
           {
-            view: texture.createView({ baseMipLevel: level, mipLevelCount: 1 }),
+            view: step.dst,
             loadOp: 'clear',
             storeOp: 'store',
           },
         ],
       });
       pass.setPipeline(pipeline);
-      pass.setBindGroup(0, group);
+      pass.setBindGroup(0, step.group);
       pass.draw(3);
       pass.end();
     }
-    device.queue.submit([enc.finish()]);
+    if (!outerEnc) device.queue.submit([enc.finish()]);
   };
 
   const formatOf = (d: TextureData): GPUTextureFormat =>
