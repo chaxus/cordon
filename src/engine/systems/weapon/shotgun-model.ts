@@ -72,8 +72,12 @@ export function buildShotgunModel(): RifleGeometries {
   const poly: BufferGeometry[] = [];
   const plain: BufferGeometry[] = [];
 
-  // Heavy slab-sided steel receiver
-  ano.push(box(0.036, 0.052, 0.23, 0, 0.002, -0.025, C.steel));
+  // Heavy slab-sided steel receiver split around the open bottom shell-loading port (x ∈ [-0.0115, 0.0115], z ∈ [-0.088, -0.022], y ∈ [-0.024, -0.004])
+  ano.push(box(0.036, 0.032, 0.23, 0, 0.012, -0.025, C.steel));
+  ano.push(box(0.036, 0.02, 0.052, 0, -0.014, -0.114, C.steel));
+  ano.push(box(0.036, 0.02, 0.112, 0, -0.014, 0.034, C.steel));
+  ano.push(box(0.0065, 0.02, 0.066, -0.01475, -0.014, -0.055, C.steel));
+  ano.push(box(0.0065, 0.02, 0.066, 0.01475, -0.014, -0.055, C.steel));
   ano.push(box(0.028, 0.008, 0.19, 0, 0.03, -0.025, C.steelDark));
 
   // Ghost-ring rear sight & protective ears aligned on SHOTGUN.sightY (0.048)
@@ -116,9 +120,15 @@ export function buildShotgunModel(): RifleGeometries {
   poly.push(box(0.03, 0.044, 0.075, 0, -0.008, 0.128, C.poly));
   plain.push(box(0.032, 0.054, 0.012, 0, -0.01, 0.163, C.plain));
 
-  // Ejection port (right) & loading port (bottom) dark interiors
+  // Ejection port (right) & recessed hollow loading port (bottom) dark interiors + recessed shell carrier
   plain.push(box(0.007, 0.018, 0.068, 0.0165, 0.007, -0.035, C.plain));
-  plain.push(box(0.022, 0.006, 0.064, 0, -0.024, -0.055, C.plain));
+  plain.push(box(0.023, 0.002, 0.066, 0, -0.005, -0.055, C.plain));
+  plain.push(box(0.0004, 0.019, 0.066, -0.0113, -0.0145, -0.055, C.plain));
+  plain.push(box(0.0004, 0.019, 0.066, 0.0113, -0.0145, -0.055, C.plain));
+  plain.push(box(0.023, 0.019, 0.0004, 0, -0.0145, -0.0878, C.plain));
+  plain.push(box(0.023, 0.019, 0.0004, 0, -0.0145, -0.0222, C.plain));
+  // Recessed spring-loaded metallic shell lifter tongue visible deep inside the loading port
+  gun.push(box(0.015, 0.0022, 0.044, 0, -0.0095, -0.048, C.steelDark, -0.1));
 
   // Breech bolt visible inside right ejection port
   const bolt = box(0.009, 0.015, 0.062, 0.014, 0.007, -0.035, C.steel);

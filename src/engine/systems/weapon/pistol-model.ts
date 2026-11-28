@@ -83,9 +83,38 @@ export function buildPistolModel(): RifleGeometries {
   for (let z = -0.145; z <= -0.095; z += 0.014) {
     poly.push(box(0.022, 0.005, 0.007, 0, -0.023, z, C.polyGrip));
   }
-  // Angled stippled pistol grip + flared magwell rim
-  poly.push(box(0.027, 0.104, 0.044, 0, -0.068, 0.032, C.polyGrip, 0.26));
-  poly.push(box(0.03, 0.012, 0.048, 0, -0.118, 0.045, C.poly, 0.26));
+  // Angled hollow stippled pistol grip + open flared magwell rim (cavity lx ∈ [-0.0098, 0.0098], lz ∈ [-0.016, 0.016])
+  const gripBox = (
+    w: number,
+    h: number,
+    d: number,
+    lx: number,
+    ly: number,
+    lz: number,
+    color: RGB,
+  ): BufferGeometry => {
+    const g = new BoxGeometry(w, h, d);
+    g.translate(lx, ly, lz);
+    g.rotateX(PISTOL.magRake);
+    g.translate(0, -0.068, 0.032);
+    return paint(g, color, 0.06);
+  };
+  // 4 hollow grip walls (left, right, frontstrap, backstrap)
+  poly.push(gripBox(0.0037, 0.104, 0.044, -0.01165, 0, 0, C.polyGrip));
+  poly.push(gripBox(0.0037, 0.104, 0.044, 0.01165, 0, 0, C.polyGrip));
+  poly.push(gripBox(0.027, 0.104, 0.006, 0, 0, -0.019, C.polyGrip));
+  poly.push(gripBox(0.027, 0.104, 0.006, 0, 0, 0.019, C.polyGrip));
+  // 4 hollow flared magwell rim lips at bottom of grip
+  poly.push(gripBox(0.0052, 0.012, 0.048, -0.0124, -0.0517, 0, C.poly));
+  poly.push(gripBox(0.0052, 0.012, 0.048, 0.0124, -0.0517, 0, C.poly));
+  poly.push(gripBox(0.03, 0.012, 0.008, 0, -0.0517, -0.02, C.poly));
+  poly.push(gripBox(0.03, 0.012, 0.008, 0, -0.0517, 0.02, C.poly));
+  // Recessed dark interior chute ceiling & side liners
+  plain.push(gripBox(0.0196, 0.002, 0.032, 0, 0.04, 0, C.plain));
+  plain.push(gripBox(0.0004, 0.088, 0.032, -0.0096, -0.004, 0, C.plain));
+  plain.push(gripBox(0.0004, 0.088, 0.032, 0.0096, -0.004, 0, C.plain));
+  plain.push(gripBox(0.0196, 0.088, 0.0004, 0, -0.004, -0.0158, C.plain));
+  plain.push(gripBox(0.0196, 0.088, 0.0004, 0, -0.004, 0.0158, C.plain));
   // Beavertail tang
   poly.push(box(0.022, 0.012, 0.028, 0, -0.008, 0.056, C.poly));
   // Trigger guard & trigger shoe
@@ -121,10 +150,10 @@ export function buildPistolModel(): RifleGeometries {
   // Left-side slide-stop lever (`handle`)
   const handle = box(0.005, 0.007, 0.028, -0.0155, 0.002, -0.028, C.slideDark);
 
-  // Removable angled steel magazine (local to PISTOL.magPos)
+  // Removable angled steel magazine (local to PISTOL.magPos, aligned with PISTOL.magRake)
   const mag = merge([
-    box(0.018, 0.112, 0.03, 0, -0.056, 0.014, C.mag, 0.26),
-    box(0.024, 0.012, 0.038, 0, -0.114, 0.029, C.poly, 0.26),
+    box(0.018, 0.112, 0.03, 0, -0.056, 0.014, C.mag, PISTOL.magRake),
+    box(0.024, 0.012, 0.038, 0, -0.114, 0.029, C.poly, PISTOL.magRake),
   ]);
   const round = cylZ(0.0044, 0.0044, 0.022, 0, -0.002, 0.002, C.brass, 10);
 

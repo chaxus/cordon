@@ -113,9 +113,25 @@ export function buildSmgModel(): RifleGeometries {
   gun.push(cylZ(0.012, 0.011, 0.042, 0, 0.001, -0.351, C.gunDark, 12));
   plain.push(cylZ(0.006, 0.006, 0.006, 0, 0.001, -0.371, C.plain, 10));
 
-  // Polymer lower receiver, magwell funnel, trigger guard & grip
-  poly.push(box(0.029, 0.03, 0.17, 0, -0.024, 0.005, C.poly));
-  poly.push(box(0.032, 0.036, 0.038, 0, -0.032, -0.062, C.polyAccent));
+  // Polymer lower receiver (stops behind the hollow magwell) & hollow magwell housing
+  poly.push(box(0.029, 0.03, 0.1335, 0, -0.024, 0.02325, C.poly));
+  // Hollow 4-wall magwell framing open cavity x ∈ [-0.0112, +0.0112], z ∈ [-0.0785, -0.0475], y ∈ [-0.050, -0.012]
+  poly.push(box(0.0053, 0.038, 0.041, -0.01385, -0.031, -0.063, C.polyAccent));
+  poly.push(box(0.0053, 0.038, 0.041, 0.01385, -0.031, -0.063, C.polyAccent));
+  poly.push(box(0.033, 0.038, 0.005, 0, -0.031, -0.081, C.polyAccent));
+  poly.push(box(0.033, 0.038, 0.005, 0, -0.031, -0.045, C.polyAccent));
+  // Open 4-piece flared bottom magwell lip collar
+  poly.push(box(0.0068, 0.005, 0.044, -0.0146, -0.0505, -0.063, C.poly));
+  poly.push(box(0.0068, 0.005, 0.044, 0.0146, -0.0505, -0.063, C.poly));
+  poly.push(box(0.036, 0.005, 0.0065, 0, -0.0505, -0.08175, C.poly));
+  poly.push(box(0.036, 0.005, 0.0065, 0, -0.0505, -0.04425, C.poly));
+  // Recessed dark interior cavity ceiling & inner wall shadow liners
+  plain.push(box(0.0224, 0.002, 0.031, 0, -0.013, -0.063, C.plain));
+  plain.push(box(0.0005, 0.035, 0.031, -0.011, -0.03, -0.063, C.plain));
+  plain.push(box(0.0005, 0.035, 0.031, 0.011, -0.03, -0.063, C.plain));
+  plain.push(box(0.0224, 0.035, 0.0005, 0, -0.03, -0.0782, C.plain));
+  plain.push(box(0.0224, 0.035, 0.0005, 0, -0.03, -0.0478, C.plain));
+  // Pistol grip
   poly.push(box(0.026, 0.095, 0.038, 0, -0.078, 0.062, C.poly, 0.24));
   // Trigger guard + curved trigger
   poly.push(box(0.012, 0.005, 0.05, 0, -0.056, 0.012, C.poly));
