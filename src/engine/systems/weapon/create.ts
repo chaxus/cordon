@@ -50,9 +50,9 @@ import type { GameContext } from '../../context';
 import type { BufferGeometry, EulerOrder, Material, Object3D } from 'three';
 import { buildRifleModel, MAG, RIFLE, RIFLE_MARKINGS } from './rifle-model';
 import { TR4_RIG_SPEC } from './rig-spec';
-import { createArmIkOutput, DEFAULT_ARM_IK, solveArmIk } from './arm-ik';
+import { DEFAULT_ARM_IK, solveArmIk } from './arm-ik';
+import { createSkinnedArmRig } from './skinned-arm';
 import {
-  buildArmSegment,
   buildHand,
   SUPPORT_HAND,
   SUPPORT_MAG_HAND,
@@ -426,24 +426,12 @@ export async function createWeapon(raw: GameContext) {
       sArmRackN,
     );
   };
-  // Camera-space 2-bone IK arm sleeves anchored to fixed shoulders with outward/downward elbows.
+  // Camera-space continuous 3-bone GPU-skinned arm sleeves driven by analytic 2-bone IK.
   const armsRoot = new Group();
   armsRoot.name = 'viewmodel-arms';
-  const makeArmRig = (cfg: (typeof DEFAULT_ARM_IK)['left']) => {
-    const upperGeo = buildArmSegment(cfg.upperLen, 0.052, 0.044, false);
-    const lowerGeo = buildArmSegment(cfg.lowerLen, 0.044, 0.035, true);
-    return {
-      cfg,
-      upperGeo,
-      lowerGeo,
-      upper: makeMesh(upperGeo, gloveMaterial),
-      lower: makeMesh(lowerGeo, gloveMaterial),
-      ik: createArmIkOutput(),
-    };
-  };
-  const leftArm = makeArmRig(DEFAULT_ARM_IK.left);
-  const rightArm = makeArmRig(DEFAULT_ARM_IK.right);
-  armsRoot.add(leftArm.upper, leftArm.lower, rightArm.upper, rightArm.lower);
+  const leftArm = createSkinnedArmRig(DEFAULT_ARM_IK.left, gloveMaterial);
+  const rightArm = createSkinnedArmRig(DEFAULT_ARM_IK.right, gloveMaterial);
+  armsRoot.add(leftArm.group, rightArm.group);
   armsRoot.traverse((object: Object3D): void => {
     object.layers.set(qualityScale);
   });
@@ -468,24 +456,14 @@ export async function createWeapon(raw: GameContext) {
     _wristCam.fromArray(WRIST_ANCHOR_LEFT).applyMatrix4(_handToCam);
     _wristHintCam.set(0, 1, 0).transformDirection(_handToCam);
     solveArmIk(leftArm.cfg, _wristCam, leftArm.ik, _wristHintCam);
-    leftArm.upper.position.copy(leftArm.ik.shoulder);
-    leftArm.upper.quaternion.copy(leftArm.ik.upperQuat);
-    leftArm.upper.scale.set(1, leftArm.ik.upperScaleY, 1);
-    leftArm.lower.position.copy(leftArm.ik.elbow);
-    leftArm.lower.quaternion.copy(leftArm.ik.lowerQuat);
-    leftArm.lower.scale.set(1, leftArm.ik.lowerScaleY, 1);
+    leftArm.applyIk();
 
     triggerHandGroup.updateMatrix();
     _handToCam.multiplyMatrices(_weaponToCam, triggerHandGroup.matrix);
     _wristCam.fromArray(WRIST_ANCHOR_RIGHT).applyMatrix4(_handToCam);
     _wristHintCam.set(0, 1, 0).transformDirection(_handToCam);
     solveArmIk(rightArm.cfg, _wristCam, rightArm.ik, _wristHintCam);
-    rightArm.upper.position.copy(rightArm.ik.shoulder);
-    rightArm.upper.quaternion.copy(rightArm.ik.upperQuat);
-    rightArm.upper.scale.set(1, rightArm.ik.upperScaleY, 1);
-    rightArm.lower.position.copy(rightArm.ik.elbow);
-    rightArm.lower.quaternion.copy(rightArm.ik.lowerQuat);
-    rightArm.lower.scale.set(1, rightArm.ik.lowerScaleY, 1);
+    rightArm.applyIk();
   };
   let prevAdsLin = 0,
     lastStepIndex = 0;
@@ -663,10 +641,8 @@ export async function createWeapon(raw: GameContext) {
     viewmodelTriangleCount(triggerPalm.fabric) +
     viewmodelTriangleCount(indexOpen) +
     viewmodelTriangleCount(supportPalm.fabric) +
-    viewmodelTriangleCount(leftArm.upperGeo) +
-    viewmodelTriangleCount(leftArm.lowerGeo) +
-    viewmodelTriangleCount(rightArm.upperGeo) +
-    viewmodelTriangleCount(rightArm.lowerGeo) +
+    viewmodelTriangleCount(leftArm.geometry) +
+    viewmodelTriangleCount(rightArm.geometry) +
     (handLeft ? viewmodelTriangleCount(handLeft.geometry) : 0) +
     2;
   let meshCount = 0;
