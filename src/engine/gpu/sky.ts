@@ -67,11 +67,10 @@ export type Sky = {
   setParams(p: SkyParams): void;
   setTime(t: number): void;
   setFlash(intensity: number, dir?: readonly [number, number, number]): void;
-  /** 每帧：按主相机（世界矩阵 + WebGL 投影）写方向矩阵。 */
-  /** 每帧：按相机（世界矩阵 + WebGL 投影）写方向矩阵；slot 1 是平面反射用的另一份。 */
-  update(cameraWorld: ArrayLike<number>, projection: ArrayLike<number>, slot?: 0 | 1): void;
-  /** 在世界 pass 最先画（不写深度）。 */
-  encode(pass: GPURenderPassEncoder, slot?: 0 | 1, samples?: number): void;
+  /** 每帧：按相机（世界矩阵 + WebGL 投影）写方向矩阵；slot 0 为主视角，1..2 为平面反射槽位。 */
+  update(cameraWorld: ArrayLike<number>, projection: ArrayLike<number>, slot?: 0 | 1 | 2): void;
+  /** 在不透明世界之后、半透明之前画（不写深度，depthCompare: less-equal 走 Early-Z）。 */
+  encode(pass: GPURenderPassEncoder, slot?: 0 | 1 | 2, samples?: number): void;
   /** uEnv=1 捕获天空并预过滤；返回带 ENV_LEVELS 级 mip 的立方体图。 */
   captureEnvironment(): GPUTexture;
   /** 把任意 rgba16float 立方体图（只用第 0 级）预过滤成 ENV_LEVELS 级。 */
@@ -106,7 +105,7 @@ export const createSky = (
         vertex: { module: skyModule, entryPoint: 'vs_main' },
         fragment: { module: skyModule, entryPoint: 'fs_main', targets: [{ format: hdrFormat }] },
         primitive: { topology: 'triangle-list' },
-        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'always' },
+        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less-equal' },
         multisample: { count: samples },
       });
       skyPipelines.set(samples, p);
@@ -155,7 +154,8 @@ export const createSky = (
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   const data = new Float32Array(SKY_BYTES / 4);
-  const mainBufs = [0, 1].map(() =>
+  // 0 = 主视角，1..2 = 最多 2 个平面反射，允许整帧合并进同一个 GPUCommandEncoder
+  const mainBufs = [0, 1, 2].map(() =>
     device.createBuffer({
       size: SKY_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -328,26 +328,26 @@ export const createSky = (
     },
     update(world, proj, slot = 0) {
       // WebGL 投影在 z = −1 处：ndc.x = P0·x − P8 → 视线方向 = R · ((ndc.x + P8)/P0, (ndc.y + P9)/P5, −1)
-      const p0 = proj[0] as number;
-      const p5 = proj[5] as number;
-      const k = [
-        [1 / p0, 0, 0],
-        [0, 1 / p5, 0],
-        [(proj[8] as number) / p0, (proj[9] as number) / p5, -1],
-      ];
-      const cols: number[] = [];
-      for (const v of k) {
-        for (let r = 0; r < 3; r += 1) {
-          cols.push(
-            (world[r] as number) * v[0]! +
-              (world[4 + r] as number) * v[1]! +
-              (world[8 + r] as number) * v[2]!,
-          );
-        }
-        cols.push(0);
+      const invP0 = 1 / (proj[0] as number);
+      const invP5 = 1 / (proj[5] as number);
+      const p8 = (proj[8] as number) * invP0;
+      const p9 = (proj[9] as number) * invP5;
+      for (let r = 0; r < 3; r += 1) {
+        const w0 = world[r] as number;
+        const w1 = world[4 + r] as number;
+        const w2 = world[8 + r] as number;
+        data[r] = w0 * invP0;
+        data[4 + r] = w1 * invP5;
+        data[8 + r] = w0 * p8 + w1 * p9 - w2;
       }
-      cols.push(0, 0, 0, 0);
-      write(mainBufs[slot]!, cols, 0);
+      data[3] = 0;
+      data[7] = 0;
+      data[11] = 0;
+      data[12] = 0;
+      data[13] = 0;
+      data[14] = 0;
+      data[15] = 0;
+      write(mainBufs[slot]!, null, 0);
     },
     encode(pass, slot = 0, samples = 1) {
       pass.setPipeline(skyPipeline(samples));
@@ -374,7 +374,7 @@ export const createSky = (
     },
     prefilter,
     encodeEnvFace(pass, face) {
-      writeFaces();
+      if (face === 0) writeFaces();
       pass.setPipeline(envInScene);
       pass.setBindGroup(0, faceGroups[face]!);
       pass.draw(3);

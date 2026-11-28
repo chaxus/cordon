@@ -22,7 +22,9 @@ struct U {
   g3: vec4f,        // 色差，暗角，受伤，低血量
   g4: vec4f,        // 开镜，闪光，渐隐，饱和度
   g5: vec4f,        // AgX 混合，快门，bloom 上采样混合，雷电
-  fin: vec4f,       // 颗粒，锐化，FXAA
+  fin: vec4f,       // 颗粒，锐化，FXAA，保留
+  opt: vec4f,       // x 体积光步数，y 平面反射开关（>0.5 时跳过地面重复 SSR），z 室内盒数量（0..4），w 保留
+  boxes: array<vec4f, 8>, // 最多 4 个室内盒：[2i] = min, [2i+1] = max
 };
 struct P { a: vec4f, b: vec4f };
 @group(0) @binding(0) var<uniform> u: U;

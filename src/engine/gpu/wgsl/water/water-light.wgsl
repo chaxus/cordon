@@ -19,10 +19,16 @@ fn directAll(wpos: vec3f, N: vec3f, V: vec3f, diffuse: vec3f, spec: vec3f, rough
   for (var i = 0u; i < count; i++) {
     let pl = frame.points[i];
     let toL = pl.posRange.xyz - wpos;
-    let d = length(toL);
+    let d2 = dot(toL, toL);
+    let range = pl.posRange.w;
+    if (range > 0.0 && d2 >= range * range) { continue; }
+    if (dot(N, toL) <= 0.0) { continue; }
+    let d = sqrt(d2);
     var falloff = 1.0 / max(pow(d, pl.colorDecay.w), 0.01);
-    if (pl.posRange.w > 0.0) {
-      let r = clamp(1.0 - pow(d / pl.posRange.w, 4.0), 0.0, 1.0);
+    if (range > 0.0) {
+      let q = d / range;
+      let q2 = q * q;
+      let r = max(0.0, 1.0 - q2 * q2);
       falloff *= r * r;
     }
     let s = directSplit(toL / max(d, 1e-4), pl.colorDecay.rgb * falloff, N, V, diffuse, spec, rough);

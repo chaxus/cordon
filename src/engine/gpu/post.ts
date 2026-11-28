@@ -42,9 +42,14 @@ const LOOK = {
   sharpen: 0.3,
 } as const;
 const BLOOM_LEVELS = 6;
-const U_FLOATS = 35 * 4;
+const MAX_INTERIOR_BOXES = 4;
+const U_FLOATS = (35 + 1 + MAX_INTERIOR_BOXES * 2) * 4;
 const DIRT_SIZE: readonly [number, number] = [512, 288];
 
+export type PostBox = {
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+};
 export type PostCamera = {
   near: number;
   far: number;
@@ -77,10 +82,12 @@ export type PostInputs = {
   horizon: readonly [number, number, number];
   horizonAway: readonly [number, number, number];
   fog: readonly [number, number, number];
-  interiorBox: {
-    min: readonly [number, number, number];
-    max: readonly [number, number, number];
-  } | null;
+  interiorBox: PostBox | null;
+  interiorBoxes?: readonly PostBox[];
+  volSteps?: number;
+  motionBlur?: boolean;
+  bloom?: boolean;
+  planarOn?: boolean;
   state: PostState;
   time: number;
   dt: number;
@@ -172,8 +179,14 @@ export const createPost = (
     return p;
   };
 
-  // 每个 pass 实例一份小 uniform（pu）与 bind group 缓存（输入视图不变就复用）
-  type Instance = { buf: GPUBuffer; views: GPUTextureView[]; group: GPUBindGroup | null };
+  // 每个 pass 实例一份小 uniform（pu）与 bind group 缓存（参数或输入视图不变就复用，跳过每帧 writeBuffer）
+  type Instance = {
+    buf: GPUBuffer;
+    lastParams: Float32Array;
+    hasParams: boolean;
+    views: GPUTextureView[];
+    group: GPUBindGroup | null;
+  };
   const instances = new Map<string, Instance>();
   const instance = (id: string): Instance => {
     let inst = instances.get(id);
@@ -183,6 +196,8 @@ export const createPost = (
           size: 32,
           usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
         }),
+        lastParams: new Float32Array(8),
+        hasParams: false,
         views: [],
         group: null,
       };
@@ -192,7 +207,6 @@ export const createPost = (
   };
 
   const viewOf = (b: Bound): GPUTextureView => ('view' in b ? b.view : b);
-  // 每个 pass 的参数（最多 8 个 float）共用一块暂存，writeBuffer 写完就复制走了
   const paramScratch = new Float32Array(8);
   const run = (
     enc: GPUCommandEncoder,
@@ -208,15 +222,38 @@ export const createPost = (
     const inst = instance(id);
     if (params.length) {
       paramScratch.fill(0);
-      for (let i = 0; i < 8 && i < params.length; i += 1) paramScratch[i] = params[i]!;
-      device.queue.writeBuffer(inst.buf, 0, paramScratch as unknown as GPUAllowSharedBufferSource);
+      let changed = !inst.hasParams;
+      for (let i = 0; i < 8 && i < params.length; i += 1) {
+        const v = params[i]!;
+        paramScratch[i] = v;
+        if (inst.lastParams[i] !== v) changed = true;
+      }
+      if (!changed) {
+        for (let i = params.length; i < 8; i += 1) {
+          if (inst.lastParams[i] !== 0) {
+            changed = true;
+            break;
+          }
+        }
+      }
+      if (changed) {
+        inst.lastParams.set(paramScratch);
+        inst.hasParams = true;
+        device.queue.writeBuffer(inst.buf, 0, paramScratch as unknown as GPUAllowSharedBufferSource);
+      }
     }
-    const views = inputs.map(viewOf);
-    if (
-      !inst.group ||
-      inst.views.length !== views.length ||
-      inst.views.some((v, i) => v !== views[i])
-    ) {
+    let viewsChanged = !inst.group || inst.views.length !== inputs.length;
+    if (!viewsChanged) {
+      for (let i = 0; i < inputs.length; i += 1) {
+        if (inst.views[i] !== viewOf(inputs[i]!)) {
+          viewsChanged = true;
+          break;
+        }
+      }
+    }
+    if (viewsChanged) {
+      const views = inputs.map(viewOf);
+      const spec = POST_PASSES[name];
       const entries: GPUBindGroupEntry[] = [
         { binding: 0, resource: { buffer: uBuf } },
         { binding: 1, resource: linS },
@@ -224,7 +261,9 @@ export const createPost = (
         { binding: 3, resource: { buffer: inst.buf } },
         ...views.map((v, i) => ({ binding: 4 + i, resource: v })),
       ];
-      if (name === 'dirt') entries.push({ binding: 4 + views.length, resource: repeatS });
+      if ('repeatSampler' in spec && spec.repeatSampler) {
+        entries.push({ binding: 4 + views.length, resource: repeatS });
+      }
       inst.group = device.createBindGroup({ layout: pipe.layout, entries });
       inst.views = views;
     }
@@ -240,7 +279,7 @@ export const createPost = (
       ...timer.pass(name),
     });
     pass.setPipeline(pipe.pipeline);
-    pass.setBindGroup(0, inst.group);
+    pass.setBindGroup(0, inst.group!);
     pass.draw(3);
     pass.end();
   };
@@ -265,7 +304,19 @@ export const createPost = (
   let noise: GPUTexture | null = null;
   let full: [number, number] = [8, 8];
   let half: [number, number] = [4, 4];
-  let prevViewProj: Float32Array | null = null;
+  const projScratch = new Float32Array(16);
+  const viewScratch = new Float32Array(16);
+  const vpScratch = new Float32Array(16);
+  const invVpScratch = new Float32Array(16);
+  const prevVpBuf = new Float32Array(16);
+  let hasPrevViewProj = false;
+
+  const sameMat4 = (a: Float32Array, b: Float32Array): boolean => {
+    for (let i = 0; i < 16; i += 1) {
+      if (Math.abs(a[i]! - b[i]!) > 1e-6) return false;
+    }
+    return true;
+  };
 
   const destroyTargets = (): void => {
     for (const t of [...Object.values(targets ?? {}), ...down, ...up]) t.texture.destroy();
@@ -283,8 +334,8 @@ export const createPost = (
     half = [Math.max(4, Math.ceil(w / 2)), Math.max(4, Math.ceil(h / 2))];
     targets = {
       depthHalf: makeTarget(half[0], half[1], 'r32float'),
-      aoA: makeTarget(half[0], half[1], 'rgba8unorm'),
-      aoB: makeTarget(half[0], half[1], 'rgba8unorm'),
+      aoA: makeTarget(half[0], half[1], 'rg8unorm'),
+      aoB: makeTarget(half[0], half[1], 'rg8unorm'),
       volA: makeTarget(half[0], half[1], 'rgba16float'),
       volB: makeTarget(half[0], half[1], 'rgba16float'),
       scene: makeTarget(w, h, 'rgba16float'),
@@ -299,89 +350,133 @@ export const createPost = (
       bh = Math.max(2, bh >> 1);
     }
     targets['streakA'] = makeTarget(down[2]!.width, down[2]!.height, 'rgba16float');
-    targets['local'] = makeTarget(down[2]!.width, down[2]!.height, 'rgba16float');
+    targets['localTmp'] = makeTarget(down[2]!.width, down[2]!.height, 'r16float');
+    targets['local'] = makeTarget(down[2]!.width, down[2]!.height, 'r16float');
     targets['streakB'] = makeTarget(down[2]!.width, down[2]!.height, 'rgba16float');
     // 尺寸变了，上一帧的视图投影不再对应这些像素：停一帧运动模糊（旧版 targetsSized）
-    prevViewProj = null;
+    hasPrevViewProj = false;
   };
 
-  const writeUniforms = (
-    inp: PostInputs,
-    sunUv: [number, number],
-    sunOn: number,
-    shutter: number,
-  ): void => {
+  const set4 = (d: Float32Array, o: number, x: number, y: number, z: number, w: number): void => {
+    d[o] = x;
+    d[o + 1] = y;
+    d[o + 2] = z;
+    d[o + 3] = w;
+  };
+
+  const c01 = (v: number): number => Math.min(1, Math.max(0, v || 0));
+
+  /** 太阳的屏幕位置与可见权重（使用已算好的 vpScratch，零临时分配）。 */
+  const sunUvOut: [number, number] = [0.5, 0.5];
+  const computeSunScreen = (inp: PostInputs, vp: Float32Array): number => {
+    const w = inp.camera.world;
+    const px = (w[12] as number) + inp.sunDir[0] * 500;
+    const py = (w[13] as number) + inp.sunDir[1] * 500;
+    const pz = (w[14] as number) + inp.sunDir[2] * 500;
+    const cx = vp[0]! * px + vp[4]! * py + vp[8]! * pz + vp[12]!;
+    const cy = vp[1]! * px + vp[5]! * py + vp[9]! * pz + vp[13]!;
+    const cw = vp[3]! * px + vp[7]! * py + vp[11]! * pz + vp[15]!;
+    const nx = cx / cw;
+    const ny = cy / cw;
+    const fx = -(w[8] as number);
+    const fy = -(w[9] as number);
+    const fz = -(w[10] as number);
+    const len = Math.hypot(fx, fy, fz) || 1;
+    const facing = (fx * inp.sunDir[0] + fy * inp.sunDir[1] + fz * inp.sunDir[2]) / len > 0.05;
+    const edge = Math.max(Math.abs(nx), Math.abs(ny));
+    sunUvOut[0] = nx * 0.5 + 0.5;
+    sunUvOut[1] = ny * 0.5 + 0.5;
+    return facing ? 1 - Math.min(1, Math.max(0, (edge - 1) / 0.3)) : 0;
+  };
+
+  const writeUniforms = (inp: PostInputs, shutter: number): boolean => {
     const d = uData;
     const cam = inp.camera;
     const p = cam.projection;
-    const tx = 1 / (p[0] as number);
-    const ty = 1 / (p[5] as number);
+    const v = cam.view;
+    const w = cam.world;
+    for (let i = 0; i < 16; i += 1) {
+      projScratch[i] = p[i] as number;
+      viewScratch[i] = v[i] as number;
+    }
+    mat4Multiply(vpScratch, projScratch, viewScratch);
+    const cameraMoved = hasPrevViewProj && !sameMat4(prevVpBuf, vpScratch);
+    const sunOn = computeSunScreen(inp, vpScratch);
+    const tx = 1 / projScratch[0]!;
+    const ty = 1 / projScratch[5]!;
     const s = inp.state;
-    const box = inp.interiorBox;
+    const boxes = inp.interiorBoxes ?? (inp.interiorBox ? [inp.interiorBox] : []);
+    const box = boxes[0] ?? null;
     const sunK = inp.sunIntensity * LOOK.volSunScale;
     const ambK = LOOK.volAmbient * (1 + inp.thunder * 1.5);
-    const viewProj = mat4Multiply(
-      new Float32Array(16),
-      Float32Array.from(p),
-      Float32Array.from(cam.view),
-    );
-    d.set([s.exposure, LOOK.key, LOOK.minExposure, LOOK.maxExposure], 0);
-    d.set([1, cam.near, cam.far, inp.time], 4);
-    d.set([tx, ty, tx / ty, cam.far], 8);
-    d.set([half[0], half[1], full[0], full[1]], 12);
-    d.set(Array.from(cam.world, Number), 16);
-    d.set(mat4Invert(new Float32Array(16), viewProj), 32);
-    d.set(prevViewProj ?? viewProj, 48);
+    const bloomOn = inp.bloom !== false;
+    set4(d, 0, s.exposure, LOOK.key, LOOK.minExposure, LOOK.maxExposure);
+    set4(d, 4, 1, cam.near, cam.far, inp.time);
+    set4(d, 8, tx, ty, tx / ty, cam.far);
+    set4(d, 12, half[0], half[1], full[0], full[1]);
+    for (let i = 0; i < 16; i += 1) d[16 + i] = w[i] as number;
+    mat4Invert(invVpScratch, vpScratch);
+    d.set(invVpScratch, 32);
+    d.set(hasPrevViewProj ? prevVpBuf : vpScratch, 48);
     d.set(inp.shadowMatrix, 64);
-    d.set([cam.world[12] as number, cam.world[13] as number, cam.world[14] as number, 1], 80);
-    d.set(
-      [inp.sunColor[0] * sunK, inp.sunColor[1] * sunK, inp.sunColor[2] * sunK, LOOK.volMaxDist],
+    set4(d, 80, w[12] as number, w[13] as number, w[14] as number, 1);
+    set4(
+      d,
       84,
+      inp.sunColor[0] * sunK,
+      inp.sunColor[1] * sunK,
+      inp.sunColor[2] * sunK,
+      LOOK.volMaxDist,
     );
-    d.set([inp.fog[0] * ambK, inp.fog[1] * ambK, inp.fog[2] * ambK, LOOK.volSigma], 88);
-    d.set([...inp.sunDir, LOOK.volFarHaze], 92);
-    d.set([...inp.horizon, box ? LOOK.volInteriorDust : 0], 96);
-    d.set([...inp.horizonAway, LOOK.aoRadius], 100);
-    d.set([...(box ? box.min : [1e6, 1e6, 1e6]), LOOK.aoIntensity], 104);
-    d.set([...(box ? box.max : [-1e6, -1e6, -1e6]), LOOK.aoStrength], 108);
-    d.set([...inp.sunColor, 1], 112);
-    d.set([1, sunUv[0], sunUv[1], sunOn], 116);
-    d.set([LOOK.bloom, LOOK.dirt, LOOK.streak, LOOK.flare], 120);
-    const c01 = (v: number): number => Math.min(1, Math.max(0, v || 0));
-    d.set([LOOK.chromaticAberration, LOOK.vignette, c01(s.damage), c01(s.lowHealth)], 124);
-    d.set(
-      [c01(s.ads), c01(s.flash), c01(s.fade), Number.isFinite(s.saturation) ? s.saturation : 1],
+    set4(d, 88, inp.fog[0] * ambK, inp.fog[1] * ambK, inp.fog[2] * ambK, LOOK.volSigma);
+    set4(d, 92, inp.sunDir[0], inp.sunDir[1], inp.sunDir[2], LOOK.volFarHaze);
+    set4(d, 96, inp.horizon[0], inp.horizon[1], inp.horizon[2], box ? LOOK.volInteriorDust : 0);
+    set4(d, 100, inp.horizonAway[0], inp.horizonAway[1], inp.horizonAway[2], LOOK.aoRadius);
+    if (box) {
+      set4(d, 104, box.min[0], box.min[1], box.min[2], LOOK.aoIntensity);
+      set4(d, 108, box.max[0], box.max[1], box.max[2], LOOK.aoStrength);
+    } else {
+      set4(d, 104, 1e6, 1e6, 1e6, LOOK.aoIntensity);
+      set4(d, 108, -1e6, -1e6, -1e6, LOOK.aoStrength);
+    }
+    set4(d, 112, inp.sunColor[0], inp.sunColor[1], inp.sunColor[2], 1);
+    set4(d, 116, 1, sunUvOut[0], sunUvOut[1], sunOn);
+    set4(
+      d,
+      120,
+      bloomOn ? LOOK.bloom : 0,
+      bloomOn ? LOOK.dirt : 0,
+      bloomOn ? LOOK.streak : 0,
+      LOOK.flare,
+    );
+    set4(d, 124, LOOK.chromaticAberration, LOOK.vignette, c01(s.damage), c01(s.lowHealth));
+    set4(
+      d,
       128,
+      c01(s.ads),
+      c01(s.flash),
+      c01(s.fade),
+      Number.isFinite(s.saturation) ? s.saturation : 1,
     );
-    d.set([LOOK.agxMix, shutter, LOOK.bloomMix, inp.thunder], 132);
-    d.set([LOOK.grain, LOOK.sharpen, 1, 0], 136);
+    set4(d, 132, LOOK.agxMix, shutter, LOOK.bloomMix, inp.thunder);
+    set4(d, 136, LOOK.grain, LOOK.sharpen, 1, 0);
+    const boxCount = Math.min(boxes.length, MAX_INTERIOR_BOXES);
+    set4(d, 140, inp.volSteps ?? 24, inp.planarOn ? 1 : 0, boxCount, 0);
+    for (let i = 0; i < MAX_INTERIOR_BOXES; i += 1) {
+      const b = boxes[i];
+      const off = 144 + i * 8;
+      if (b) {
+        set4(d, off, b.min[0], b.min[1], b.min[2], 0);
+        set4(d, off + 4, b.max[0], b.max[1], b.max[2], 0);
+      } else {
+        set4(d, off, 1e6, 1e6, 1e6, 0);
+        set4(d, off + 4, -1e6, -1e6, -1e6, 0);
+      }
+    }
     device.queue.writeBuffer(uBuf, 0, d as unknown as GPUAllowSharedBufferSource);
-    prevViewProj = viewProj;
-  };
-
-  /** 太阳的屏幕位置与可见权重（旧版 renderFrame：前向 · 太阳 > 0.05，出屏 0.3 内渐隐）。 */
-  const sunScreen = (inp: PostInputs): { uv: [number, number]; on: number } => {
-    const w = inp.camera.world;
-    const pos = [0, 1, 2].map((i) => (w[12 + i] as number) + inp.sunDir[i]! * 500);
-    const vp = mat4Multiply(
-      new Float32Array(16),
-      Float32Array.from(inp.camera.projection),
-      Float32Array.from(inp.camera.view),
-    );
-    const cx = vp[0]! * pos[0]! + vp[4]! * pos[1]! + vp[8]! * pos[2]! + vp[12]!;
-    const cy = vp[1]! * pos[0]! + vp[5]! * pos[1]! + vp[9]! * pos[2]! + vp[13]!;
-    const cw = vp[3]! * pos[0]! + vp[7]! * pos[1]! + vp[11]! * pos[2]! + vp[15]!;
-    const nx = cx / cw;
-    const ny = cy / cw;
-    const fwd = [-(w[8] as number), -(w[9] as number), -(w[10] as number)];
-    const len = Math.hypot(fwd[0]!, fwd[1]!, fwd[2]!) || 1;
-    const facing =
-      (fwd[0]! * inp.sunDir[0] + fwd[1]! * inp.sunDir[1] + fwd[2]! * inp.sunDir[2]) / len > 0.05;
-    const edge = Math.max(Math.abs(nx), Math.abs(ny));
-    return {
-      uv: [nx * 0.5 + 0.5, ny * 0.5 + 0.5],
-      on: facing ? 1 - Math.min(1, Math.max(0, (edge - 1) / 0.3)) : 0,
-    };
+    prevVpBuf.set(vpScratch);
+    hasPrevViewProj = true;
+    return cameraMoved;
   };
 
   return {
@@ -405,10 +500,10 @@ export const createPost = (
     encode(enc, inp) {
       if (!targets) return;
       const t = targets;
-      const motionOn = prevViewProj !== null && inp.dt > 0;
       const shutter = Math.min(0.5, 1 / 190 / Math.max(inp.dt, 0.001));
-      const sun = sunScreen(inp);
-      writeUniforms(inp, sun.uv, sun.on, shutter);
+      const cameraMoved = writeUniforms(inp, shutter);
+      const motionOn = inp.motionBlur !== false && inp.dt > 0 && cameraMoved;
+      const bloomOn = inp.bloom !== false;
       if (!dirt && noise) {
         dirt = makeTarget(DIRT_SIZE[0], DIRT_SIZE[1], 'rgba8unorm');
         run(enc, 'dirt', 'dirt', dirt, [noise.createView()]);
@@ -448,28 +543,30 @@ export const createPost = (
         );
         src = down[i]!;
       }
-      let low: Target = down[BLOOM_LEVELS - 1]!;
-      for (let i = BLOOM_LEVELS - 2; i >= 0; i -= 1) {
-        run(enc, `up${i}`, 'up', up[i]!, [low, down[i]!], [1 / low.width, 1 / low.height]);
-        low = up[i]!;
+      if (bloomOn) {
+        let low: Target = down[BLOOM_LEVELS - 1]!;
+        for (let i = BLOOM_LEVELS - 2; i >= 0; i -= 1) {
+          run(enc, `up${i}`, 'up', up[i]!, [low, down[i]!], [1 / low.width, 1 / low.height]);
+          low = up[i]!;
+        }
+        const sx = 1 / t['streakA']!.width;
+        run(
+          enc,
+          `streakA${adaptIdx}`,
+          'streak',
+          t['streakA']!,
+          [down[2]!, adaptPrev],
+          [sx * 1.5, 0, LOOK.streakThreshold],
+        );
+        run(
+          enc,
+          `streakB${adaptIdx}`,
+          'streak',
+          t['streakB']!,
+          [t['streakA']!, adaptPrev],
+          [sx * 5, 0, 0],
+        );
       }
-      const sx = 1 / t['streakA']!.width;
-      run(
-        enc,
-        `streakA${adaptIdx}`,
-        'streak',
-        t['streakA']!,
-        [down[2]!, adaptPrev],
-        [sx * 1.5, 0, LOOK.streakThreshold],
-      );
-      run(
-        enc,
-        `streakB${adaptIdx}`,
-        'streak',
-        t['streakB']!,
-        [t['streakA']!, adaptPrev],
-        [sx * 5, 0, 0],
-      );
       // Manual exposure < 2: metering and sun-occlusion rates stay 1 (per-frame values).
       const adaptNext = adapt[1 - adaptIdx]!;
       run(
@@ -481,13 +578,22 @@ export const createPost = (
         [1, 1],
       );
       adaptIdx = 1 - adaptIdx;
-      run(enc, 'localLum', 'localLum', t['local']!, [down[2]!, down[BLOOM_LEVELS - 1]!]);
+      run(enc, 'localLumH', 'localLumH', t['localTmp']!, [down[2]!]);
+      run(enc, 'localLum', 'localLum', t['local']!, [t['localTmp']!, down[BLOOM_LEVELS - 1]!]);
       run(
         enc,
         `grade${adaptIdx}`,
         'grade',
         t['ldr']!,
-        [scene, up[0]!, down[1]!, t['streakB']!, dirt ?? black, adaptNext, t['local']!],
+        [
+          scene,
+          bloomOn ? up[0]! : black,
+          down[1]!,
+          bloomOn ? t['streakB']! : black,
+          dirt ?? black,
+          adaptNext,
+          t['local']!,
+        ],
         [skip.has('localLum') ? 0 : 1, LOOK.localHighlight, LOOK.localShadow, LOOK.localDetail],
       );
       run(enc, 'final', 'final', { view: inp.target, format: swapFormat }, [t['ldr']!]);

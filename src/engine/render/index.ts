@@ -215,8 +215,27 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   camera.rotation.order = 'YXZ';
   // 视图模型（手臂 / 枪）：自己的 fov 与近远平面，视图矩阵沿用主相机
   const viewCamera = new PerspectiveCamera(playerDims.viewFov, aspect, VIEW_NEAR, VIEW_FAR);
-  // 质量档的 MSAA（旧版 high / ultra 为 4×，low 关）
-  gpu.setMsaa((raw.quality as { msaa?: number } | undefined)?.msaa ?? 4);
+  const syncQualityToGpu = (
+    q:
+      | {
+          msaa?: number;
+          volSteps?: number;
+          motionBlur?: boolean;
+          bloom?: boolean;
+          planar?: number;
+        }
+      | undefined,
+  ): void => {
+    gpu.setMsaa(q?.msaa ?? 4);
+    gpu.setQualityOptions({
+      volSteps: q?.volSteps ?? 24,
+      motionBlur: q?.motionBlur ?? true,
+      bloom: q?.bloom ?? true,
+      planarOn: (q?.planar ?? 0) > 0,
+    });
+  };
+  // 质量档的 MSAA 与后处理档位（high / ultra 4×，low 关）
+  syncQualityToGpu(raw.quality);
   let qualityName = (raw.quality as { name?: string } | undefined)?.name;
   // 旧版自动降档：ultra → high → medium → low，并通知游戏（quality:auto）
   const dropTo: Record<string, keyof typeof qualityPresets> = {
@@ -321,17 +340,17 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       };
     },
     onLevelReady: (): void => {
-      const box = (raw.level as { interiorBoxes?: { min: Vector3; max: Vector3 }[] } | undefined)
-        ?.interiorBoxes?.[0];
+      const rawBoxes =
+        (raw.level as { interiorBoxes?: { min: Vector3; max: Vector3 }[] } | undefined)
+          ?.interiorBoxes ?? [];
+      const boxes = rawBoxes.map((b) => ({
+        min: [b.min.x, b.min.y, b.min.z] as readonly [number, number, number],
+        max: [b.max.x, b.max.y, b.max.z] as readonly [number, number, number],
+      }));
       try {
-        const list = box ? extractScene(children, resources) : null;
+        const list = boxes.length > 0 ? extractScene(children, resources) : null;
         gpu.updateResources(resources.take());
-        gpu.setInteriorBox(
-          box
-            ? { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] }
-            : null,
-          list,
-        );
+        gpu.setInteriorBoxes(boxes, list);
       } catch (err: unknown) {
         log.error(
           `[render] interior probe failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -430,11 +449,28 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         restore: gpu.status,
       };
     },
-    setQuality: (quality?: { msaa?: number; name?: string }): void => {
+    setQuality: (quality?: {
+      msaa?: number;
+      name?: string;
+      volSteps?: number;
+      motionBlur?: boolean;
+      bloom?: boolean;
+      planar?: number;
+    }): void => {
       // 同旧版 ctx.quality = quality：HUD 调了这里就不再自己写，雨、反射、贴图档都读 ctx.quality
       if (quality) (raw as { quality?: unknown }).quality = { ...quality };
       qualityName = quality?.name ?? qualityName;
-      gpu.setMsaa(quality?.msaa ?? (raw.quality as { msaa?: number } | undefined)?.msaa ?? 4);
+      syncQualityToGpu(
+        (quality ?? raw.quality) as
+          | {
+              msaa?: number;
+              volSteps?: number;
+              motionBlur?: boolean;
+              bloom?: boolean;
+              planar?: number;
+            }
+          | undefined,
+      );
       api.resize();
     },
     dispose: (): void => {

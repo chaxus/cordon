@@ -137,8 +137,13 @@ export type SceneDraw = {
   setSampleCount(n: number): void;
   /** 天空环境图 / 室内探针（预过滤立方体图，ENV_LEVELS 级）。 */
   setEnvironment(env: GPUTextureView | null, interior: GPUTextureView | null): void;
-  /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform。 */
-  encodeWorld(pass: GPURenderPassEncoder, only?: ReadonlySet<ResourceId>, slot?: number): void;
+  /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform；betweenOpaqueAndBlended 在不透明与半透明之间插入绘制（天空 Early-Z）。 */
+  encodeWorld(
+    pass: GPURenderPassEncoder,
+    only?: ReadonlySet<ResourceId>,
+    slot?: number,
+    betweenOpaqueAndBlended?: () => void,
+  ): void;
   encodeViewmodel(pass: GPURenderPassEncoder): void;
   stats(): {
     draws: number;
@@ -1117,6 +1122,7 @@ export const createSceneDraw = (
     viewmodel: boolean,
     only?: ReadonlySet<ResourceId>,
     cull: Float32Array | null = null,
+    betweenOpaqueAndBlended?: () => void,
   ): void => {
     if (!objectStorageGroup || !objectDynamicGroup) return;
     staticOpaqueBuf.length = 0;
@@ -1176,13 +1182,25 @@ export const createSceneDraw = (
       tris += cached.tris;
     }
 
-    if (otherOpaqueBuf.length > 0 || blendedBuf.length > 0 || !canBundle) {
+    if (otherOpaqueBuf.length > 0) {
       pass.setBindGroup(0, group);
       commands += 1;
       resetState(passState);
       for (let i = 0; i < otherOpaqueBuf.length; i += 1) {
         const e = otherOpaqueBuf[i]!;
         drawOne(pass, e.p, e.pipe, true, passState);
+      }
+    }
+
+    if (betweenOpaqueAndBlended) {
+      betweenOpaqueAndBlended();
+    }
+
+    if (blendedBuf.length > 0) {
+      if (betweenOpaqueAndBlended || otherOpaqueBuf.length === 0) {
+        pass.setBindGroup(0, group);
+        commands += 1;
+        resetState(passState);
       }
       for (let i = 0; i < blendedBuf.length; i += 1) {
         const e = blendedBuf[i]!;
@@ -1560,13 +1578,14 @@ export const createSceneDraw = (
       reflGroups = reflFrames.map(frameGroup);
       invalidateBundle();
     },
-    encodeWorld(pass, only, slot = 0) {
+    encodeWorld(pass, only, slot = 0, betweenOpaqueAndBlended) {
       encode(
         pass,
         only ? reflGroups[slot]! : worldGroup,
         false,
         only,
         only ? (planes.refl[slot] ?? null) : planes.world,
+        betweenOpaqueAndBlended,
       );
     },
     encodeViewmodel(pass) {

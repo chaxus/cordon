@@ -63,6 +63,18 @@ export type GpuLighting = {
   skyTint?: readonly [number, number, number];
 };
 
+export type GpuQualityOptions = {
+  volSteps?: number;
+  motionBlur?: boolean;
+  bloom?: boolean;
+  planarOn?: boolean;
+};
+
+export type GpuBox = {
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+};
+
 export type GpuRenderer = {
   readonly kind: 'webgpu';
   readonly device: GPUDevice;
@@ -78,10 +90,9 @@ export type GpuRenderer = {
    */
   /** 资源变化（render/resources.ts 的 take()）：在 frame / setInteriorBox 之前交给渲染器。 */
   updateResources: (updates: ResourceUpdates) => void;
-  setInteriorBox: (
-    box: { min: readonly [number, number, number]; max: readonly [number, number, number] } | null,
-    list: RenderList | null,
-  ) => void;
+  setInteriorBox: (box: GpuBox | null, list: RenderList | null) => void;
+  /** 设置全部室内盒（第一个用于室内探针烘焙，全部用于相机室内判定、体积光室内灰尘与 SSR 排除）。 */
+  setInteriorBoxes: (boxes: readonly GpuBox[], list: RenderList | null) => void;
   /**
    * 用给定相机把世界（天空 + 场景，不含视图模型）画进一张带 mip 的 rgba16float 贴图（旧版 renderWorld，平面反射用）。
    * 尺寸不变时复用同一张；还没画过一帧（没有光照 / 阴影设置）时返回 null。
@@ -105,6 +116,8 @@ export type GpuRenderer = {
   resize: () => void;
   /** 主画面 MSAA 采样数（质量档的 msaa；WebGPU 只支持 1 / 4，≥ 4 开 4×，否则关）。 */
   setMsaa: (samples: number) => void;
+  /** 更新与质量档联动的后处理选项（体积光步数、运动模糊、Bloom、平面反射状态）。 */
+  setQualityOptions: (opts: GpuQualityOptions) => void;
   /**
    * 测开销用：跳过这些 pass（渲染器的 shadow / reflection / sky / world / viewmodel，后处理的 pass 名或实例 id），
    * 画面会不对；空数组恢复。URL 的 ?skip= 是初值。成对交替测量见 docs/performance-roadmap.md。
@@ -278,12 +291,14 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   // 深度用一个全屏 pass 取第 0 个样本写回单采样深度图（后处理按它算 AO / 体积光 / 运动模糊）
   // 质量档 msaa ≥ 4 时开（WebGPU 只有 1 / 4 两档；medium 的 2 走 FXAA）
   let SAMPLES = 4;
-  const makeMsaa = (w: number, h: number, format: GPUTextureFormat): GPUTexture =>
+  const makeMsaa = (w: number, h: number, format: GPUTextureFormat, sampled: boolean): GPUTexture =>
     device.createTexture({
       size: { width: w, height: h },
       format,
       sampleCount: SAMPLES,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      usage: sampled
+        ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING
+        : GPUTextureUsage.RENDER_ATTACHMENT,
     });
   const depthResolveModule = device.createShaderModule({
     label: 'depth-resolve',
@@ -353,9 +368,9 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   ): { color: GPUTexture; depth: GPUTexture; vmDepth: GPUTexture } | null =>
     SAMPLES > 1
       ? {
-          color: makeMsaa(w, h, hdrFormat),
-          depth: makeMsaa(w, h, 'depth24plus'),
-          vmDepth: makeMsaa(w, h, 'depth24plus'),
+          color: makeMsaa(w, h, hdrFormat, false),
+          depth: makeMsaa(w, h, 'depth24plus', true),
+          vmDepth: makeMsaa(w, h, 'depth24plus', true),
         }
       : null;
   let msaa = makeMsaaSet(renderSize[0], renderSize[1]);
@@ -400,10 +415,16 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     envIntensity: 2.4,
     viewFill: 1.35,
   };
-  let interiorBox: {
-    min: readonly [number, number, number];
-    max: readonly [number, number, number];
-  } | null = null;
+  let interiorBox: GpuBox | null = null;
+  let interiorBoxes: readonly GpuBox[] = [];
+  let qualityOpts: Required<GpuQualityOptions> = {
+    volSteps: 24,
+    motionBlur: true,
+    bloom: true,
+    planarOn: true,
+  };
+  const shadowNeedsCopy: [boolean, boolean] = [true, true];
+  const shadowHadDynamic: [boolean, boolean] = [false, false];
   let interiorTexture: GPUTexture | null = null;
   const envViews = (): void => {
     sceneDraw.setEnvironment(
@@ -685,7 +706,12 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     envViews();
   };
   let lastSetup: LightingSetup | null = null;
-  type WorldTarget = { color: GPUTexture; depth: GPUTexture };
+  type WorldTarget = {
+    color: GPUTexture;
+    colorMip0: GPUTextureView;
+    depth: GPUTexture;
+    depthView: GPUTextureView;
+  };
   type PendingReflection = {
     view: ViewSetup;
     world: Float32Array;
@@ -702,15 +728,19 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     if (old && old.color.width === w && old.color.height === h) return old;
     old?.color.destroy();
     old?.depth.destroy();
-    const made = {
-      color: device.createTexture({
-        label: `render-world-${slot}`,
-        size: [w, h],
-        format: hdrFormat,
-        mipLevelCount: Math.floor(Math.log2(Math.max(w, h))) + 1,
-        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
-      }),
-      depth: makeDepth(w, h),
+    const color = device.createTexture({
+      label: `render-world-${slot}`,
+      size: [w, h],
+      format: hdrFormat,
+      mipLevelCount: Math.floor(Math.log2(Math.max(w, h))) + 1,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const depth = makeDepth(w, h);
+    const made: WorldTarget = {
+      color,
+      colorMip0: color.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+      depth,
+      depthView: depth.createView(),
     };
     worldTargets[slot] = made;
     return made;
@@ -744,16 +774,21 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     return target.color;
   };
   const cameraInside = (p: readonly [number, number, number]): boolean => {
-    const b = interiorBox;
-    return Boolean(
-      interiorTexture &&
-      b &&
-      p[0] > b.min[0] &&
-      p[0] < b.max[0] &&
-      p[2] > b.min[2] &&
-      p[2] < b.max[2] &&
-      p[1] < b.max[1],
-    );
+    if (!interiorTexture) return false;
+    const boxes = interiorBoxes.length ? interiorBoxes : interiorBox ? [interiorBox] : [];
+    for (let i = 0; i < boxes.length; i += 1) {
+      const b = boxes[i]!;
+      if (
+        p[0] > b.min[0] &&
+        p[0] < b.max[0] &&
+        p[2] > b.min[2] &&
+        p[2] < b.max[2] &&
+        p[1] < b.max[1]
+      ) {
+        return true;
+      }
+    }
+    return false;
   };
 
   let lastFrameAt = 0;
@@ -830,11 +865,12 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     encodeStart = performance.now();
     cpu.prepare = smooth(cpu.prepare, encodeStart - t1);
 
-    let enc = device.createCommandEncoder();
+    const enc = device.createCommandEncoder();
     gpuTimer.begin();
     for (const cascade of [0, 1] as const) {
       if ((cascade === 1 && !drawFar) || skipPasses.has('shadow')) continue;
       const lvp = cascade === 0 ? lvp0 : lvp1;
+      let staticRebaked = false;
       if (!sceneDraw.shadowStaticMatches(cascade, lvp)) {
         const staticPass = enc.beginRenderPass({
           colorAttachments: [],
@@ -849,13 +885,19 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
         sceneDraw.encodeShadow(staticPass, cascade, 'static');
         staticPass.end();
         sceneDraw.markShadowStaticBaked(cascade, lvp);
+        staticRebaked = true;
       }
-      enc.copyTextureToTexture(
-        { texture: staticShadowMap, origin: { x: 0, y: 0, z: cascade } },
-        { texture: shadowMap, origin: { x: 0, y: 0, z: cascade } },
-        { width: SHADOW_SIZE, height: SHADOW_SIZE, depthOrArrayLayers: 1 },
-      );
-      if (sceneDraw.hasDynamicShadow(cascade)) {
+      const hasDyn = sceneDraw.hasDynamicShadow(cascade);
+      // 静态未变、且本帧与上一帧都没有动态投影体时，shadowMap 与 staticShadowMap 已完全一致，跳过 16 MB 贴图拷贝
+      if (staticRebaked || hasDyn || shadowHadDynamic[cascade] || shadowNeedsCopy[cascade]) {
+        enc.copyTextureToTexture(
+          { texture: staticShadowMap, origin: { x: 0, y: 0, z: cascade } },
+          { texture: shadowMap, origin: { x: 0, y: 0, z: cascade } },
+          { width: SHADOW_SIZE, height: SHADOW_SIZE, depthOrArrayLayers: 1 },
+        );
+        shadowNeedsCopy[cascade] = false;
+      }
+      if (hasDyn) {
         const dynPass = enc.beginRenderPass({
           colorAttachments: [],
           depthStencilAttachment: {
@@ -868,6 +910,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
         sceneDraw.encodeShadow(dynPass, cascade, 'dynamic');
         dynPass.end();
       }
+      shadowHadDynamic[cascade] = hasDyn;
     }
     sky.setTime(time);
     for (let slot = 0; slot < MAX_REFLECTIONS; slot += 1) {
@@ -875,19 +918,20 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       const target = worldTargets[slot];
       pendingReflections[slot] = null;
       if (!refl || !target || skipPasses.has('reflection')) continue;
-      // 平面反射：用这一帧的阴影图，画完单独提交，补 mip 后再画下一个 / 主画面
-      sky.update(refl.world, refl.projGL, 1);
+      // 平面反射：每个槽位使用独立天空 uniform 槽（slot + 1）并在同一命令编码器里补齐 mip，整帧只提交一次
+      const skySlot: 1 | 2 = slot === 0 ? 1 : 2;
+      sky.update(refl.world, refl.projGL, skySlot);
       const rp = enc.beginRenderPass({
         colorAttachments: [
           {
-            view: target.color.createView({ baseMipLevel: 0, mipLevelCount: 1 }),
+            view: target.colorMip0,
             clearValue: { r: 0, g: 0, b: 0, a: 1 },
             loadOp: 'clear',
             storeOp: 'store',
           },
         ],
         depthStencilAttachment: {
-          view: target.depth.createView(),
+          view: target.depthView,
           depthClearValue: 1,
           depthLoadOp: 'clear',
           depthStoreOp: 'store',
@@ -895,14 +939,11 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
         ...gpuTimer.pass('reflection'),
       });
       sceneDraw.setSampleCount(1);
-      sky.encode(rp, 1, 1);
-      sceneDraw.encodeWorld(rp, refl.objects, slot);
+      sceneDraw.encodeWorld(rp, refl.objects, slot, () => sky.encode(rp, skySlot, 1));
       rp.end();
-      device.queue.submit([enc.finish()]);
-      textures.generateMips(target.color);
-      enc = device.createCommandEncoder();
+      textures.generateMips(target.color, enc);
     }
-    sky.update(mainCamera.world, mainCamera.projection);
+    sky.update(mainCamera.world, mainCamera.projection, 0);
     const ms = views.ms;
     // 没有 viewmodel 绘制（标题页 / 过场 / 结算等）时直接由 world pass 完成 MSAA resolve，
     // 避免空的 viewmodel pass 在 Apple Metal 下不触发 resolveTarget 导致整帧底色发黑（只剩深度雾）。
@@ -926,8 +967,18 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       ...gpuTimer.pass('world'),
     });
     sceneDraw.setSampleCount(SAMPLES);
-    if (!skipPasses.has('sky')) sky.encode(world, 0, SAMPLES);
-    if (!skipPasses.has('world')) sceneDraw.encodeWorld(world);
+    const drawSky = !skipPasses.has('sky');
+    if (!skipPasses.has('world')) {
+      // 天空在不透明几何之后、半透明之前画（depthCompare: less-equal），走 Early-Z 省掉被遮挡像素的云层采样
+      sceneDraw.encodeWorld(
+        world,
+        undefined,
+        0,
+        drawSky ? () => sky.encode(world, 0, SAMPLES) : undefined,
+      );
+    } else if (drawSky) {
+      sky.encode(world, 0, SAMPLES);
+    }
     world.end();
     if (hasViewmodel) {
       const vm = enc.beginRenderPass({
@@ -985,6 +1036,11 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       horizonAway: lighting.horizonAway,
       fog: lighting.fog,
       interiorBox,
+      interiorBoxes,
+      volSteps: qualityOpts.volSteps,
+      motionBlur: qualityOpts.motionBlur,
+      bloom: qualityOpts.bloom,
+      planarOn: qualityOpts.planarOn,
       state: postState,
       time,
       dt,
@@ -1029,7 +1085,25 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     updateResources: (updates) => sceneDraw.applyUpdates(updates),
     setInteriorBox: (box, list) => {
       interiorBox = box;
+      interiorBoxes = box ? [box] : [];
+      shadowNeedsCopy[0] = true;
+      shadowNeedsCopy[1] = true;
       captureInterior(list);
+    },
+    setInteriorBoxes: (boxes, list) => {
+      interiorBoxes = boxes;
+      interiorBox = boxes[0] ?? null;
+      shadowNeedsCopy[0] = true;
+      shadowNeedsCopy[1] = true;
+      captureInterior(list);
+    },
+    setQualityOptions: (opts) => {
+      qualityOpts = {
+        volSteps: opts.volSteps ?? qualityOpts.volSteps,
+        motionBlur: opts.motionBlur ?? qualityOpts.motionBlur,
+        bloom: opts.bloom ?? qualityOpts.bloom,
+        planarOn: opts.planarOn ?? qualityOpts.planarOn,
+      };
     },
     setSkyFlash: (intensity, dir) => {
       thunder = intensity;

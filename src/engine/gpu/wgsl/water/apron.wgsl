@@ -129,7 +129,7 @@ fn ripples(xz: vec2f, t: f32, perCell: f32) -> vec2f {
   return slope;
 }
 
-struct Ground { albedo: vec3f, rough: f32, porous: f32, nxz: vec2f };
+struct Ground { albedo: vec3f, rough: f32, porous: f32, nxz: vec2f, grain: f32 };
 /** 干的路面：分区、骨料、斑驳、补丁、裂缝、缩缝、轨道边的磨亮、油污。mk = (高度, 车轮磨亮, 油污, —)。 */
 fn dryGround(xz: vec2f, mk: vec4f) -> Ground {
   var g: Ground;
@@ -161,6 +161,7 @@ fn dryGround(xz: vec2f, mk: vec4f) -> Ground {
   // 孔隙（0–1）：沥青的开级配表面吸水多，混凝土少，斑驳的地方有疏有密，磨亮和油污的地方几乎不吸
   g.porous = clamp(mix(0.9, 0.8, concrete) * (0.75 + 0.5 * d2.g) * (1.0 - 0.6 * mk.g) * (1.0 - mk.b), 0.0, 1.0);
   g.nxz = (n1.rg - 0.5) * mix(1.4, 0.6, concrete);
+  g.grain = d1.r;
   return g;
 }
 
@@ -203,6 +204,7 @@ fn maskAt(xz: vec2f) -> vec4f {
   let muv = (xz - cu.uMaskRect.xy) * cu.uMaskRect.zw;
   let toEdge = min(min(muv.x, 1.0 - muv.x) / cu.uMaskRect.z, min(muv.y, 1.0 - muv.y) / cu.uMaskRect.w);
   let plain = vec4f((-cu.uWater.y + 0.01) / cu.uWater.z, 0.1, 0.0, 1.0);
+  if (toEdge <= 0.0) { return plain; }
   return mix(plain, maskSmooth(clamp(muv, vec2f(0.0), vec2f(1.0))), smoothstep(0.0, MASK_FADE, toEdge));
 }
 
@@ -215,7 +217,7 @@ fn maskAt(xz: vec2f) -> vec4f {
   let footprint = length(fwidth(xz));
 
   // 水：水深 = 水位 − 路面高（骨料让水边有一点不规则）；水面以门槛为中心过渡，和 isPuddle 对得上
-  let grain = textureSample(uDetail, uDetailSamp, xz / 1.6).r;
+  let grain = g.grain;
   let w = cu.uWater;
   let depth = w.x - (w.y + mk.r * w.z) + (grain - 0.5) * 0.0006;
   let water = smoothstep(0.5 * w.w, 1.5 * w.w, depth) * cu.uWetG;
