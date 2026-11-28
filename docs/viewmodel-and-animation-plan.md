@@ -82,11 +82,39 @@ Goal: Eliminate "detached wrist tubes" and "fisted slap/rack" artifacts across a
   - `SUPPORT_RACK_HAND` (index/middle-finger hook for charging handle rack)
   - All 4 poses share identical vertex topology (`hand-model.test.ts` verified) for smooth zero-allocation weighted blending (`setSupportHandPose(wMag, wSlap, wRack)` driven by `plan.handPose`).
 
-### Stage 3: Multi-Weapon Roster, Skinned Arms & Staged Reload Canceling (Mid/Long-Term)
+### Stage 3: Multi-Weapon Roster, GPU-Skinned Arms & Staged Reloads — **In Progress**
 
-Goal: Scale cleanly to 4+ distinct weapon classes (rifle, SMG, shotgun, sidearm) with shared rig infrastructure.
+Goal: Scale cleanly to 4 distinct weapon classes (carbine, SMG, pump shotgun, sidearm) sharing one continuous GPU-skinned arm rig, holster/draw transitions, and staged/interruptible reloads with zero external asset bloat and zero WGSL changes.
 
-- **GPU-skinned continuous arm mesh**: Replace segmented upper-arm/forearm/palm tubes with a single continuous `SkinnedMesh` + `Skeleton` (shoulder, elbow, forearm-twist, wrist, 15 finger bones) rendered by the existing WebGPU skinning pipeline (`gpu/scene-draw.ts`), driven by the same `arm-ik.ts` solver.
-- **Weapon factory & weapon switch (`weapons/` registry)**: Parameterize weapon creation by `WeaponDef` (`WeaponRigSpec` + `WeaponBallistics` + `ReloadStyle`: `box-mag`, `tube-shell`, `pistol-slide`) with holster/draw equip curves.
-- **Staged reload state machine**: Persist reload checkpoints (`MagOut → MagIn → Chambered`) so sprint/melee/weapon-swap cancels resume from the last completed stage instead of replaying from scratch.
-- **Optional glTF/JSON clip import**: Allow authoring hero inspect/reload clips externally and sampling them into the same `HandPose` + `rifle` + `camera` tracks while retaining procedural recoil/sway/IK layering on top.
+#### 3.1 Continuous 3-Bone GPU-Skinned Viewmodel Arms (`src/engine/systems/weapon/skinned-arm.ts`)
+
+- Replace Stage 2's two rigid sleeve tubes per arm with a **single continuous `SkinnedMesh` + 3-bone `Skeleton`** (`upper`, `forearm`, `wrist`) per arm, reusing Cordon's existing WebGPU skinning pipeline (`gpu/scene-draw.ts` + `common.wgsl`) in the viewmodel pass.
+- Loft one continuous sleeve from shoulder (`y = 0`) through a denser elbow-crease band (`y ≈ L1 ± 0.045 m`) to the ribbed wrist cuff (`y = L1 + L2`).
+- Drive `upper`, `forearm` (elbow-plane aligned), and `wrist` (forearm twist) directly from `solveArmIk()` outputs each frame so elbow bends smoothly and forearm pronation/supination twists progressively without candy-wrapper pinching.
+
+#### 3.2 Data-Driven 4-Weapon Roster (`catalog.ts`, `smg-model.ts`, `shotgun-model.ts`, `pistol-model.ts`)
+
+All 4 firearms are available from spawn (`1`–`4`, `Q` quick-switch last weapon, mouse wheel) and built procedurally via `model-kit.ts` + `rifleDetail` PBR materials:
+
+| Slot | ID    | Weapon            | Class        | Mag / Reserve | RPM | Fire Modes  | Damage / Range | Reload Style       |
+| ---- | ----- | ----------------- | ------------ | ------------- | --- | ----------- | -------------- | ------------------ |
+| 1    | `tr4` | **TR-4 Linesman** | Carbine      | 30 / 150      | 720 | Auto / Semi | 26 / 300 m     | Box mag (staged)   |
+| 2    | `vx9` | **VX-9 Kestrel**  | SMG / PDW    | 32 / 192      | 960 | Auto / Semi | 19 / 160 m     | Box mag (fast)     |
+| 3    | `m87` | **M87 Breacher**  | Pump Shotgun | 6 / 36        | 78  | Pump (Semi) | 14 × 8 / 70 m  | Shell-by-shell     |
+| 4    | `p12` | **P12 Sidearm**   | Pistol       | 15 / 75       | 420 | Semi        | 22 / 110 m     | Pistol + slidelock |
+
+- **Holster / Draw equip transitions (`create.ts`)**: Dip-and-cant holster (`0.14–0.20 s`) → swap active weapon rig, sockets, ballistics, and persistent ammo → snappy draw with `outBack` settle + camera impulse (`0.22–0.32 s`).
+- **Per-weapon mechanical animation**: Reciprocating bolt/handle (`tr4`, `vx9`), sliding pump forend (`m87`), and reciprocating slide with empty slide-lock (`p12`).
+
+#### 3.3 Staged Reload Checkpoints & Interruptible Tube Reload (`reload-stage.ts`)
+
+- **Box-mag & pistol (`tr4`, `vx9`, `p12`)**: Persist per-weapon checkpoint `'none' | 'mag_out' | 'mag_in'`. Canceling reload via weapon switch, melee, or sprint preserves completed stages so resuming skips already-completed steps (`mag_out` jumps straight to fresh mag insert; `mag_in` on empty jumps straight to bolt rack / slide release).
+- **Tube-fed shotgun (`m87`)**: Iterative shell-by-shell reload (`enter → shell_insert (loop) → pump_if_empty → exit`), updating `ammo +1 / reserve -1` per shell and cleanly interrupting on Fire or ADS after the current shell seats.
+
+#### 3.4 Controls, HUD, Audio, Pickups & Showcase
+
+- **Keybinds / Input**: `Digit1`–`Digit4` (`slot1`–`slot4`), `KeyQ` (`lastWeapon`), mouse wheel (`weaponNext` / `weaponPrev` with debounce).
+- **HUD & i18n**: Compact 4-slot weapon strip (`1 TR-4 · 2 VX-9 · 3 M87 · 4 P12`) + `ui.firePump` copy across all 8 locales (`en`, `zh-CN`, `ja`, `es`, `pt`, `ko`, `de`, `fa`).
+- **Audio**: Distinct pitch/gain/variant profiles per weapon class on `WeaponFire`, `WeaponReload`, and `WeaponEquip` using existing procedural synth samples.
+- **Pickups & Showcase**: Ammo pickups refill active weapon and proportionally top up carried reserves; `?show=weapon&wgun=tr4|vx9|m87|p12` supports per-weapon showcase inspection.
+- **Future (beyond Stage 3)**: Optional external glTF/JSON clip import (plain `Key[]` / `CameraCue[]` tracks stay JSON-compatible).
