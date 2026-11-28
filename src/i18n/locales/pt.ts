@@ -264,6 +264,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioLow': 'Você tá bem ferido. Esconde atrás de aço e respira.',
   'ui.radioMast':
     'Os dois alimentadores fora. O mastro tá abrindo — três núcleos, extremo norte. Fica fora da luz dele.',
+  'ui.radioSignal': 'Sinal',
+  'ui.radioSpeech': 'Voz',
   'ui.radioVoice': 'Voz do rádio',
   'ui.rating': 'Nota',
   'ui.ratingClean': 'Limpo',

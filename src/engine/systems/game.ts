@@ -117,7 +117,11 @@ interface GameHud {
   radio?: (
     line: string | undefined,
     seconds: number,
-    opts?: { ifIdle?: boolean; fallbackText?: string },
+    opts?: {
+      ifIdle?: boolean;
+      fallbackText?: string;
+      mood?: 'briefing' | 'tactical' | 'urgent' | 'fatal';
+    },
   ) => void;
   clearRadio?: () => void;
 }
@@ -350,8 +354,9 @@ function createGame(raw: GameContext) {
   const sayRadio = (
     line: { text: string; fallbackText: string },
     secs: number,
+    mood: 'briefing' | 'tactical' | 'urgent' | 'fatal' = 'tactical',
   ): void => {
-    hud.radio?.(line.text, secs, { fallbackText: line.fallbackText });
+    hud.radio?.(line.text, secs, { fallbackText: line.fallbackText, mood });
   };
   const mastMarkerPos = level.mast ? level.mast.pos.clone().setY(7) : null;
   const mastFight = level.mast
@@ -1598,7 +1603,7 @@ function createGame(raw: GameContext) {
     if (game.state === 'playing' && !run.contactSaid) {
       run.contactSaid = true;
       if (hud.radio) {
-        sayRadio(hudRadioLines().contact, 3.2);
+        sayRadio(hudRadioLines().contact, 3.2, 'urgent');
       }
     }
   });
@@ -1809,7 +1814,10 @@ function createGame(raw: GameContext) {
       finishObjectives();
     } else {
       if (hud.radio) {
-        (() => { const lines = hudRadioLines(); sayRadio(lines.cut[Math.min(run.cut - 1, lines.cut.length - 1)]!, 3.6); })();
+        (() => {
+          const lines = hudRadioLines();
+          sayRadio(lines.cut[Math.min(run.cut - 1, lines.cut.length - 1)]!, 3.6);
+        })();
       }
     }
     hud.setObjective(objectiveText());
@@ -1822,7 +1830,7 @@ function createGame(raw: GameContext) {
     run.pursuitT = 12;
     ctx.events.emit(GameEvents.ObjectiveAll, {});
     if (hud.radio) {
-      sayRadio(hudRadioLines().all, 4.5);
+      sayRadio(hudRadioLines().all, 4.5, 'briefing');
     }
   }
   function startHold(hold: NonNullable<GameLevel['hold']>): void {
@@ -1831,7 +1839,7 @@ function createGame(raw: GameContext) {
     run.holdWaves = 0;
     hold.gate.userData.setState?.('charging');
     if (hud.radio) {
-      sayRadio(hudRadioLines().hold, 4.5);
+      sayRadio(hudRadioLines().hold, 4.5, 'urgent');
     }
   }
   /**
@@ -1914,7 +1922,7 @@ function createGame(raw: GameContext) {
       hud.clearRadio();
     }
     if (hud.radio) {
-      sayRadio(hudRadioLines().done, 2.2);
+      sayRadio(hudRadioLines().done, 2.2, 'briefing');
     }
     const stats = (ctx.combat && ctx.combat.stats) ?? {
         shots: 0,
@@ -1988,7 +1996,7 @@ function createGame(raw: GameContext) {
             ((locationCardShown = true), menus.locationCard(true)),
           !introRadioSaid &&
             stateTime > 1.3 &&
-            ((introRadioSaid = true), sayRadio(hudRadioLines().intro, 4.2), true),
+            ((introRadioSaid = true), sayRadio(hudRadioLines().intro, 4.2, 'briefing'), true),
           stateTime > introDuration - 0.6 &&
             !hud.root?.classList.contains('on') &&
             (hud.show(true), hud.setObjective(objectiveText())),
@@ -2057,7 +2065,7 @@ function createGame(raw: GameContext) {
             player.alive &&
             // 30% of the ceiling: when the glass cannon drops to 60, 30 is half.
             player.health < player.maxHealth * 0.3 &&
-            ((run.lowSaid = true), sayRadio(hudRadioLines().low, 3), true),
+            ((run.lowSaid = true), sayRadio(hudRadioLines().low, 3, 'urgent'), true),
           true
         );
       }

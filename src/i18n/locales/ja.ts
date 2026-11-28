@@ -260,6 +260,8 @@ const catalog: Record<MessageKey, string> = {
     '入れた。配車事務所——ゲートカードはまだキャビネットにあるはずだ。誰も取りに戻っていない。',
   'ui.radioLow': '重傷だ。鋼の陰に潜り、息を整えろ。',
   'ui.radioMast': '両系統ダウン。マストが開いた——コア3つ、北端だ。光の中に入るな。',
+  'ui.radioSignal': '無線信号',
+  'ui.radioSpeech': '音声',
   'ui.radioVoice': '無線ボイス',
   'ui.rating': '評価',
   'ui.ratingClean': 'クリーン',

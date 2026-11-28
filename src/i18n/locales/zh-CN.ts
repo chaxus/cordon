@@ -179,6 +179,8 @@ const zhCN: Record<MessageKey, string> = {
   'ui.pressureStandard': '标准',
   'ui.pressureHot': '激烈',
   'ui.radioVoice': '无线电语音',
+  'ui.radioSignal': '电台信号',
+  'ui.radioSpeech': '人声',
   'ui.fireMode': '射击模式',
   'ui.fireAuto': '全自动',
   'ui.fireSemi': '半自动',
