@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**Language:** Comments, documentation, commit messages, and PR descriptions should be in English. User-facing i18n strings may stay bilingual.
+**Language:** Comments, documentation, commit messages, and PR descriptions should be in English. User-facing i18n covers eight locales aligned with ran.chaxus.com (`en`, `zh-CN`, `ja`, `es`, `pt`, `ko`, `de`, `fa`) via `ran-locale`.
 
 Cordon is a **technology exploration project**: a first-person shooter in the browser with a hand-written WebGPU renderer and no runtime dependency on three.
 Goals: extreme visual quality, 120 FPS, latest browsers only. Live entry point: [cordon.chaxus.com](https://cordon.chaxus.com).
@@ -17,7 +17,7 @@ src/engine/
   math/ three/  three-compatible shim (scene graph and math); `three` alias points here; semantics follow three r180
   core/         Events, RNG, shared utilities, quality tiers (prelude.ts)
   world/ props/ materials/ physics/ systems/   Levels, props, materials, physics, gameplay (fx, audio, HUD, weapons, enemies)
-src/shell/ src/i18n/   Launch shell (language switch, style injection) and bilingual copy
+src/shell/ src/i18n/   Launch shell (language switch, style injection) and multilingual copy
 changelogs/     Process log, `YYYY-MM-DD-summary.md`
 docs/           Architecture assessment, performance roadmap, AAA gap, tech selection, design notes
 ```

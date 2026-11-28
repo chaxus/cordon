@@ -4,9 +4,9 @@
  * Procedural game audio (engines, ambience) does not need language packs.
  * Spoken lines should either:
  * 1. Use this helper with translate() text + locale voice, or
- * 2. Swap pre-recorded clips keyed by locale (`voice/en/...`, `voice/zh/...`).
+ * 2. Swap pre-recorded clips keyed by locale (`voice/en/...`, `voice/zh-CN/...`).
  */
-import { STORAGE_KEY, type AppLocale } from './locale';
+import { STORAGE_KEY, type AppLocale, isAppLocale, localeDef, readPersistedLocale } from './locale';
 
 interface SpeakOptions {
   /** Override locale; defaults to current app locale. */
@@ -17,9 +17,9 @@ interface SpeakOptions {
   rate?: number;
   /** Volume 0–1. Default 1. */
   volume?: number;
-  /** 这句念完（或被打断、出错）时调用一次。 */
+  /** Called once when the utterance ends, is interrupted, or errors. */
   onEnd?: () => void;
-  /** true 时排在正在念的句子后面，不打断它。默认打断。 */
+  /** When true, queue after the current utterance instead of interrupting. Default interrupts. */
   queue?: boolean;
 }
 
@@ -29,43 +29,29 @@ interface AppVoice {
   supported: boolean;
 }
 
-const BCP47: Record<AppLocale, string> = {
-    en: 'en-US',
-    zh: 'zh-CN',
-  },
-  DEFAULT_PITCH = 1,
+const DEFAULT_PITCH = 1,
   DEFAULT_RATE = 1,
   DEFAULT_VOLUME = 1,
   EMPTY_LENGTH = 0,
-  readStoredLocale = (): AppLocale => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw === 'zh') {
-        return 'zh';
-      }
-    } catch {
-      /* ignore */
-    }
-    return 'en';
-  },
+  readStoredLocale = (): AppLocale => readPersistedLocale() ?? 'en',
   pickVoice = (locale: AppLocale): SpeechSynthesisVoice | null => {
     if (typeof speechSynthesis === 'undefined') {
       return null;
     }
-    const wanted = BCP47[locale],
+    const wanted = localeDef(locale).voice,
       voices = speechSynthesis.getVoices(),
       exact = voices.find((voice) => voice.lang === wanted);
     if (exact !== undefined) {
       return exact;
     }
-    const prefix = wanted.slice(EMPTY_LENGTH, 2),
+    const prefix = wanted.slice(EMPTY_LENGTH, 2).toLowerCase(),
       loose = voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix));
     if (loose !== undefined) {
       return loose;
     }
     return null;
   },
-  /** 念完之前留着引用：Chrome 会回收只在局部变量里的 utterance，之后就收不到 end 事件。 */
+  /** Keep a reference until end: Chrome GC's local-only utterances and drops end events. */
   speaking = new Set<SpeechSynthesisUtterance>(),
   createAppVoice = (): AppVoice => {
     const supported = typeof speechSynthesis !== 'undefined',
@@ -80,7 +66,7 @@ const BCP47: Record<AppLocale, string> = {
         }
         const locale = options.locale ?? readStoredLocale(),
           utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = BCP47[locale];
+        utterance.lang = localeDef(locale).voice;
         utterance.pitch = options.pitch ?? DEFAULT_PITCH;
         utterance.rate = options.rate ?? DEFAULT_RATE;
         utterance.volume = options.volume ?? DEFAULT_VOLUME;
@@ -115,4 +101,4 @@ const BCP47: Record<AppLocale, string> = {
   };
 
 export type { AppVoice, SpeakOptions };
-export { createAppVoice };
+export { createAppVoice, isAppLocale, STORAGE_KEY };

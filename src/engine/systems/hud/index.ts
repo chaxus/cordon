@@ -1,6 +1,8 @@
 import {
+  LOCALES,
   en,
   getLocale,
+  isAppLocale,
   onLocaleChange,
   setLocale,
   translate,
@@ -1156,11 +1158,13 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn small" data-act="close-panel" data-i18n="ui.close">${translate('ui.close')}</r-button>
     </header>
     <div class="panel-b" data-pane="settings">
-      <div class="row"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
-        <div class="seg" role="group" aria-labelledby="l-lang">
-          <button type="button" data-act="locale-en" data-i18n="chrome.langEn" aria-pressed="false">${translate('chrome.langEn')}</button>
-          <button type="button" data-act="locale-zh" data-i18n="chrome.langZh" aria-pressed="false">${translate('chrome.langZh')}</button>
-        </div>
+      <div class="row"><label for="s-lang" data-i18n="ui.language">${translate('ui.language')}</label>
+        <select id="s-lang" data-act="locale" aria-labelledby="l-lang" aria-label="${translate('ui.language')}">
+          ${LOCALES.map(
+            (l) =>
+              `<option value="${l.code}" lang="${l.code}"${l.code === getLocale() ? ' selected' : ''}>${l.label}</option>`,
+          ).join('')}
+        </select>
       </div>
       <div class="row"><label id="l-map" data-i18n="ui.map">${translate('ui.map')}</label>
         <div class="seg" role="group" aria-labelledby="l-map">
@@ -1382,11 +1386,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
   };
   const syncLocaleSeg = (): void => {
     const loc = getLocale();
-    for (const btn of queryAll('[data-act="locale-en"], [data-act="locale-zh"]')) {
-      const pressed =
-        (btn.dataset['act'] === 'locale-en' && loc === 'en') ||
-        (btn.dataset['act'] === 'locale-zh' && loc === 'zh');
-      btn.setAttribute('aria-pressed', String(pressed));
+    const select = menu.querySelector<HTMLSelectElement>('select[data-act="locale"]');
+    if (select !== null && select.value !== loc) {
+      select.value = loc;
     }
   };
   const refreshMenuCopy = (): void => {
@@ -1544,6 +1546,15 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       } catch {}
     }
   }
+  menu.addEventListener('change', (event: Event): void => {
+    const target = event.target;
+    if (!(target instanceof HTMLSelectElement) || target.dataset['act'] !== 'locale') {
+      return;
+    }
+    if (isAppLocale(target.value)) {
+      setLocale(target.value);
+    }
+  });
   menu.addEventListener('click', (event: MouseEvent): void => {
     const button = (() => {
       if (event.target instanceof Element) {
@@ -1615,10 +1626,6 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           } else {
             if (act === 'fullscreen') {
               toggleFullscreen();
-            } else if (act === 'locale-en') {
-              setLocale('en');
-            } else if (act === 'locale-zh') {
-              setLocale('zh');
             } else if (act === 'daily') {
               // Every day, every round in and out institute is reloaded: seeds, maps are set at startup.
               const url = new URL(location.href);

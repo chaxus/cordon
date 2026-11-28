@@ -274,7 +274,8 @@ describe('input polarity / viewmodel guards', () => {
 
   it('language is switched only from Settings (no floating corner switch)', () => {
     const hud = read('./systems/hud/index.ts');
-    expect(hud).toMatch(/data-act="locale-en"[\s\S]{0,400}data-act="locale-zh"/);
+    expect(hud).toMatch(/select[^>]*data-act="locale"/);
+    expect(hud).toMatch(/APP_LOCALES|LOCALES/);
     expect(readCss('./styles/game.css')).not.toMatch(/bb-lang/);
     expect(readFileSync(join(engineDir, '../shell/boot-shell.ts'), 'utf8')).not.toMatch(
       /mountLocaleSwitch/,

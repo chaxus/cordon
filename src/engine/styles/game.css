@@ -1962,6 +1962,22 @@ kbd {
   font: 500 14px/1.3 var(--ran-font-family);
   color: var(--bone);
 }
+.row select[data-act='locale'] {
+  width: 100%;
+  max-width: 16rem;
+  min-height: 36px;
+  padding: 0 10px;
+  font: 500 14px/1.3 var(--ran-font-family);
+  color: var(--bone);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--ran-radius-sm);
+  cursor: pointer;
+}
+.row select[data-act='locale']:focus-visible {
+  outline: 2px solid var(--bone);
+  outline-offset: 2px;
+}
 .seg {
   display: flex;
   gap: 4px;
@@ -2252,15 +2268,52 @@ kbd {
 :lang(zh) .loc-card b,
 :lang(zh) .loc-card span,
 :lang(zh) .loc-mut,
-:lang(zh) .t-btn span {
+:lang(zh) .t-btn span,
+:lang(ja) .m-eyebrow,
+:lang(ja) .m-legend > div,
+:lang(ja) .m-legend em,
+:lang(ja) .keys dt,
+:lang(ja) .panel-h .tab,
+:lang(ja) .row > label,
+:lang(ja) .panel-note,
+:lang(ja) .loc-card b,
+:lang(ja) .loc-card span,
+:lang(ja) .loc-mut,
+:lang(ja) .t-btn span,
+:lang(ko) .m-eyebrow,
+:lang(ko) .m-legend > div,
+:lang(ko) .m-legend em,
+:lang(ko) .keys dt,
+:lang(ko) .panel-h .tab,
+:lang(ko) .row > label,
+:lang(ko) .panel-note,
+:lang(ko) .loc-card b,
+:lang(ko) .loc-card span,
+:lang(ko) .loc-mut,
+:lang(ko) .t-btn span,
+:lang(fa) .m-eyebrow,
+:lang(fa) .m-legend > div,
+:lang(fa) .m-legend em,
+:lang(fa) .keys dt,
+:lang(fa) .panel-h .tab,
+:lang(fa) .row > label,
+:lang(fa) .panel-note,
+:lang(fa) .loc-card b,
+:lang(fa) .loc-card span,
+:lang(fa) .loc-mut,
+:lang(fa) .t-btn span {
   text-transform: none;
   letter-spacing: 0.06em;
 }
-:lang(zh) .m-legend > div {
+:lang(zh) .m-legend > div,
+:lang(ja) .m-legend > div,
+:lang(ko) .m-legend > div {
   letter-spacing: 0.04em;
   gap: 14px;
 }
-:lang(zh) .t-btn span {
+:lang(zh) .t-btn span,
+:lang(ja) .t-btn span,
+:lang(ko) .t-btn span {
   font-size: 11px;
   letter-spacing: 0.02em;
 }
