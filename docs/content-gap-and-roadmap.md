@@ -116,7 +116,6 @@
 
 方向：故事、起始地图、任务与厂牌文案都走 Cordon 自己的设定；碎片化叙事。已落地的包括货运站开局与敌人分文件重写。
 
-
 ### 界面
 
 16. **菜单换成 ran 的设计系统**：参考 [ran](https://github.com/chaxus/ran)，引入 ranui，但只用合适的部分。**菜单按钮和设置面板已完成**（[ranui-panels](design-notes.md)），主题改用 ranui 的中性灰阶，暂停、阵亡、结算卡片也已换新（[neutral-theme-cards](design-notes.md)）。HUD 只换了颜色。标题页也已重新设计，加了启动和入场动画（[title-intro](design-notes.md)）。

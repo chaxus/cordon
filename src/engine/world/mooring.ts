@@ -69,12 +69,7 @@ const _side = new Vector3();
 const _lift = new Vector3();
 
 /** 把一根缆的中心线原地写入 pts（船上的点已在 pts[0..boatCount-1]）。 */
-const fillCentreLine = (
-  pts: Vector3[],
-  boatCount: number,
-  edge: P3,
-  bollard: P3,
-): void => {
+const fillCentreLine = (pts: Vector3[], boatCount: number, edge: P3, bollard: P3): void => {
   const last = pts[boatCount - 1]!;
   const ex = edge[0],
     ey = edge[1],

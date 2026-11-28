@@ -4,13 +4,13 @@
 
 ## 模块与依赖方向
 
-| 目录 | 职责 |
-| ---- | ---- |
-| `gpu/` | WebGPU 渲染器、WGSL、烘焙、后处理。只读 `RenderList`，不导入游戏代码 |
-| `math/` + `three/` | three r180 语义的场景与数学 shim；`three` 别名指向它（对拍测用 `three-oracle`） |
-| `core/` | 事件、RNG、质量档、`run-variations` 等跨层数据 |
-| `render/` | `createRender`：场景图 → `RenderList` → gpu；资源 id 与打包 |
-| `materials/` `physics/` `props/` `world/` `systems/` | 材质、物理、道具、关卡、玩法 |
+| 目录                                                 | 职责                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `gpu/`                                               | WebGPU 渲染器、WGSL、烘焙、后处理。只读 `RenderList`，不导入游戏代码            |
+| `math/` + `three/`                                   | three r180 语义的场景与数学 shim；`three` 别名指向它（对拍测用 `three-oracle`） |
+| `core/`                                              | 事件、RNG、质量档、`run-variations` 等跨层数据                                  |
+| `render/`                                            | `createRender`：场景图 → `RenderList` → gpu；资源 id 与打包                     |
+| `materials/` `physics/` `props/` `world/` `systems/` | 材质、物理、道具、关卡、玩法                                                    |
 
 硬规则（见 `AGENTS.md`）：
 
@@ -31,12 +31,12 @@
 
 ## 仍值得拆的大文件
 
-| 区域 | 方向 |
-| ---- | ---- |
-| `props/` / `level-kit` | 按物体 / 区域拆，名字对准物体而不是材质 |
-| `systems/game.ts`、`hud/`、`audio.ts` | 按领域切薄 |
-| `GameContext` 全可选服务定位器 | 分成必需服务与后绑定模块，减少 `readDefined` |
-| 调试 `window.__*` | 收到 `debug.ts`，仅 DEV 挂载 |
+| 区域                                  | 方向                                         |
+| ------------------------------------- | -------------------------------------------- |
+| `props/` / `level-kit`                | 按物体 / 区域拆，名字对准物体而不是材质      |
+| `systems/game.ts`、`hud/`、`audio.ts` | 按领域切薄                                   |
+| `GameContext` 全可选服务定位器        | 分成必需服务与后绑定模块，减少 `readDefined` |
+| 调试 `window.__*`                     | 收到 `debug.ts`，仅 DEV 挂载                 |
 
 ## 测试
 

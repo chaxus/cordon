@@ -1,6 +1,6 @@
 /**
  * Berth 4 库棚里面的东西：夹层和办公室、线型灯和屋脊通风器、工作台和修理角、地面标线和电缆、货。
- * 
+ *
  */
 import { PointLight } from '../three/binds';
 import type { Group } from '../three/binds';

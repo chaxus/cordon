@@ -1,7 +1,7 @@
 /**
  * Berth 4 库棚的共用部分：外形和尺寸、墙面坐标、按开口切墙、H 型钢、南北对称、材质颜色。
  * 库棚本身在 world/berth4-shed.ts（墙、钢架、屋面、门），里面的东西在 world/berth4-shed-interior.ts。
- * 
+ *
  */
 import type { BufferGeometry } from '../three/binds';
 import { box, pose, type PropBuilder, type RGB } from '../props/kit';

@@ -239,7 +239,11 @@ export const createPost = (
       if (changed) {
         inst.lastParams.set(paramScratch);
         inst.hasParams = true;
-        device.queue.writeBuffer(inst.buf, 0, paramScratch as unknown as GPUAllowSharedBufferSource);
+        device.queue.writeBuffer(
+          inst.buf,
+          0,
+          paramScratch as unknown as GPUAllowSharedBufferSource,
+        );
       }
     }
     let viewsChanged = !inst.group || inst.views.length !== inputs.length;

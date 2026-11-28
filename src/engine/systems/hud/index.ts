@@ -1828,9 +1828,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       }): void {
         const chEl = field('ch-new');
         if (chEl) {
-          const done = (challenges?.done ?? []).map((id) =>
-            translate(`ui.ch.${id}` as MessageKey),
-          );
+          const done = (challenges?.done ?? []).map((id) => translate(`ui.ch.${id}` as MessageKey));
           const gear = (challenges?.unlocked ?? []).map((id) =>
             translate(`ui.gear.${id}` as MessageKey),
           );

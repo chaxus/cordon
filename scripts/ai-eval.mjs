@@ -1,6 +1,6 @@
 // 敌人 AI 的评测台：一个脚本玩家在关卡开局处守着打，跑几局（不同的种子），统计敌人给的压力和玩家的战果。
 // 改敌人 AI 前后各跑一遍，按种子配对比较各项指标，确认难度没有变（docs/content-gap-and-roadmap.md "敌人 AI"）。
-// 
+//
 //
 //   node scripts/ai-eval.mjs                                   # 本地 dev（5174），6 局，每局 150 s（导演照常）
 //   node scripts/ai-eval.mjs --focus lurcher --runs 12         # 9b 前置：只扑击机、关导演、玩家会躲，更多局

@@ -78,8 +78,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
       new PropBuilder(ctx, 51_711),
       new PropBuilder(ctx, 51_713),
     ],
-    bucketAt = (x: number, z: number): PropBuilder =>
-      buckets[(x >= 0 ? 1 : 0) | (z >= 0 ? 2 : 0)]!,
+    bucketAt = (x: number, z: number): PropBuilder => buckets[(x >= 0 ? 1 : 0) | (z >= 0 ? 2 : 0)]!,
     flat = { ground: 0, streaks: 0, grain: 0, blotch: 0.15 },
     rand = createRng(51_707),
     between = (lo: number, hi: number): number => lo + (hi - lo) * rand(),

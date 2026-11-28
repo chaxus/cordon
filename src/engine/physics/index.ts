@@ -49,521 +49,521 @@ function createPhysics(raw: GameContext) {
   let navDirty = true,
     navBlocked = new Uint8Array(navCols * navRows);
   const physics = {
-      boxes: boxes,
-      terrain,
-      bounds: {
-        min: new Vector3(terrain.min[0], 0, terrain.min[1]),
-        max: new Vector3(terrain.max[0], 30, terrain.max[1]),
-      },
-      addBox(cornerA: VecIn, cornerB: VecIn, opts: BoxOpts = {}) {
-        const a = asVector3(cornerA),
-          b = asVector3(cornerB),
-          box = {
-            min: new Vector3(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z)),
-            max: new Vector3(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)),
-            surface: opts.surface || 'concrete',
-            tag: opts.tag || '',
-            noNav: Boolean(opts.noNav),
-            bulletOnly: Boolean(opts.bulletOnly),
-            playerOnly: Boolean(opts.playerOnly),
-          };
-        return (boxes.push(box), (navDirty = true), box);
-      },
-      removeBox(box: PhysBox): void {
-        const index = boxes.indexOf(box);
-        if (index >= 0) {
-          boxes.splice(index, 1);
-          navDirty = true;
-        }
-      },
-      build(): void {
-        rebuildNavGrid();
-      },
-      raycast(
-        origin: { x: number; y: number; z: number },
-        dir: { x: number; y: number; z: number },
-        maxDist: number = 500,
-      ) {
-        let tNearest = maxDist,
-          hitBox = null,
-          hitAxis = -1,
-          hitSign = 0,
-          planeKind = 0;
-        const ox = origin.x,
-          oy = origin.y,
-          oz = origin.z,
-          dx = dir.x,
-          dy = dir.y,
-          dz = dir.z;
-        if (dy < -1e-6) {
-          const tGround = (terrain.groundY - oy) / dy;
-          if (tGround > 0 && tGround < tNearest) {
-            if (ox + dx * tGround <= terrain.quayX) {
-              tNearest = tGround;
-              planeKind = 1;
-            } else {
-              const tSea = (terrain.seaY - oy) / dy;
-              if (tSea > 0 && tSea < tNearest) {
-                tNearest = tSea;
-                planeKind = 2;
-              }
-            }
-          }
-        }
-        const invDx = dx === 0 ? 1 / 0 : 1 / dx,
-          invDy = dy === 0 ? 1 / 0 : 1 / dy,
-          invDz = dz === 0 ? 1 / 0 : 1 / dz;
-        for (let i = 0; i < boxes.length; i += 1) {
-          const box = boxes[i];
-          if (!box || box.playerOnly) {
-            continue;
-          }
-          let tEnter = 0,
-            tExit = tNearest,
-            enterAxis = -1,
-            enterSign = 0,
-            tNear,
-            tFar;
-          if (dx !== 0) {
-            tNear = (box.min.x - ox) * invDx;
-            tFar = (box.max.x - ox) * invDx;
-            let sign = -1;
-            if (tNear > tFar) {
-              const swap = tNear;
-              tNear = tFar;
-              tFar = swap;
-              sign = 1;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              enterAxis = 0;
-              enterSign = sign;
-            }
-            if (tFar < tExit) {
-              tExit = tFar;
-            }
-            if (tEnter > tExit) {
-              continue;
-            }
-          } else if (ox < box.min.x || ox > box.max.x) {
-            continue;
-          }
-          if (dy !== 0) {
-            tNear = (box.min.y - oy) * invDy;
-            tFar = (box.max.y - oy) * invDy;
-            let sign = -1;
-            if (tNear > tFar) {
-              const swap = tNear;
-              tNear = tFar;
-              tFar = swap;
-              sign = 1;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              enterAxis = 1;
-              enterSign = sign;
-            }
-            if (tFar < tExit) {
-              tExit = tFar;
-            }
-            if (tEnter > tExit) {
-              continue;
-            }
-          } else if (oy < box.min.y || oy > box.max.y) {
-            continue;
-          }
-          if (dz !== 0) {
-            tNear = (box.min.z - oz) * invDz;
-            tFar = (box.max.z - oz) * invDz;
-            let sign = -1;
-            if (tNear > tFar) {
-              const swap = tNear;
-              tNear = tFar;
-              tFar = swap;
-              sign = 1;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              enterAxis = 2;
-              enterSign = sign;
-            }
-            if (tFar < tExit) {
-              tExit = tFar;
-            }
-            if (tEnter > tExit) {
-              continue;
-            }
-          } else if (oz < box.min.z || oz > box.max.z) {
-            continue;
-          }
-          if (!(enterAxis < 0)) {
-            tNearest = tEnter;
-            hitBox = box;
-            hitAxis = enterAxis;
-            hitSign = enterSign;
-            planeKind = 0;
-          }
-        }
-        if (!hitBox && !planeKind) {
-          return null;
-        }
-        const point = new Vector3(ox + dx * tNearest, oy + dy * tNearest, oz + dz * tNearest);
-        if (planeKind) {
-          return {
-            dist: tNearest,
-            point: point,
-            normal: new Vector3(0, 1, 0),
-            surface:
-              planeKind === 2
-                ? 'water'
-                : ctx.level && ctx.level.groundSurfaceAt
-                  ? ctx.level.groundSurfaceAt(point.x, point.z)
-                  : 'concrete',
-            box: null,
-          };
-        }
-        if (!hitBox) {
-          return null;
-        }
-        const normal = new Vector3();
-        return (
-          normal.setComponent(hitAxis, hitSign),
-          {
-            dist: tNearest,
-            point: point,
-            normal: normal,
-            surface: hitBox.surface,
-            box: hitBox,
-          }
-        );
-      },
-      lineOfSight(fromIn: VecIn, toIn: VecIn): boolean {
-        const ox = 'x' in fromIn ? fromIn.x : (fromIn[0] ?? 0);
-        const oy = 'x' in fromIn ? fromIn.y : (fromIn[1] ?? 0);
-        const oz = 'x' in fromIn ? fromIn.z : (fromIn[2] ?? 0);
-        const tx = 'x' in toIn ? toIn.x : (toIn[0] ?? 0);
-        const ty = 'x' in toIn ? toIn.y : (toIn[1] ?? 0);
-        const tz = 'x' in toIn ? toIn.z : (toIn[2] ?? 0);
-        const rx = tx - ox;
-        const ry = ty - oy;
-        const rz = tz - oz;
-        const dist = Math.hypot(rx, ry, rz);
-        if (dist < 1e-4) return true;
-        const maxDist = dist - 0.05;
-        if (maxDist <= 0) return true;
-        const invLen = 1 / dist;
-        const dx = rx * invLen;
-        const dy = ry * invLen;
-        const dz = rz * invLen;
-        if (dy < -1e-6) {
-          const tGround = (terrain.groundY - oy) / dy;
-          if (tGround > 0 && tGround < maxDist) {
-            if (ox + dx * tGround <= terrain.quayX) return false;
+    boxes: boxes,
+    terrain,
+    bounds: {
+      min: new Vector3(terrain.min[0], 0, terrain.min[1]),
+      max: new Vector3(terrain.max[0], 30, terrain.max[1]),
+    },
+    addBox(cornerA: VecIn, cornerB: VecIn, opts: BoxOpts = {}) {
+      const a = asVector3(cornerA),
+        b = asVector3(cornerB),
+        box = {
+          min: new Vector3(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z)),
+          max: new Vector3(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)),
+          surface: opts.surface || 'concrete',
+          tag: opts.tag || '',
+          noNav: Boolean(opts.noNav),
+          bulletOnly: Boolean(opts.bulletOnly),
+          playerOnly: Boolean(opts.playerOnly),
+        };
+      return (boxes.push(box), (navDirty = true), box);
+    },
+    removeBox(box: PhysBox): void {
+      const index = boxes.indexOf(box);
+      if (index >= 0) {
+        boxes.splice(index, 1);
+        navDirty = true;
+      }
+    },
+    build(): void {
+      rebuildNavGrid();
+    },
+    raycast(
+      origin: { x: number; y: number; z: number },
+      dir: { x: number; y: number; z: number },
+      maxDist: number = 500,
+    ) {
+      let tNearest = maxDist,
+        hitBox = null,
+        hitAxis = -1,
+        hitSign = 0,
+        planeKind = 0;
+      const ox = origin.x,
+        oy = origin.y,
+        oz = origin.z,
+        dx = dir.x,
+        dy = dir.y,
+        dz = dir.z;
+      if (dy < -1e-6) {
+        const tGround = (terrain.groundY - oy) / dy;
+        if (tGround > 0 && tGround < tNearest) {
+          if (ox + dx * tGround <= terrain.quayX) {
+            tNearest = tGround;
+            planeKind = 1;
+          } else {
             const tSea = (terrain.seaY - oy) / dy;
-            if (tSea > 0 && tSea < maxDist) return false;
+            if (tSea > 0 && tSea < tNearest) {
+              tNearest = tSea;
+              planeKind = 2;
+            }
           }
         }
-        const invDx = dx === 0 ? Infinity : 1 / dx;
-        const invDy = dy === 0 ? Infinity : 1 / dy;
-        const invDz = dz === 0 ? Infinity : 1 / dz;
-        for (let i = 0; i < boxes.length; i += 1) {
-          const box = boxes[i];
-          if (!box || box.playerOnly) continue;
-          let tEnter = 0;
-          let tExit = maxDist;
-          let entered = false;
-          if (dx !== 0) {
-            let tNear = (box.min.x - ox) * invDx;
-            let tFar = (box.max.x - ox) * invDx;
-            if (tNear > tFar) {
-              const s = tNear;
-              tNear = tFar;
-              tFar = s;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              entered = true;
-            }
-            if (tFar < tExit) tExit = tFar;
-            if (tEnter > tExit) continue;
-          } else if (ox < box.min.x || ox > box.max.x) {
-            continue;
-          }
-          if (dy !== 0) {
-            let tNear = (box.min.y - oy) * invDy;
-            let tFar = (box.max.y - oy) * invDy;
-            if (tNear > tFar) {
-              const s = tNear;
-              tNear = tFar;
-              tFar = s;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              entered = true;
-            }
-            if (tFar < tExit) tExit = tFar;
-            if (tEnter > tExit) continue;
-          } else if (oy < box.min.y || oy > box.max.y) {
-            continue;
-          }
-          if (dz !== 0) {
-            let tNear = (box.min.z - oz) * invDz;
-            let tFar = (box.max.z - oz) * invDz;
-            if (tNear > tFar) {
-              const s = tNear;
-              tNear = tFar;
-              tFar = s;
-            }
-            if (tNear > tEnter) {
-              tEnter = tNear;
-              entered = true;
-            }
-            if (tFar < tExit) tExit = tFar;
-            if (tEnter > tExit) continue;
-          } else if (oz < box.min.z || oz > box.max.z) {
-            continue;
-          }
-          if (entered) return false;
+      }
+      const invDx = dx === 0 ? 1 / 0 : 1 / dx,
+        invDy = dy === 0 ? 1 / 0 : 1 / dy,
+        invDz = dz === 0 ? 1 / 0 : 1 / dz;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (!box || box.playerOnly) {
+          continue;
         }
-        return true;
-      },
-      groundHeight(x: number, z: number, maxY: number = 50): number {
-        let topY = x <= terrain.quayX ? terrain.groundY : terrain.seaY;
-        for (let i = 0; i < boxes.length; i += 1) {
-          const box = boxes[i];
-          if (!box) {
+        let tEnter = 0,
+          tExit = tNearest,
+          enterAxis = -1,
+          enterSign = 0,
+          tNear,
+          tFar;
+        if (dx !== 0) {
+          tNear = (box.min.x - ox) * invDx;
+          tFar = (box.max.x - ox) * invDx;
+          let sign = -1;
+          if (tNear > tFar) {
+            const swap = tNear;
+            tNear = tFar;
+            tFar = swap;
+            sign = 1;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            enterAxis = 0;
+            enterSign = sign;
+          }
+          if (tFar < tExit) {
+            tExit = tFar;
+          }
+          if (tEnter > tExit) {
             continue;
           }
-          if (!box.bulletOnly) {
+        } else if (ox < box.min.x || ox > box.max.x) {
+          continue;
+        }
+        if (dy !== 0) {
+          tNear = (box.min.y - oy) * invDy;
+          tFar = (box.max.y - oy) * invDy;
+          let sign = -1;
+          if (tNear > tFar) {
+            const swap = tNear;
+            tNear = tFar;
+            tFar = swap;
+            sign = 1;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            enterAxis = 1;
+            enterSign = sign;
+          }
+          if (tFar < tExit) {
+            tExit = tFar;
+          }
+          if (tEnter > tExit) {
+            continue;
+          }
+        } else if (oy < box.min.y || oy > box.max.y) {
+          continue;
+        }
+        if (dz !== 0) {
+          tNear = (box.min.z - oz) * invDz;
+          tFar = (box.max.z - oz) * invDz;
+          let sign = -1;
+          if (tNear > tFar) {
+            const swap = tNear;
+            tNear = tFar;
+            tFar = swap;
+            sign = 1;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            enterAxis = 2;
+            enterSign = sign;
+          }
+          if (tFar < tExit) {
+            tExit = tFar;
+          }
+          if (tEnter > tExit) {
+            continue;
+          }
+        } else if (oz < box.min.z || oz > box.max.z) {
+          continue;
+        }
+        if (!(enterAxis < 0)) {
+          tNearest = tEnter;
+          hitBox = box;
+          hitAxis = enterAxis;
+          hitSign = enterSign;
+          planeKind = 0;
+        }
+      }
+      if (!hitBox && !planeKind) {
+        return null;
+      }
+      const point = new Vector3(ox + dx * tNearest, oy + dy * tNearest, oz + dz * tNearest);
+      if (planeKind) {
+        return {
+          dist: tNearest,
+          point: point,
+          normal: new Vector3(0, 1, 0),
+          surface:
+            planeKind === 2
+              ? 'water'
+              : ctx.level && ctx.level.groundSurfaceAt
+                ? ctx.level.groundSurfaceAt(point.x, point.z)
+                : 'concrete',
+          box: null,
+        };
+      }
+      if (!hitBox) {
+        return null;
+      }
+      const normal = new Vector3();
+      return (
+        normal.setComponent(hitAxis, hitSign),
+        {
+          dist: tNearest,
+          point: point,
+          normal: normal,
+          surface: hitBox.surface,
+          box: hitBox,
+        }
+      );
+    },
+    lineOfSight(fromIn: VecIn, toIn: VecIn): boolean {
+      const ox = 'x' in fromIn ? fromIn.x : (fromIn[0] ?? 0);
+      const oy = 'x' in fromIn ? fromIn.y : (fromIn[1] ?? 0);
+      const oz = 'x' in fromIn ? fromIn.z : (fromIn[2] ?? 0);
+      const tx = 'x' in toIn ? toIn.x : (toIn[0] ?? 0);
+      const ty = 'x' in toIn ? toIn.y : (toIn[1] ?? 0);
+      const tz = 'x' in toIn ? toIn.z : (toIn[2] ?? 0);
+      const rx = tx - ox;
+      const ry = ty - oy;
+      const rz = tz - oz;
+      const dist = Math.hypot(rx, ry, rz);
+      if (dist < 1e-4) return true;
+      const maxDist = dist - 0.05;
+      if (maxDist <= 0) return true;
+      const invLen = 1 / dist;
+      const dx = rx * invLen;
+      const dy = ry * invLen;
+      const dz = rz * invLen;
+      if (dy < -1e-6) {
+        const tGround = (terrain.groundY - oy) / dy;
+        if (tGround > 0 && tGround < maxDist) {
+          if (ox + dx * tGround <= terrain.quayX) return false;
+          const tSea = (terrain.seaY - oy) / dy;
+          if (tSea > 0 && tSea < maxDist) return false;
+        }
+      }
+      const invDx = dx === 0 ? Infinity : 1 / dx;
+      const invDy = dy === 0 ? Infinity : 1 / dy;
+      const invDz = dz === 0 ? Infinity : 1 / dz;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (!box || box.playerOnly) continue;
+        let tEnter = 0;
+        let tExit = maxDist;
+        let entered = false;
+        if (dx !== 0) {
+          let tNear = (box.min.x - ox) * invDx;
+          let tFar = (box.max.x - ox) * invDx;
+          if (tNear > tFar) {
+            const s = tNear;
+            tNear = tFar;
+            tFar = s;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            entered = true;
+          }
+          if (tFar < tExit) tExit = tFar;
+          if (tEnter > tExit) continue;
+        } else if (ox < box.min.x || ox > box.max.x) {
+          continue;
+        }
+        if (dy !== 0) {
+          let tNear = (box.min.y - oy) * invDy;
+          let tFar = (box.max.y - oy) * invDy;
+          if (tNear > tFar) {
+            const s = tNear;
+            tNear = tFar;
+            tFar = s;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            entered = true;
+          }
+          if (tFar < tExit) tExit = tFar;
+          if (tEnter > tExit) continue;
+        } else if (oy < box.min.y || oy > box.max.y) {
+          continue;
+        }
+        if (dz !== 0) {
+          let tNear = (box.min.z - oz) * invDz;
+          let tFar = (box.max.z - oz) * invDz;
+          if (tNear > tFar) {
+            const s = tNear;
+            tNear = tFar;
+            tFar = s;
+          }
+          if (tNear > tEnter) {
+            tEnter = tNear;
+            entered = true;
+          }
+          if (tFar < tExit) tExit = tFar;
+          if (tEnter > tExit) continue;
+        } else if (oz < box.min.z || oz > box.max.z) {
+          continue;
+        }
+        if (entered) return false;
+      }
+      return true;
+    },
+    groundHeight(x: number, z: number, maxY: number = 50): number {
+      let topY = x <= terrain.quayX ? terrain.groundY : terrain.seaY;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (!box) {
+          continue;
+        }
+        if (!box.bulletOnly) {
+          if (
+            x >= box.min.x &&
+            x <= box.max.x &&
+            z >= box.min.z &&
+            z <= box.max.z &&
+            box.max.y <= maxY &&
+            box.max.y > topY
+          ) {
+            topY = box.max.y;
+          }
+        }
+      }
+      return topY;
+    },
+    moveCapsule(
+      pos: { x: number; y: number; z: number },
+      vel: { x: number; y: number; z: number },
+      dt: number,
+      radius: number = 0.32,
+      height: number = 1.8,
+      canStep: boolean = true,
+    ) {
+      const result = {
+          onGround: false,
+          hitWall: false,
+          hitCeil: false,
+          surface: 'concrete',
+        },
+        moveX = vel.x * dt,
+        moveZ = vel.z * dt,
+        steps = Math.max(1, Math.ceil(Math.hypot(moveX, moveZ) / (radius * 0.6))),
+        startY = pos.y;
+      for (let step = 0; step < steps; step += 1) {
+        pos.x += moveX / steps;
+        pos.z += moveZ / steps;
+        for (let pass = 0; pass < 3; pass += 1) {
+          let pushed = false;
+          for (let i = 0; i < boxes.length; i += 1) {
+            const box = boxes[i];
+            if (!box) {
+              continue;
+            }
             if (
-              x >= box.min.x &&
-              x <= box.max.x &&
-              z >= box.min.z &&
-              z <= box.max.z &&
-              box.max.y <= maxY &&
-              box.max.y > topY
+              box.bulletOnly ||
+              box.max.y <= pos.y + (canStep ? matsDefaultRoughness : 0.08) ||
+              box.min.y >= pos.y + height
             ) {
-              topY = box.max.y;
+              continue;
             }
-          }
-        }
-        return topY;
-      },
-      moveCapsule(
-        pos: { x: number; y: number; z: number },
-        vel: { x: number; y: number; z: number },
-        dt: number,
-        radius: number = 0.32,
-        height: number = 1.8,
-        canStep: boolean = true,
-      ) {
-        const result = {
-            onGround: false,
-            hitWall: false,
-            hitCeil: false,
-            surface: 'concrete',
-          },
-          moveX = vel.x * dt,
-          moveZ = vel.z * dt,
-          steps = Math.max(1, Math.ceil(Math.hypot(moveX, moveZ) / (radius * 0.6))),
-          startY = pos.y;
-        for (let step = 0; step < steps; step += 1) {
-          pos.x += moveX / steps;
-          pos.z += moveZ / steps;
-          for (let pass = 0; pass < 3; pass += 1) {
-            let pushed = false;
-            for (let i = 0; i < boxes.length; i += 1) {
-              const box = boxes[i];
-              if (!box) {
-                continue;
-              }
-              if (
-                box.bulletOnly ||
-                box.max.y <= pos.y + (canStep ? matsDefaultRoughness : 0.08) ||
-                box.min.y >= pos.y + height
-              ) {
-                continue;
-              }
-              const nearestX = Math.max(box.min.x, Math.min(box.max.x, pos.x)),
-                nearestZ = Math.max(box.min.z, Math.min(box.max.z, pos.z));
-              let pushX = pos.x - nearestX,
-                pushZ = pos.z - nearestZ;
-              const distSq = pushX * pushX + pushZ * pushZ;
-              if (!(distSq >= radius * radius)) {
-                if (distSq > 1e-10) {
-                  const dist = Math.sqrt(distSq),
-                    depth = radius - dist;
-                  pushX /= dist;
-                  pushZ /= dist;
-                  pos.x += pushX * depth;
-                  pos.z += pushZ * depth;
-                  const velAlongNormal = vel.x * pushX + vel.z * pushZ;
-                  if (velAlongNormal < 0) {
-                    vel.x -= pushX * velAlongNormal;
-                    vel.z -= pushZ * velAlongNormal;
+            const nearestX = Math.max(box.min.x, Math.min(box.max.x, pos.x)),
+              nearestZ = Math.max(box.min.z, Math.min(box.max.z, pos.z));
+            let pushX = pos.x - nearestX,
+              pushZ = pos.z - nearestZ;
+            const distSq = pushX * pushX + pushZ * pushZ;
+            if (!(distSq >= radius * radius)) {
+              if (distSq > 1e-10) {
+                const dist = Math.sqrt(distSq),
+                  depth = radius - dist;
+                pushX /= dist;
+                pushZ /= dist;
+                pos.x += pushX * depth;
+                pos.z += pushZ * depth;
+                const velAlongNormal = vel.x * pushX + vel.z * pushZ;
+                if (velAlongNormal < 0) {
+                  vel.x -= pushX * velAlongNormal;
+                  vel.z -= pushZ * velAlongNormal;
+                }
+              } else {
+                const toMinX = pos.x - box.min.x,
+                  toMaxX = box.max.x - pos.x,
+                  toMinZ = pos.z - box.min.z,
+                  toMaxZ = box.max.z - pos.z,
+                  nearestFaceDist = Math.min(toMinX, toMaxX, toMinZ, toMaxZ);
+                if (nearestFaceDist === toMinX) {
+                  pos.x = box.min.x - radius;
+                  if (vel.x > 0) {
+                    vel.x = 0;
                   }
                 } else {
-                  const toMinX = pos.x - box.min.x,
-                    toMaxX = box.max.x - pos.x,
-                    toMinZ = pos.z - box.min.z,
-                    toMaxZ = box.max.z - pos.z,
-                    nearestFaceDist = Math.min(toMinX, toMaxX, toMinZ, toMaxZ);
-                  if (nearestFaceDist === toMinX) {
-                    pos.x = box.min.x - radius;
-                    if (vel.x > 0) {
+                  if (nearestFaceDist === toMaxX) {
+                    pos.x = box.max.x + radius;
+                    if (vel.x < 0) {
                       vel.x = 0;
                     }
                   } else {
-                    if (nearestFaceDist === toMaxX) {
-                      pos.x = box.max.x + radius;
-                      if (vel.x < 0) {
-                        vel.x = 0;
+                    if (nearestFaceDist === toMinZ) {
+                      pos.z = box.min.z - radius;
+                      if (vel.z > 0) {
+                        vel.z = 0;
                       }
                     } else {
-                      if (nearestFaceDist === toMinZ) {
-                        pos.z = box.min.z - radius;
-                        if (vel.z > 0) {
-                          vel.z = 0;
-                        }
-                      } else {
-                        pos.z = box.max.z + radius;
-                        if (vel.z < 0) {
-                          vel.z = 0;
-                        }
+                      pos.z = box.max.z + radius;
+                      if (vel.z < 0) {
+                        vel.z = 0;
                       }
                     }
                   }
                 }
-                pushed = true;
-                result.hitWall = true;
               }
+              pushed = true;
+              result.hitWall = true;
             }
-            if (!pushed) {
+          }
+          if (!pushed) {
+            break;
+          }
+        }
+      }
+      const nextY = pos.y + vel.y * dt,
+        footRadius = radius * 0.7;
+      let floorY = pos.x <= terrain.quayX + footRadius ? terrain.groundY : -50,
+        floorSurface = null,
+        ceilY = 1 / 0;
+      const stepTop = startY + (canStep ? matsDefaultRoughness : 0.08) + 1e-4;
+      for (let i = 0; i < boxes.length; i += 1) {
+        const box = boxes[i];
+        if (!box) {
+          continue;
+        }
+        if (
+          !(
+            box.bulletOnly ||
+            pos.x + footRadius < box.min.x ||
+            pos.x - footRadius > box.max.x ||
+            pos.z + footRadius < box.min.z ||
+            pos.z - footRadius > box.max.z
+          )
+        ) {
+          if (box.max.y <= stepTop && box.max.y > floorY) {
+            floorY = box.max.y;
+            floorSurface = box.surface;
+          }
+          if (box.min.y >= startY + height - 0.05 && box.min.y < ceilY) {
+            ceilY = box.min.y;
+          }
+        }
+      }
+      return (
+        vel.y > 0 && nextY + height > ceilY
+          ? ((pos.y = ceilY - height), (vel.y = 0), (result.hitCeil = true))
+          : nextY <= floorY
+            ? ((pos.y = floorY), vel.y < 0 && (vel.y = 0), (result.onGround = true))
+            : canStep && vel.y <= 0 && nextY - floorY < matsDefaultRoughness
+              ? ((pos.y = floorY), (vel.y = 0), (result.onGround = true))
+              : (pos.y = nextY),
+        result.onGround &&
+          (result.surface =
+            floorSurface ||
+            (ctx.level && ctx.level.groundSurfaceAt
+              ? ctx.level.groundSurfaceAt(pos.x, pos.z)
+              : 'concrete')),
+        result
+      );
+    },
+    nav: {
+      cell: NAV_CELL,
+      isWalkable(x: number, z: number): boolean {
+        ensureNavGrid();
+        const cell = cellAt(x, z);
+        return cell >= 0 && !navBlocked[cell];
+      },
+      findPath(from: { x: number; z: number }, to: { x: number; z: number }) {
+        ensureNavGrid();
+        const startCell = nearestWalkable(from.x, from.z),
+          goalCell = nearestWalkable(to.x, to.z);
+        if (startCell < 0 || goalCell < 0) {
+          return null;
+        }
+        if (startCell === goalCell) {
+          return [new Vector3(to.x, 0, to.z)];
+        }
+        const cells = findCellPath(startCell, goalCell);
+        if (!cells) {
+          return null;
+        }
+        const waypoints = [];
+        let anchor = 0;
+        for (; anchor < cells.length - 1;) {
+          let next = anchor + 1;
+          for (let probe = cells.length - 1; probe > anchor + 1; probe -= 1) {
+            if (gridLineClear(readDefined(cells[anchor]), readDefined(cells[probe]))) {
+              next = probe;
               break;
             }
           }
-        }
-        const nextY = pos.y + vel.y * dt,
-          footRadius = radius * 0.7;
-        let floorY = pos.x <= terrain.quayX + footRadius ? terrain.groundY : -50,
-          floorSurface = null,
-          ceilY = 1 / 0;
-        const stepTop = startY + (canStep ? matsDefaultRoughness : 0.08) + 1e-4;
-        for (let i = 0; i < boxes.length; i += 1) {
-          const box = boxes[i];
-          if (!box) {
-            continue;
-          }
-          if (
-            !(
-              box.bulletOnly ||
-              pos.x + footRadius < box.min.x ||
-              pos.x - footRadius > box.max.x ||
-              pos.z + footRadius < box.min.z ||
-              pos.z - footRadius > box.max.z
-            )
-          ) {
-            if (box.max.y <= stepTop && box.max.y > floorY) {
-              floorY = box.max.y;
-              floorSurface = box.surface;
-            }
-            if (box.min.y >= startY + height - 0.05 && box.min.y < ceilY) {
-              ceilY = box.min.y;
-            }
-          }
+          waypoints.push(cellCenter(readDefined(cells[next])));
+          anchor = next;
         }
         return (
-          vel.y > 0 && nextY + height > ceilY
-            ? ((pos.y = ceilY - height), (vel.y = 0), (result.hitCeil = true))
-            : nextY <= floorY
-              ? ((pos.y = floorY), vel.y < 0 && (vel.y = 0), (result.onGround = true))
-              : canStep && vel.y <= 0 && nextY - floorY < matsDefaultRoughness
-                ? ((pos.y = floorY), (vel.y = 0), (result.onGround = true))
-                : (pos.y = nextY),
-          result.onGround &&
-            (result.surface =
-              floorSurface ||
-              (ctx.level && ctx.level.groundSurfaceAt
-                ? ctx.level.groundSurfaceAt(pos.x, pos.z)
-                : 'concrete')),
-          result
+          cellAt(to.x, to.z) === goalCell &&
+            waypoints.length &&
+            readDefined(waypoints[waypoints.length - 1]).set(to.x, 0, to.z),
+          waypoints
         );
       },
-      nav: {
-        cell: NAV_CELL,
-        isWalkable(x: number, z: number): boolean {
-          ensureNavGrid();
-          const cell = cellAt(x, z);
-          return cell >= 0 && !navBlocked[cell];
-        },
-        findPath(from: { x: number; z: number }, to: { x: number; z: number }) {
-          ensureNavGrid();
-          const startCell = nearestWalkable(from.x, from.z),
-            goalCell = nearestWalkable(to.x, to.z);
-          if (startCell < 0 || goalCell < 0) {
-            return null;
+      randomPoint(center: { x: number; z: number }, radius: number): Vector3 {
+        ensureNavGrid();
+        for (let attempt = 0; attempt < 24; attempt += 1) {
+          const angle = navRand() * 6.2832,
+            r = Math.sqrt(navRand()) * radius,
+            x = center.x + Math.cos(angle) * r,
+            z = center.z + Math.sin(angle) * r,
+            cell = cellAt(x, z);
+          if (cell >= 0 && !navBlocked[cell]) {
+            return new Vector3(x, 0, z);
           }
-          if (startCell === goalCell) {
-            return [new Vector3(to.x, 0, to.z)];
-          }
-          const cells = findCellPath(startCell, goalCell);
-          if (!cells) {
-            return null;
-          }
-          const waypoints = [];
-          let anchor = 0;
-          for (; anchor < cells.length - 1;) {
-            let next = anchor + 1;
-            for (let probe = cells.length - 1; probe > anchor + 1; probe -= 1) {
-              if (gridLineClear(readDefined(cells[anchor]), readDefined(cells[probe]))) {
-                next = probe;
-                break;
-              }
-            }
-            waypoints.push(cellCenter(readDefined(cells[next])));
-            anchor = next;
-          }
-          return (
-            cellAt(to.x, to.z) === goalCell &&
-              waypoints.length &&
-              readDefined(waypoints[waypoints.length - 1]).set(to.x, 0, to.z),
-            waypoints
-          );
-        },
-        randomPoint(center: { x: number; z: number }, radius: number): Vector3 {
-          ensureNavGrid();
-          for (let attempt = 0; attempt < 24; attempt += 1) {
-            const angle = navRand() * 6.2832,
-              r = Math.sqrt(navRand()) * radius,
-              x = center.x + Math.cos(angle) * r,
-              z = center.z + Math.sin(angle) * r,
-              cell = cellAt(x, z);
-            if (cell >= 0 && !navBlocked[cell]) {
-              return new Vector3(x, 0, z);
-            }
-          }
-          const fallback = nearestWalkable(center.x, center.z);
-          return fallback >= 0 ? cellCenter(fallback) : new Vector3(center.x, 0, center.z);
-        },
-        clearLine(from: { x: number; z: number }, to: { x: number; z: number }): boolean {
-          ensureNavGrid();
-          const fromCell = cellAt(from.x, from.z),
-            toCell = cellAt(to.x, to.z);
-          return fromCell >= 0 && toCell >= 0 && gridLineClear(fromCell, toCell);
-        },
-        _grid: () => (
-          ensureNavGrid(),
-          {
-            blocked: navBlocked,
-            w: navCols,
-            h: navRows,
-            minX: navMinX,
-            minZ: navMinZ,
-            cell: NAV_CELL,
-          }
-        ),
+        }
+        const fallback = nearestWalkable(center.x, center.z);
+        return fallback >= 0 ? cellCenter(fallback) : new Vector3(center.x, 0, center.z);
       },
-    };
+      clearLine(from: { x: number; z: number }, to: { x: number; z: number }): boolean {
+        ensureNavGrid();
+        const fromCell = cellAt(from.x, from.z),
+          toCell = cellAt(to.x, to.z);
+        return fromCell >= 0 && toCell >= 0 && gridLineClear(fromCell, toCell);
+      },
+      _grid: () => (
+        ensureNavGrid(),
+        {
+          blocked: navBlocked,
+          w: navCols,
+          h: navRows,
+          minX: navMinX,
+          minZ: navMinZ,
+          cell: NAV_CELL,
+        }
+      ),
+    },
+  };
   function ensureNavGrid(): void {
     if (navDirty) {
       rebuildNavGrid();

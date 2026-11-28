@@ -1,7 +1,7 @@
 /**
  * 岸桥吊机的附属部分（world/quay-crane.ts 用）：后伸端的机房，梁上的小车和吊在它海侧的司机室，陆侧的楼梯塔，
  * 海侧门腿的护笼爬梯，塔架后腿上的斜梯，陆侧门腿的电气柜，拖令电缆，电缆卷筒，泛光灯和航空障碍灯。
- * 
+ *
  */
 import { bevelBox, box, cyl, pose, rod, slab, type PropBuilder, type V3 } from '../props/kit';
 import { Vector3, type BufferGeometry } from '../three/binds';

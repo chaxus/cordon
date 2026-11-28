@@ -1,7 +1,7 @@
 /**
  * 评测台模式（`?aieval=1`）：关掉导演增援，只按脚本补怪，方便同种子对比。
  * 见 docs/design-notes.md 遗留、scripts/ai-eval.mjs。
- * 
+ *
  */
 
 export type AiEvalFocus = 'lurcher' | 'spotter';
