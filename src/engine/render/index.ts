@@ -22,10 +22,10 @@ import {
   sunConfig,
 } from '../core/prelude';
 import { GameEvents } from '../core/events';
-import { extractScene } from './extract';
+import { collectVisibleOwners, extractScene } from './extract';
 import { createResourceTable } from './resources';
 import { createLightPool } from './light-pool';
-import type { CameraData } from '../gpu/render-list';
+import type { CameraData, ResourceId } from '../gpu/render-list';
 import { resolveLevelDef } from '../world/levels';
 import { runVariations } from '../core/run-variations';
 import type { LevelLightingDef, Vec3Tuple } from '../world/levels/types';
@@ -215,8 +215,27 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   camera.rotation.order = 'YXZ';
   // Viewmodel (arms/gun): own fov and clip planes; view matrix follows main camera
   const viewCamera = new PerspectiveCamera(playerDims.viewFov, aspect, VIEW_NEAR, VIEW_FAR);
-  // Quality-tier MSAA (legacy high/ultra 4×, low off)
-  gpu.setMsaa((raw.quality as { msaa?: number } | undefined)?.msaa ?? 4);
+  const syncQualityToGpu = (
+    q:
+      | {
+          msaa?: number;
+          volSteps?: number;
+          motionBlur?: boolean;
+          bloom?: boolean;
+          planar?: number;
+        }
+      | undefined,
+  ): void => {
+    gpu.setMsaa(q?.msaa ?? 4);
+    gpu.setQualityOptions({
+      volSteps: q?.volSteps ?? 24,
+      motionBlur: q?.motionBlur ?? true,
+      bloom: q?.bloom ?? true,
+      planarOn: (q?.planar ?? 0) > 0,
+    });
+  };
+  // 质量档的 MSAA 与后处理档位（high / ultra 4×，low 关）
+  syncQualityToGpu(raw.quality);
   let qualityName = (raw.quality as { name?: string } | undefined)?.name;
   // Legacy auto downshift: ultra → high → medium → low, emit quality:auto
   const dropTo: Record<string, keyof typeof qualityPresets> = {
@@ -288,6 +307,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   let prePassFailed = false;
   const resources = createResourceTable();
   const registered = new WeakMap<object, GPUTexture>();
+  const reflOwners = Array.from({ length: MAX_REFLECTIONS }, () => new Set<ResourceId>());
   const api: RenderApi = {
     kind: 'webgpu',
     lightPool,
@@ -321,17 +341,17 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       };
     },
     onLevelReady: (): void => {
-      const box = (raw.level as { interiorBoxes?: { min: Vector3; max: Vector3 }[] } | undefined)
-        ?.interiorBoxes?.[0];
+      const rawBoxes =
+        (raw.level as { interiorBoxes?: { min: Vector3; max: Vector3 }[] } | undefined)
+          ?.interiorBoxes ?? [];
+      const boxes = rawBoxes.map((b) => ({
+        min: [b.min.x, b.min.y, b.min.z] as readonly [number, number, number],
+        max: [b.max.x, b.max.y, b.max.z] as readonly [number, number, number],
+      }));
       try {
-        const list = box ? extractScene(children, resources) : null;
+        const list = boxes.length > 0 ? extractScene(children, resources) : null;
         gpu.updateResources(resources.take());
-        gpu.setInteriorBox(
-          box
-            ? { min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z] }
-            : null,
-          list,
-        );
+        gpu.setInteriorBoxes(boxes, list);
       } catch (err: unknown) {
         log.error(
           `[render] interior probe failed: ${err instanceof Error ? err.message : String(err)}`,
@@ -363,7 +383,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       }
       // Owners visible for reflection this frame (pre-pass hid the mirror surface itself)
       cam.updateMatrixWorld();
-      const owners = new Set(extractScene(children, resources).draws.map((d) => d.owner));
+      const owners = collectVisibleOwners(children, resources, reflOwners[slot]!);
       const tex = gpu.renderWorld(cameraData(cam), owners, target.width, target.height, slot);
       if (tex && registered.get(target.texture) !== tex) {
         gpu.textures.register(resources.id(target.texture), tex);
@@ -430,11 +450,28 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         restore: gpu.status,
       };
     },
-    setQuality: (quality?: { msaa?: number; name?: string }): void => {
-      // Same as legacy ctx.quality = quality: HUD sets here; rain, reflections, texture tier read ctx.quality
+    setQuality: (quality?: {
+      msaa?: number;
+      name?: string;
+      volSteps?: number;
+      motionBlur?: boolean;
+      bloom?: boolean;
+      planar?: number;
+    }): void => {
+      // 同旧版 ctx.quality = quality：HUD 调了这里就不再自己写，雨、反射、贴图档都读 ctx.quality
       if (quality) (raw as { quality?: unknown }).quality = { ...quality };
       qualityName = quality?.name ?? qualityName;
-      gpu.setMsaa(quality?.msaa ?? (raw.quality as { msaa?: number } | undefined)?.msaa ?? 4);
+      syncQualityToGpu(
+        (quality ?? raw.quality) as
+          | {
+              msaa?: number;
+              volSteps?: number;
+              motionBlur?: boolean;
+              bloom?: boolean;
+              planar?: number;
+            }
+          | undefined,
+      );
       api.resize();
     },
     dispose: (): void => {

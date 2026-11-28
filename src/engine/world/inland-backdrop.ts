@@ -71,8 +71,14 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
   bank.matrixAutoUpdate = false;
   root.add(bank);
 
-  // Only the silhouette can be seen in the distance: only a few large blocks of light and shade are left in the old style, and no shadows or flow marks are visible only when viewed up close.
-  const b = new PropBuilder(ctx, 51_707),
+  // 远处只看得到剪影：按 4 个象限分批合并，避免 360° 整圈合在一个包围球里无法视锥剔除
+  const buckets = [
+      new PropBuilder(ctx, 51_707),
+      new PropBuilder(ctx, 51_709),
+      new PropBuilder(ctx, 51_711),
+      new PropBuilder(ctx, 51_713),
+    ],
+    bucketAt = (x: number, z: number): PropBuilder => buckets[(x >= 0 ? 1 : 0) | (z >= 0 ? 2 : 0)]!,
     flat = { ground: 0, streaks: 0, grain: 0, blotch: 0.15 },
     rand = createRng(51_707),
     between = (lo: number, hi: number): number => lo + (hi - lo) * rand(),
@@ -97,7 +103,8 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
       continue;
     }
     placed += 1;
-    // Reduce the albedo of the distant view, and in the twilight backlight fog, it will appear as a calm dark blue-gray silhouette instead of a gray and white placeholder.
+    const b = bucketAt(x, z);
+    // 压低远景反照率，在暮色逆光雾里呈沉稳深蓝灰剪影而非灰白占位体
     const shade = between(0.26, 0.44),
       trimShade = shade * 0.78,
       base = x > FAR_BANK_X ? 0.6 : 0;
@@ -239,7 +246,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     if (inRiver(x, radius)) {
       continue;
     }
-    b.add(
+    bucketAt(x, z).add(
       'concrete_dirty',
       makeTubeGeometry(radius * 0.7, radius, height, 14, false).translate(x, height / 2, z),
       [0.55, 0.5, 0.48],
@@ -258,19 +265,20 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
   for (let z = -420; z <= 420; z += 140) {
     const x = -240 + between(-8, 8),
       height = 34;
-    b.add(
+    const tb = bucketAt(x, z);
+    tb.add(
       'steel_dark',
       makeTubeGeometry(0.6, 2.6, height, 4, false).translate(x, height / 2, z),
       [0.5, 0.5, 0.52],
       flat,
     );
-    b.add(
+    tb.add(
       'steel_dark',
       makeBoxGeometry(1, 0.8, 16).translate(x, height - 4, z),
       [0.5, 0.5, 0.52],
       flat,
     );
-    b.add(
+    tb.add(
       'steel_dark',
       makeBoxGeometry(1, 0.6, 11).translate(x, height - 9, z),
       [0.5, 0.5, 0.52],
@@ -278,11 +286,17 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     );
   }
 
-  const town = b.build([0, 0, 0], []);
-  town.traverse((o) => {
-    o.castShadow = false;
-    o.receiveShadow = false;
-  });
-  root.add(town);
+  for (const b of buckets) {
+    const quadrant = b.build([0, 0, 0], []);
+    quadrant.traverse((o) => {
+      o.castShadow = false;
+      o.receiveShadow = false;
+      if ((o as Mesh).isMesh) {
+        o.updateMatrix();
+        o.matrixAutoUpdate = false;
+      }
+    });
+    root.add(quadrant);
+  }
   return root;
 };

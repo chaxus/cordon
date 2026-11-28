@@ -123,7 +123,15 @@ export interface WeaponWorld {
       dir: Vector3,
       opts: { damage: number; range: number },
     ): ShotResult | null;
-    enemyShot(origin: Vector3, dir: Vector3, opts: { damage: number; range: number }): unknown;
+    enemyShot(
+      origin: Vector3,
+      dir: Vector3,
+      opts: {
+        damage: number;
+        range: number;
+        worldHit?: { dist: number; point: Vector3; normal: Vector3; surface?: string } | null;
+      },
+    ): unknown;
     explode?(point: Vector3, radius: number, damage: number, from?: string): void;
     playerMelee?(eye: Vector3, forward: Vector3): Vector3 | null;
   };

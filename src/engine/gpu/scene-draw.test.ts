@@ -535,4 +535,68 @@ describe('scene-draw RenderBundle & state deduplication', () => {
 
     sd.dispose();
   });
+
+  it('keeps worldBundle stable when transient blended draws appear before static opaque draws', () => {
+    const { device, getBundleCreates } = makeMockDevice();
+    const sd = createSceneDraw(device, {
+      hdrFormat: 'rgba16float',
+      shadowView: {} as GPUTextureView,
+      textures: makeTextures(),
+    });
+    sd.applyUpdates({
+      geometries: [
+        {
+          id: 1,
+          vertex: new Float32Array(33),
+          skin: null,
+          index: null,
+          hasNormal: true,
+          sphere: [0, 0, 0, 1],
+          extra: [],
+        },
+      ],
+      textures: [],
+      released: [],
+    });
+    const staticA = makeDraw(1, 10, 'back');
+    const staticB = makeDraw(1, 11, 'back');
+    const fx = { ...makeDraw(1, 12, 'none'), blend: 'additive' as const, depthWrite: false };
+    const view = { view: identity4(), proj: identity4(), camPos: [0, 0, 0] as const, height: 720 };
+    const lighting = {
+      sunDir: [0, 1, 0] as const,
+      sunColor: [1, 1, 1] as const,
+      sunIntensity: 1,
+      envIntensity: 1,
+      viewmodelEnvIntensity: 1,
+      viewmodelInterior: false,
+      lvp0: identity4(),
+      lvp1: identity4(),
+      cascadeSplit: 20,
+      shadowExtent: [20, 80, 100] as const,
+      time: 0,
+    };
+    const pass = {
+      executeBundles: vi.fn(),
+      setPipeline: vi.fn(),
+      setBindGroup: vi.fn(),
+      setVertexBuffer: vi.fn(),
+      setIndexBuffer: vi.fn(),
+      draw: vi.fn(),
+      drawIndexed: vi.fn(),
+    } as unknown as GPURenderPassEncoder;
+
+    // Frame 1: only static opaque draws
+    sd.prepare({ draws: [staticA, staticB], lights: [], skipped: {} }, view, view, lighting);
+    sd.encodeWorld(pass);
+    expect(getBundleCreates()).toBe(1);
+    expect(sd.stats().bundleHit).toBe(false);
+
+    // Frame 2: transient additive FX inserted BEFORE static draws — static slots must stay [0, 1]
+    sd.prepare({ draws: [fx, staticA, staticB], lights: [], skipped: {} }, view, view, lighting);
+    sd.encodeWorld(pass);
+    expect(getBundleCreates()).toBe(1);
+    expect(sd.stats().bundleHit).toBe(true);
+
+    sd.dispose();
+  });
 });

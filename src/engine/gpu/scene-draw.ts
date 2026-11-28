@@ -76,17 +76,50 @@ const mul4 = (out: Float32Array, a: ArrayLike<number>, b: ArrayLike<number>): Fl
 
 /** Transpose inverse of model upper-left 3×3, written by columns to out[o..o+11] (three vec4). */
 const writeNormalMatrix = (out: Float32Array, o: number, e: ArrayLike<number>): void => {
-  const a = (r: number, c: number): number => e[c * 4 + r] as number;
-  const c00 = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1);
-  const c01 = -(a(1, 0) * a(2, 2) - a(1, 2) * a(2, 0));
-  const c02 = a(1, 0) * a(2, 1) - a(1, 1) * a(2, 0);
-  const c10 = -(a(0, 1) * a(2, 2) - a(0, 2) * a(2, 1));
-  const c11 = a(0, 0) * a(2, 2) - a(0, 2) * a(2, 0);
-  const c12 = -(a(0, 0) * a(2, 1) - a(0, 1) * a(2, 0));
-  const c20 = a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1);
-  const c21 = -(a(0, 0) * a(1, 2) - a(0, 2) * a(1, 0));
-  const c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
-  const det = a(0, 0) * c00 + a(0, 1) * c01 + a(0, 2) * c02;
+  const e0 = e[0] as number;
+  const e1 = e[1] as number;
+  const e2 = e[2] as number;
+  const e4 = e[4] as number;
+  const e5 = e[5] as number;
+  const e6 = e[6] as number;
+  const e8 = e[8] as number;
+  const e9 = e[9] as number;
+  const e10 = e[10] as number;
+  if (
+    e0 === 1 &&
+    e5 === 1 &&
+    e10 === 1 &&
+    e1 === 0 &&
+    e2 === 0 &&
+    e4 === 0 &&
+    e6 === 0 &&
+    e8 === 0 &&
+    e9 === 0
+  ) {
+    out[o] = 1;
+    out[o + 1] = 0;
+    out[o + 2] = 0;
+    out[o + 3] = 0;
+    out[o + 4] = 0;
+    out[o + 5] = 1;
+    out[o + 6] = 0;
+    out[o + 7] = 0;
+    out[o + 8] = 0;
+    out[o + 9] = 0;
+    out[o + 10] = 1;
+    out[o + 11] = 0;
+    return;
+  }
+  const c00 = e5 * e10 - e9 * e6;
+  const c01 = -(e1 * e10 - e9 * e2);
+  const c02 = e1 * e6 - e5 * e2;
+  const c10 = -(e4 * e10 - e8 * e6);
+  const c11 = e0 * e10 - e8 * e2;
+  const c12 = -(e0 * e6 - e4 * e2);
+  const c20 = e4 * e9 - e8 * e5;
+  const c21 = -(e0 * e9 - e8 * e1);
+  const c22 = e0 * e5 - e4 * e1;
+  const det = e0 * c00 + e4 * c01 + e8 * c02;
   const k = det !== 0 ? 1 / det : 0;
   // Transpose inverse = cofactor matrix / det; column c is (C0c, C1c, C2c)
   out[o] = c00 * k;
@@ -137,8 +170,13 @@ export type SceneDraw = {
   setSampleCount(n: number): void;
   /** Sky env map / interior probe (prefiltered cubemap, ENV_LEVELS mips). */
   setEnvironment(env: GPUTextureView | null, interior: GPUTextureView | null): void;
-  /** only: draw only these objects (visible for reflection) using reflection camera frame uniform. */
-  encodeWorld(pass: GPURenderPassEncoder, only?: ReadonlySet<ResourceId>, slot?: number): void;
+  /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform；betweenOpaqueAndBlended 在不透明与半透明之间插入绘制（天空 Early-Z）。 */
+  encodeWorld(
+    pass: GPURenderPassEncoder,
+    only?: ReadonlySet<ResourceId>,
+    slot?: number,
+    betweenOpaqueAndBlended?: () => void,
+  ): void;
   encodeViewmodel(pass: GPURenderPassEncoder): void;
   stats(): {
     draws: number;
@@ -512,8 +550,14 @@ export const createSceneDraw = (
     { valid: false, epoch: 0, hash: 0, count: 0, lvp: new Float32Array(16) },
   ];
   const shadowCacheHits: [boolean, boolean] = [false, false];
+  const frameShadowSig: [
+    { hash: number; count: number } | null,
+    { hash: number; count: number } | null,
+  ] = [null, null];
 
   const computeStaticShadowSig = (cascade: 0 | 1): { hash: number; count: number } => {
+    const cached = frameShadowSig[cascade];
+    if (cached) return cached;
     const cull = planes.shadow[cascade] ?? null;
     let h = 2_166_136_261;
     let count = 0;
@@ -534,7 +578,9 @@ export const createSceneDraw = (
         h = hashFloat(h, w[j] as number);
       }
     }
-    return { hash: h >>> 0, count };
+    const res = { hash: h >>> 0, count };
+    frameShadowSig[cascade] = res;
+    return res;
   };
 
   const lvpEqual = (a: Float32Array, b: Float32Array): boolean => {
@@ -1117,6 +1163,7 @@ export const createSceneDraw = (
     viewmodel: boolean,
     only?: ReadonlySet<ResourceId>,
     cull: Float32Array | null = null,
+    betweenOpaqueAndBlended?: () => void,
   ): void => {
     if (!objectStorageGroup || !objectDynamicGroup) return;
     staticOpaqueBuf.length = 0;
@@ -1176,13 +1223,25 @@ export const createSceneDraw = (
       tris += cached.tris;
     }
 
-    if (otherOpaqueBuf.length > 0 || blendedBuf.length > 0 || !canBundle) {
+    if (otherOpaqueBuf.length > 0) {
       pass.setBindGroup(0, group);
       commands += 1;
       resetState(passState);
       for (let i = 0; i < otherOpaqueBuf.length; i += 1) {
         const e = otherOpaqueBuf[i]!;
         drawOne(pass, e.p, e.pipe, true, passState);
+      }
+    }
+
+    if (betweenOpaqueAndBlended) {
+      betweenOpaqueAndBlended();
+    }
+
+    if (blendedBuf.length > 0) {
+      if (betweenOpaqueAndBlended || otherOpaqueBuf.length === 0) {
+        pass.setBindGroup(0, group);
+        commands += 1;
+        resetState(passState);
       }
       for (let i = 0; i < blendedBuf.length; i += 1) {
         const e = blendedBuf[i]!;
@@ -1333,12 +1392,15 @@ export const createSceneDraw = (
       bundleDraws = 0;
       shadowCacheHits[0] = false;
       shadowCacheHits[1] = false;
+      frameShadowSig[0] = null;
+      frameShadowSig[1] = null;
       ensureObjects(list.draws.length);
       const camFor = (vm: boolean): readonly [number, number, number] =>
         vm ? viewmodel.camPos : world.camPos;
-      list.draws.forEach((item) => {
+      for (let i = 0; i < list.draws.length; i += 1) {
+        const item = list.draws[i]!;
         let geo = geometries.get(item.geometry);
-        if (!geo) return;
+        if (!geo) continue;
         let variant = item.variant;
         let instanceCount = 1;
         if (variant === 'skinned') {
@@ -1347,10 +1409,10 @@ export const createSceneDraw = (
         }
         let custom: GPUBindGroup | null = null;
         if (item.custom) {
-          // Skip draw if shader-required attribute missing (geometry not built yet)
-          if (item.custom.spec.attributes.some(([n]) => !geo!.extra.has(n))) return;
+          // 缺少着色器要的属性就不画（几何体还没建好）
+          if (item.custom.spec.attributes.some(([n]) => !geo!.extra.has(n))) continue;
           instanceCount = customInstances(item, geo);
-          if (instanceCount <= 0) return;
+          if (instanceCount <= 0) continue;
           variant = 'static';
           custom = customGroup(item.custom);
           const key = item.custom.spec.key;
@@ -1358,7 +1420,7 @@ export const createSceneDraw = (
         }
         if (variant === 'instanced') {
           const inst = item.instances ? uploadInstances(item.instances) : null;
-          if (!inst) return;
+          if (!inst) continue;
           instanceCount = item.instances!.count;
         }
         const e = item.world;
@@ -1395,13 +1457,34 @@ export const createSceneDraw = (
         const pz = sphere ? sphere[2] : (e[14] as number);
         const depth = Math.hypot(px - c[0], py - c[1], pz - c[2]);
         if (item.lod && depth >= item.lod.distance) {
-          if (item.lod.geometry === null) return;
+          if (item.lod.geometry === null) continue;
           const lodGeo = geometries.get(item.lod.geometry);
           if (lodGeo) geo = lodGeo;
         }
         const depthBucket = Math.floor(depth / 16);
-        const slot = prepared.length;
+        prepared.push({
+          item,
+          geo,
+          slot: 0,
+          variant,
+          instanceCount,
+          depth,
+          depthBucket,
+          material: materialGroup(item.textures),
+          custom,
+          sphere,
+        });
+      }
+      // 先给可进静态不透明世界 RenderBundle 的项连续分配槽位，再给其余动态/自定义/半透明/视图模型项分配，
+      // 避免动态物体（子弹、特效、敌人等）增减导致静态项 slot 整体右移、白白重建 RenderBundle
+      let nextSlot = 0;
+      const writeObjectSlot = (p: Prepared): void => {
+        const slot = nextSlot;
+        nextSlot += 1;
+        p.slot = slot;
         const o = (slot * OBJECT_STRIDE) / 4;
+        const item = p.item;
+        const e = item.world;
         const sf = item.surface;
         objectData.set(e, o);
         writeNormalMatrix(objectData, o + 16, e);
@@ -1429,19 +1512,31 @@ export const createSceneDraw = (
         objectData[o + 46] = uv[5] ?? 0;
         objectData[o + 47] = ns[1] ?? 1;
         objectData.set(sf.decal, o + 48);
-        prepared.push({
-          item,
-          geo,
-          slot,
-          variant,
-          instanceCount,
-          depth,
-          depthBucket,
-          material: materialGroup(item.textures),
-          custom,
-          sphere,
-        });
-      });
+      };
+      for (let i = 0; i < prepared.length; i += 1) {
+        const p = prepared[i]!;
+        if (
+          !p.item.viewmodel &&
+          p.item.blend === 'opaque' &&
+          p.item.renderOrder === 0 &&
+          !p.custom &&
+          p.variant === 'static'
+        ) {
+          writeObjectSlot(p);
+        }
+      }
+      for (let i = 0; i < prepared.length; i += 1) {
+        const p = prepared[i]!;
+        if (
+          p.item.viewmodel ||
+          p.item.blend !== 'opaque' ||
+          p.item.renderOrder !== 0 ||
+          p.custom ||
+          p.variant !== 'static'
+        ) {
+          writeObjectSlot(p);
+        }
+      }
       if (objectBuffer && prepared.length > 0) {
         device.queue.writeBuffer(
           objectBuffer,
@@ -1560,13 +1655,14 @@ export const createSceneDraw = (
       reflGroups = reflFrames.map(frameGroup);
       invalidateBundle();
     },
-    encodeWorld(pass, only, slot = 0) {
+    encodeWorld(pass, only, slot = 0, betweenOpaqueAndBlended) {
       encode(
         pass,
         only ? reflGroups[slot]! : worldGroup,
         false,
         only,
         only ? (planes.refl[slot] ?? null) : planes.world,
+        betweenOpaqueAndBlended,
       );
     },
     encodeViewmodel(pass) {
@@ -1590,6 +1686,16 @@ export const createSceneDraw = (
     dispose() {
       invalidateBundle();
       invalidateShadowCache();
+      geometries.dispose();
+      for (const s of skins.values()) s.buffer.destroy();
+      skins.clear();
+      for (const inst of instances.values()) {
+        inst.matrix.destroy();
+        inst.color.destroy();
+      }
+      instances.clear();
+      for (const cr of customRes.values()) cr.buffer.destroy();
+      customRes.clear();
       objectBuffer?.destroy();
       worldFrame.destroy();
       viewFrame.destroy();

@@ -1,7 +1,7 @@
 /**
  * Common parts of Berth 4 sheds: shape and size, wall coordinates, wall cutting by opening, H-shaped steel, north-south symmetry, material color.
  * The shed itself is in world/berth4-shed.ts (walls, steel frame, roof, door), and the contents are in world/berth4-shed-interior.ts.
- * 
+ *
  */
 import type { BufferGeometry } from '../three/binds';
 import { box, pose, type PropBuilder, type RGB } from '../props/kit';

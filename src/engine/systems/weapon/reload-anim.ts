@@ -178,7 +178,7 @@ const SPEED = { reach: 0.9, carry: 1.25, fine: 0.4, slap: 1.4, flick: 1.2 } as c
 const TURN_RATE = 5;
 const MIN_SEGMENT = 0.04;
 /**
- * Subsidies (seconds): about 0.08 s, which is the shortest time that an eye can see a stop. # And # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #  Translate # # # # # # # # # # # # # #  Officials # # # # # # # # # #  #  by , # # #  #  Higher   # , ,  # # ,  ,             
+ * Subsidies (seconds): about 0.08 s, which is the shortest time that an eye can see a stop. # And # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #  Translate # # # # # # # # # # # # # #  Officials # # # # # # # # # #  #  by , # # #  #  Higher   # , ,  # # ,  ,  
  * Confirm to grab Nonetheless 1 shot, put in place / Bottom / Bottom / Half shot, take Mag Promotionine 3 in the bag.
  */
 const BEAT = 0.08;

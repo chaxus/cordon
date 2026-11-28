@@ -1426,6 +1426,9 @@ export class Bone extends Object3D {
   override type = 'Bone';
 }
 
+const _skelOffset = new Matrix4();
+const _skelIdentity = new Matrix4();
+
 export class Skeleton {
   uuid = Math.random().toString(36).slice(2);
   bones: Bone[] = [];
@@ -1479,12 +1482,13 @@ export class Skeleton {
   }
   /** Write boneMatrices[i*16..] = bones[i].matrixWorld × boneInverses[i] (column-major). Uses current matrixWorld—call updateMatrixWorld first. */
   update(): void {
-    const offset = new Matrix4();
-    const identity = new Matrix4();
     for (let i = 0; i < this.bones.length; i += 1) {
       const bone = this.bones[i];
-      offset.multiplyMatrices(bone ? bone.matrixWorld : identity, this.boneInverses[i] as Matrix4);
-      offset.toArray(this.boneMatrices, i * 16);
+      _skelOffset.multiplyMatrices(
+        bone ? bone.matrixWorld : _skelIdentity,
+        this.boneInverses[i] as Matrix4,
+      );
+      _skelOffset.toArray(this.boneMatrices, i * 16);
     }
     if (this.boneTexture !== null) {
       this.boneTexture.needsUpdate = true;

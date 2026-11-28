@@ -48,7 +48,8 @@ const bad = (why) => {
   console.error(why);
   process.exit(2);
 };
-if (!(opt.runs >= 1) || !(opt.seconds > 0)) bad('--runs must be a positive integer, --seconds a positive number');
+if (!(opt.runs >= 1) || !(opt.seconds > 0))
+  bad('--runs must be a positive integer, --seconds a positive number');
 if (opt.focus && opt.focus !== 'lurcher' && opt.focus !== 'spotter') {
   bad('--focus must be lurcher or spotter');
 }

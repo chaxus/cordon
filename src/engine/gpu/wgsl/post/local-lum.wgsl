@@ -9,17 +9,15 @@ const LE_BLEND = 0.6;
 fn leLog(c: vec3f) -> f32 { return log2(max(luma(c), 1e-4)); }
 @fragment fn fs_main(in: V) -> @location(0) vec4f {
   let texel = 1.0 / vec2f(textureDimensions(tSrc));
-  let center = leLog(tSrcAt(in.vUv).rgb);
+  let center = tSrcAt(in.vUv).r;
   var sum = 0.0;
   var ws = 0.0;
   for (var y = -LE_RADIUS; y <= LE_RADIUS; y++) {
-    for (var x = -LE_RADIUS; x <= LE_RADIUS; x++) {
-      let l = leLog(tSrcAt(in.vUv + vec2f(f32(x), f32(y)) * texel).rgb);
-      let d = l - center;
-      let w = exp(-f32(x * x + y * y) / (2.0 * LE_SPATIAL * LE_SPATIAL) - d * d / (2.0 * LE_RANGE * LE_RANGE));
-      sum += l * w;
-      ws += w;
-    }
+    let l = tSrcAt(in.vUv + vec2f(0.0, f32(y) * texel.y)).r;
+    let d = l - center;
+    let w = exp(-f32(y * y) / (2.0 * LE_SPATIAL * LE_SPATIAL) - d * d / (2.0 * LE_RANGE * LE_RANGE));
+    sum += l * w;
+    ws += w;
   }
   let edgeAware = sum / ws;
   let wide = leLog(tWideAt(in.vUv).rgb);

@@ -32,13 +32,13 @@ Shader changes: run `pnpm test:e2e` (the `?shadercheck=1` case compiles every sh
 - Textures (`gpu/textures.ts`): canvas / image / DataTexture uploads with three conventions (`srgb` → `rgba8unorm-srgb`, `flipY`, mips, wrap, UV matrix); `map` / `normalMap` / `roughnessMap` / `metalnessMap` / `aoMap`; decals via pipeline depth bias.
 - Procedural materials (`gpu/baker.ts`, `gpu/bake-shaders.ts`): 27 bake surfaces. `materials/index.ts` bakes only through `render.bakeSurface`.
 - Surface patch in `fs_pbr` (`materials/decals.ts` / `applyDecalPatch`): triplanar, wetness / grime / streaks (`SL_FX`), tint modes, dithered cutouts.
-- Sky (`gpu/sky.ts`, `gpu/sky-shaders.ts`): dome first in the world pass; thunder via `GameEvents.Thunder`. Environment cube from `uEnv = 1` capture + GGX prefilter (6 levels); IBL at `envIntensityOutdoors` 2.4; viewmodel × `viewFill` 1.35.
-- Shadows: PCSS per cascade (blocker search + Vogel filter, receiver-plane bias); normal bias 0.035 m; cutout in the shadow pass for `alphaTest` + `map` meshes.
-- Interior probe from `level.interiorBoxes[0]` for `userData.interior` materials (`envIntensityIndoors` 1.25) and the viewmodel indoors.
+- Sky (`gpu/sky.ts`, `gpu/sky-shaders.ts`): dome drawn after opaque geometry and before transparents with `depthCompare: 'less-equal'` (Early-Z) and horizon cloud short-circuit; thunder via `GameEvents.Thunder`. Environment cube from `uEnv = 1` capture + GGX prefilter (6 levels); IBL at `envIntensityOutdoors` 2.4; viewmodel × `viewFill` 1.35.
+- Shadows: PCSS per cascade with hardware 2×2 bilinear `textureSampleCompareLevel` (12-tap near / 8-tap far Vogel filter, receiver-plane bias); normal bias 0.035 m; cutout in the shadow pass for `alphaTest` + `map` meshes; static shadow cache skips redundant 16 MB copy when no dynamic casters are visible.
+- Interior probe from `level.interiorBoxes[0]` for `userData.interior` materials (`envIntensityIndoors` 1.25) and the viewmodel indoors; all interior boxes (up to 4) are forwarded to camera indoor check, volumetric mist, and wet-SSR masking.
 - Custom materials (`gpu/custom.ts`, specs + water): lamps, seabirds, rain streaks / drips / splashes, sea, apron, particle smoke / glow, plus standard-material particle shells / debris / holes.
-- Planar reflection (`world/mirror.ts`): up to two slots (apron + sea); oblique near plane; sea at 40 % size every third frame.
+- Planar reflection (`world/mirror.ts`): up to two slots (apron + sea); oblique near plane; sea at 40 % size every third frame; uses lightweight `collectVisibleOwners()` instead of full scene extraction; skips duplicate full-res ground SSR in `composite` when enabled.
 - Viewmodel: red-dot optic + muzzle flash as custom specs; `rifleDetail` inside `fs_pbr` behind `FLAG_RIFLE`.
-- Resolution: internal size capped at 2.3M pixels with dynamic resolution (`gpu/dyn-res.ts`, floor 0.6, `?dynres=0` off). GPU timing targets display refresh (capped 120 Hz); without it, frame-interval thresholds. Auto quality drop ultra → high → medium → low when stuck at the floor.
-- Local exposure (`localLum` + `grade.wgsl`); `?skip=localLum` disables.
+- Resolution & quality: internal size capped at 2.3M pixels with dynamic resolution (`gpu/dyn-res.ts`, floor 0.6, `?dynres=0` off). Quality presets wire `msaa`, `volSteps`, `motionBlur`, `bloom`, and `planar` directly to `gpu/`. Auto quality drop ultra → high → medium → low when stuck at the floor.
+- Local exposure: separable 9+9 bilateral blur (`localLumH` + `localLum`, `r16float`) + `grade.wgsl`; `?skip=localLum` disables. AO targets use `rg8unorm`; shadows, reflections, world, viewmodel, and post submit in a single `queue.submit()` per frame.
 - GPU timing (`gpu/gpu-timer.ts`) with `timestamp-query`; `__stats().gpuMs.span` is the reliable frame GPU time on Apple GPUs.
-- MSAA 4× on `high` / `ultra` for world + viewmodel; planar reflection stays single-sampled and skips indoors.
+- MSAA 4× on `high` / `ultra` (2× on `medium`, off on `low`) for world + viewmodel; planar reflection stays single-sampled and skips indoors.

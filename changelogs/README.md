@@ -22,6 +22,6 @@ Facts and judgments at the time only; mark speculation explicitly. State measure
 
 ## Index
 
-| Date | File | One-liner |
-| ---- | ---- | --------- |
-| —    | —    | (no entries yet) |
+| Date       | File                                                                           | One-liner                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-28 | [2026-11-28-audit-and-optimizations.md](2026-11-28-audit-and-optimizations.md) | Full-project audit and 3-batch optimizations: audio/player/boot bug fixes, layer boundaries & GPU disposal, bundle/SW slimming, and GPU/CPU hot-path optimizations |

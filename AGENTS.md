@@ -34,15 +34,15 @@ docs/           Architecture assessment, performance roadmap, AAA gap, tech sele
 
 ## Commands
 
-| Command          | Purpose                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------- |
-| `pnpm dev`       | Vite dev server                                                                     |
-| `pnpm typecheck` | `tsc --noEmit`                                                                      |
-| `pnpm test`      | vitest (shim oracle, gpu unit tests, gameplay unit tests)                           |
-| `pnpm build`     | typecheck + production build                                                        |
-| `pnpm test:e2e`  | Playwright on `pnpm preview`; build first                                           |
+| Command          | Purpose                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm dev`       | Vite dev server                                                                                  |
+| `pnpm typecheck` | `tsc --noEmit`                                                                                   |
+| `pnpm test`      | vitest (shim oracle, gpu unit tests, gameplay unit tests)                                        |
+| `pnpm build`     | typecheck + production build                                                                     |
+| `pnpm test:e2e`  | Playwright on `pnpm preview`; build first                                                        |
 | `pnpm bench`     | Alternating benchmarks (`scripts/bench.mjs`, server running; `--uncapped`, `--dpr`, `--variant`) |
-| `pnpm fmt`       | oxfmt; format-only commits separately                                               |
+| `pnpm fmt`       | oxfmt; format-only commits separately                                                            |
 
 Debug: `?noaudio=1` mute, `?dynres=0` disable dynamic resolution, `?q=<tier>` quality tier, `?cells=<meters>` static scene chunk merge size (0 = no chunking, default 24, see `world/level.ts`); `window.__stats()` frame stats, `window.__G` game context.
 

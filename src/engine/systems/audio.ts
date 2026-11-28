@@ -162,7 +162,7 @@ interface TrackState {
   lz: number;
   d: number;
   tune: number;
-  speed?: number;
+  speed: number;
   h?: LoopControl | null;
 }
 
@@ -170,8 +170,7 @@ interface RelayHum {
   id: unknown;
   index: number;
   pos: AudioPos;
-  loadBuffer: LoopControl;
-  h?: LoopControl;
+  h: LoopControl;
 }
 
 interface AudioEvent {
@@ -702,7 +701,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     const Le = audioCtx.currentTime,
       ke = opts.pos,
-      Ue = !ke && pe.bus === 'world',
+      Ue = Boolean(ke) && pe.bus === 'world',
       ct = (() => {
         if (Ue) {
           return voicePools.world;
@@ -1038,6 +1037,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       lz: pos ? pos.z : 0,
       d: 1e9,
       tune: 0.96 + rand() * 0.1,
+      speed: 0,
     });
   };
   function Rs(te: unknown): void {
@@ -1129,15 +1129,14 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       if (ge) {
         if (te > 0) {
           const ye = Math.hypot(ge.x - pe.lx, ge.y - pe.ly, ge.z - pe.lz) / te;
-          const speed = pe.speed ?? Number.NaN;
-          pe.speed = speed + (Math.min(ye, 30) - speed) * Math.min(1, te * 5);
+          pe.speed = pe.speed + (Math.min(ye, 30) - pe.speed) * Math.min(1, te * 5);
         }
         pe.lx = ge.x;
         pe.ly = ge.y;
         pe.lz = ge.z;
         if (pe.h) {
           const voice = pe.h;
-          const rate = pe.speed ?? Number.NaN;
+          const rate = pe.speed;
           voice.setPos(ge);
           if (pe.type === 'spotter') {
             voice.setGain(1);
@@ -1189,7 +1188,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         id: he['id'],
         index: pe,
         pos: { x: pos.x, y: py, z: pos.z },
-        loadBuffer: playLoop('relay_hum', {
+        h: playLoop('relay_hum', {
           pos: [pos.x, py, pos.z],
           gain: 0.9,
         }),

@@ -2,22 +2,38 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 
 const CHUNK_SIZE_WARNING_LIMIT_KB = 2000;
 const DEV_PORT = 5174;
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
-
-/** Emit dist/sw.js at build time: precache every asset from this build; version is a hash of that list (scripts/sw-template.js). */
+/** Emit dist/sw.js at build time: precache entry static import closure (including main engine chunk), styles, and fonts (lazy icons cached on demand via /assets/ cache-first). */
 const serviceWorker = (): Plugin => ({
   name: 'cordon-service-worker',
   apply: 'build',
   generateBundle(_options, bundle) {
-    const assets = Object.keys(bundle)
-      .filter((file) => file.startsWith('assets/') && !file.endsWith('.map'))
-      .sort()
-      .map((file) => `/${file}`);
+    const wanted = new Set<string>();
+    const queue: string[] = [];
+    for (const [file, item] of Object.entries(bundle)) {
+      if (!file.startsWith('assets/') || file.endsWith('.map')) continue;
+      if (item.type === 'asset') {
+        if (file.endsWith('.css') || file.endsWith('.woff2')) wanted.add(file);
+      } else if (item.isEntry || item.name === 'index') {
+        queue.push(file);
+      }
+    }
+    while (queue.length) {
+      const file = queue.pop()!;
+      if (wanted.has(file)) continue;
+      wanted.add(file);
+      const item = bundle[file];
+      if (item && item.type === 'chunk') {
+        for (const imp of item.imports) {
+          if (imp.startsWith('assets/') && !wanted.has(imp)) queue.push(imp);
+        }
+      }
+    }
+    const assets = [...wanted].sort().map((file) => `/${file}`);
     const version = createHash('sha256').update(assets.join('\n')).digest('hex').slice(0, 12);
     const template = fs.readFileSync(path.resolve(rootDir, 'scripts/sw-template.js'), 'utf8');
     this.emitFile({
@@ -73,7 +89,7 @@ const licenseNotices = (): Plugin => ({
         }
       }
     }
-    // Entry stylesheet is inlined via ?inline; packages it @imports (tailwindcss, ranui styles/fonts) are not in the module list
+    // Entry stylesheet is inlined via ?inline; packages it @imports (ranui styles/fonts) are not in the module list
     const css = fs.readFileSync(path.resolve(rootDir, 'src/styles.css'), 'utf8');
     for (const [, spec] of css.matchAll(/@import\s+['"]([^'".][^'"]*)['"]/g)) {
       const name = spec?.startsWith('@')
@@ -114,7 +130,7 @@ const licenseNotices = (): Plugin => ({
 
 export default defineConfig({
   base: '/',
-  plugins: [tailwindcss(), serviceWorker(), licenseNotices()],
+  plugins: [serviceWorker(), licenseNotices()],
   resolve: {
     alias: {
       three: path.resolve(rootDir, 'src/engine/three/shim.ts'),

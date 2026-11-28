@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SURFACE_FLAGS } from '../gpu/render-list';
-import { extractScene, TELEGRAPH_SPEC, type SceneObject } from './extract';
+import { collectVisibleOwners, extractScene, TELEGRAPH_SPEC, type SceneObject } from './extract';
 import { createResourceTable } from './resources';
 
 const I = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 3, 4, 1] };
@@ -150,5 +150,30 @@ describe('extractScene', () => {
     expect(extractScene([light], createResourceTable()).lights).toEqual([
       { x: 2, y: 3, z: 4, range: 9, r: 2, g: 1, b: 0, decay: 2 },
     ]);
+  });
+
+  it('collectVisibleOwners gathers visible world meshes without updating matrices or skeletons', () => {
+    let matUpdates = 0;
+    let skelUpdates = 0;
+    const res = createResourceTable();
+    const visibleWorld = mesh({
+      isSkinnedMesh: true,
+      updateMatrixWorld: () => {
+        matUpdates += 1;
+      },
+      skeleton: {
+        update: () => {
+          skelUpdates += 1;
+        },
+        boneMatrices: new Float32Array(16),
+      },
+    });
+    const hidden = mesh({ visible: false, children: [mesh()] });
+    const viewOnly = mesh({ layers: { mask: 2 } });
+    const emptyInst = mesh({ isInstancedMesh: true, count: 0 });
+    const owners = collectVisibleOwners([visibleWorld, hidden, viewOnly, emptyInst], res);
+    expect([...owners]).toEqual([res.id(visibleWorld)]);
+    expect(matUpdates).toBe(0);
+    expect(skelUpdates).toBe(0);
   });
 });

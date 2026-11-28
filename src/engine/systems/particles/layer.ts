@@ -21,7 +21,7 @@ import {
 } from '../../three/binds';
 import type { Texture } from 'three';
 import { ATLAS } from './atlas';
-import { Mode, Ramp, emberColor, type ParticleStore } from './store';
+import { Mode, Ramp, mulEmberColorInto, type ParticleStore } from './store';
 
 export type LayerKind = 'smoke' | 'glow';
 
@@ -81,10 +81,7 @@ const look = (store: ParticleStore, i: number, out: Float32Array) => {
   out[3] = f.b[i]!;
   out[4] = Math.min(1, f.a[i]! * thin * ends);
   if (store.u.ramp[i] === Ramp.Ember) {
-    const c = emberColor(store.temperature(i), EMBER_REF_K);
-    out[1] *= c[0];
-    out[2] *= c[1];
-    out[3] *= c[2];
+    mulEmberColorInto(store.temperature(i), EMBER_REF_K, out, 1);
   }
 };
 
@@ -154,7 +151,10 @@ export const createLayer = (kind: LayerKind, store: ParticleStore, atlas: Textur
       dir[o + 2] = f.nz[i]!;
     }
     dir[o + 3] = f.rot[i]!;
-    tint.set(scratch.subarray(1, 5), o);
+    tint[o] = scratch[1]!;
+    tint[o + 1] = scratch[2]!;
+    tint[o + 2] = scratch[3]!;
+    tint[o + 3] = scratch[4]!;
     meta[o] = u.frame[i]!;
     // The line is in the colourer and the length of the strip is a drawing method, but the direction and length is the caller. Here.
     meta[o + 1] = mode === Mode.Segment ? Mode.Streak : mode;
@@ -164,14 +164,18 @@ export const createLayer = (kind: LayerKind, store: ParticleStore, atlas: Textur
 
   /** Write the particles of the moment into the case data. Cam is the camera position (smoke layer presses it from a distance closer). */
   const write = (cam: { x: number; y: number; z: number }) => {
-    const n = store.count,
-      f = store.f;
-    for (let i = 0; i < n; i += 1) {
-      order[i] = i;
-      depth[i] = (f.px[i]! - cam.x) ** 2 + (f.py[i]! - cam.y) ** 2 + (f.pz[i]! - cam.z) ** 2;
+    const n = store.count;
+    if (kind === 'smoke') {
+      const f = store.f;
+      for (let i = 0; i < n; i += 1) {
+        order[i] = i;
+        depth[i] = (f.px[i]! - cam.x) ** 2 + (f.py[i]! - cam.y) ** 2 + (f.pz[i]! - cam.z) ** 2;
+      }
+      order.subarray(0, n).sort((a, b) => depth[b]! - depth[a]!);
+      for (let s = 0; s < n; s += 1) put(order[s]!, s);
+    } else {
+      for (let i = 0; i < n; i += 1) put(i, i);
     }
-    if (kind === 'smoke') order.subarray(0, n).sort((a, b) => depth[b]! - depth[a]!);
-    for (let s = 0; s < n; s += 1) put(order[s]!, s);
     geo.instanceCount = n;
     mesh.visible = n > 0;
     if (n > 0)

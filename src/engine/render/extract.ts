@@ -639,3 +639,37 @@ export const extractScene = (roots: readonly unknown[], res: ResourceTable): Ren
   skeletonsScratch.clear();
   return out;
 };
+
+/**
+ * 轻量收集当前可见世界网格的 owner id（供平面反射预处理用）：
+ * 不更新矩阵、不组装材质/骨骼/灯光，也不分配 RenderDraw 对象。
+ */
+export const collectVisibleOwners = (
+  roots: readonly unknown[],
+  res: ResourceTable,
+  out: Set<ResourceId> = new Set<ResourceId>(),
+): Set<ResourceId> => {
+  out.clear();
+  seenScratch.clear();
+  const visit = (o: SceneObject): void => {
+    if (seenScratch.has(o) || o.visible === false) return;
+    seenScratch.add(o);
+    const mask = o.layers?.mask ?? WORLD_LAYER_BIT;
+    if (
+      o.isMesh &&
+      (mask & WORLD_LAYER_BIT) !== 0 &&
+      o.geometry &&
+      o.material &&
+      !(o.isInstancedMesh && (o.count ?? 0) <= 0)
+    ) {
+      out.add(res.id(o));
+    }
+    const children = o.children;
+    if (children) {
+      for (let i = 0; i < children.length; i += 1) visit(children[i]!);
+    }
+  };
+  for (let i = 0; i < roots.length; i += 1) visit(roots[i] as SceneObject);
+  seenScratch.clear();
+  return out;
+};

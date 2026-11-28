@@ -19,7 +19,7 @@ export type BakedSet = { albedo: GPUTexture; orm: GPUTexture; normal: GPUTexture
 
 const SCRATCH_FORMAT: GPUTextureFormat = 'rgba8unorm';
 
-export type Baker = { bake(req: BakeRequest): BakedSet };
+export type Baker = { bake(req: BakeRequest): BakedSet; dispose(): void };
 
 export const createBaker = (device: GPUDevice, textures: TextureStore): Baker => {
   const surfacePipelines = new Map<string, GPURenderPipeline>();
@@ -190,11 +190,17 @@ export const createBaker = (device: GPUDevice, textures: TextureStore): Baker =>
         bp.draw(3);
         bp.end();
       }
+      for (const t of [albedo, orm, normal]) textures.generateMips(t, enc);
       device.queue.submit([enc.finish()]);
-      for (const t of [albedo, orm, normal]) textures.generateMips(t);
       for (const b of buffers) b.destroy();
       releaseScratchLater();
       return { albedo, orm, normal };
+    },
+    dispose() {
+      clearTimeout(scratchTimer);
+      scratchTimer = undefined;
+      for (const set of scratch.values()) for (const t of set) t.destroy();
+      scratch.clear();
     },
   };
 };

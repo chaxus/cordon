@@ -1,7 +1,7 @@
 /**
  * Ancillary parts of the quay crane (for world/quay-crane.ts): the machine room at the rear extension, the trolley on the beam and the driver's cab suspended on its sea side, the stair tower on the land side,
  * Cage ladders for the sea side door legs, inclined ladders on the rear legs of the towers, electrical cabinets for the land side door legs, towing cables, cable drums, floodlights and aviation obstruction lights.
- * 
+ *
  */
 import { bevelBox, box, cyl, pose, rod, slab, type PropBuilder, type V3 } from '../props/kit';
 import { Vector3, type BufferGeometry } from '../three/binds';

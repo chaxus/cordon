@@ -4,7 +4,7 @@
  * - Spatter / lurcher: just one, close look;
  * - fight: three Lucer Drone, two Sp one in combat (seeing perception, locating, firing);
  * - Dead: one in each, falling and falling.
- * & & & & & & & & & & & & & & & & & & & & & & / & & & & & & & & & PBC = & 73) & & & & & &  Expenditures = 1 & & & & & & & = & & & = & & = & & & = & & = & & & & = & & = & & & & = & & = &  Within & & & & & meet & & 8.6 = & & & & = & & & & & & = & & & & / &  / & & = & & & & & / & / & / & & 
+ * & & & & & & & & & & & & & & & & & & & & & & / & & & & & & & & & PBC = & 73) & & & & & &  Expenditures = 1 & & & & & & & = & & & = & & = & & & = & & = & & & & = & & = & & & & = & & = &  Within & & & & & meet & & 8.6 = & & & & = & & & & & & = & & & & / &  / & & = & & & & & / & / & / & &
  *
  * The camera does not write dead, and the ball is surrounded by the enemy's body at birth (reach.ts, hit, without additional grids Sponsoring the con, etc.),
  * From the angle of each view, the upper angle, the entire frame (the narrow one in two directions).

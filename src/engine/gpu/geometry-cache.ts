@@ -50,13 +50,18 @@ export type GeometryCache = {
   drop(id: ResourceId): void;
   /** Total cached GPU bytes (stats). */
   bytes(): number;
+  /** 释放全部缓存的 GPU 缓冲。 */
+  dispose(): void;
 };
 
 export const createGeometryCache = (device: GPUDevice): GeometryCache => {
   const cache = new Map<ResourceId, GeometryGpu>();
   let totalBytes = 0;
-  const sizeOf = (g: GeometryGpu): number =>
-    g.vertex.size + (g.skin?.size ?? 0) + (g.index?.size ?? 0);
+  const sizeOf = (g: GeometryGpu): number => {
+    let bytes = g.vertex.size + (g.skin?.size ?? 0) + (g.index?.size ?? 0);
+    for (const e of g.extra.values()) bytes += e.buffer.size;
+    return bytes;
+  };
 
   /** Same size → write into existing buffer (per-frame animated geo, e.g. finger bend); else recreate. */
   const reuse = (
@@ -89,6 +94,13 @@ export const createGeometryCache = (device: GPUDevice): GeometryCache => {
     return out;
   };
 
+  const destroyEntry = (g: GeometryGpu): void => {
+    g.vertex.destroy();
+    g.skin?.destroy();
+    g.index?.destroy();
+    for (const e of g.extra.values()) e.buffer.destroy();
+  };
+
   return {
     update(data) {
       const prev = cache.get(data.id);
@@ -116,12 +128,14 @@ export const createGeometryCache = (device: GPUDevice): GeometryCache => {
       const g = cache.get(id);
       if (!g) return;
       totalBytes -= sizeOf(g);
-      g.vertex.destroy();
-      g.skin?.destroy();
-      g.index?.destroy();
-      for (const e of g.extra.values()) e.buffer.destroy();
+      destroyEntry(g);
       cache.delete(id);
     },
     bytes: () => totalBytes,
+    dispose() {
+      for (const g of cache.values()) destroyEntry(g);
+      cache.clear();
+      totalBytes = 0;
+    },
   };
 };

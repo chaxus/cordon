@@ -101,7 +101,7 @@ const FINGERS = REL.map((rel, i) => ({
   lens: SPLIT.map((f) => MIDDLE_LEN * rel * f),
   r: [0, 1, 2].map((j) => BASE_R[i]! * (1 - 0.09 * j)),
 }));
-/** Thumb: The root is on the side of the palm, at 0.3, the three sections are 0.43/0.32 / 0.27 in the medium finger length and 1.25 / 1.15 / 1.05 times Benefits. */ 149
+/** Thumb: The root is on the side of the palm, at 0.3, the three sections are 0.43/0.32 / 0.27 in the medium finger length and 1.25 / 1.15 / 1.05 times Benefits. */ 149;
 const THUMB = {
   base: [-0.3 * 0.082, -0.011, -0.2 * PALM_LEN] as const,
   lens: [0.43, 0.32, 0.27].map((f) => MIDDLE_LEN * f),
@@ -419,17 +419,27 @@ const mirrorX = (geo: BufferGeometry): BufferGeometry => {
     pos.setX(i, -pos.getX(i));
     nrm?.setX(i, -nrm.getX(i));
   }
-  // Melge comes out of non-index geometry: two vertes after each triangle exchange
-  for (const attr of [pos, nrm, col, uv]) {
-    if (!attr) {
-      continue;
+  const idx = geo.index;
+  if (idx) {
+    const arr = idx.array as Uint16Array | Uint32Array;
+    for (let t = 0; t + 2 < idx.count; t += 3) {
+      const a = arr[t + 1]!;
+      arr[t + 1] = arr[t + 2]!;
+      arr[t + 2] = a;
     }
-    for (let t = 0; t < attr.count; t += 3) {
-      for (let c = 0; c < attr.itemSize; c += 1) {
-        const a = attr.array[(t + 1) * attr.itemSize + c]!;
-        (attr.array as Float32Array)[(t + 1) * attr.itemSize + c] =
-          attr.array[(t + 2) * attr.itemSize + c]!;
-        (attr.array as Float32Array)[(t + 2) * attr.itemSize + c] = a;
+  } else {
+    // 非索引几何：每个三角形交换后两个顶点
+    for (const attr of [pos, nrm, col, uv]) {
+      if (!attr) {
+        continue;
+      }
+      for (let t = 0; t + 2 < attr.count; t += 3) {
+        for (let c = 0; c < attr.itemSize; c += 1) {
+          const a = attr.array[(t + 1) * attr.itemSize + c]!;
+          (attr.array as Float32Array)[(t + 1) * attr.itemSize + c] =
+            attr.array[(t + 2) * attr.itemSize + c]!;
+          (attr.array as Float32Array)[(t + 2) * attr.itemSize + c] = a;
+        }
       }
     }
   }

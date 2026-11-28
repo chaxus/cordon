@@ -54,10 +54,18 @@ fn puddleMask(xz: vec2f) -> f32 {
       col *= mix(vec3f(a * c), vec3f(1.0), vec3f(0.0, 0.03, 0.07));
     }
 
-    // Wet-asphalt Screen-Space Reflections (SSR): outdoor horizontal ground (y ≈ 0), 12-step depth march.
-    let inBox3 = step(u.boxMin.xyz, W) * step(W, u.boxMax.xyz);
-    let indoors = inBox3.x * inBox3.y * inBox3.z;
-    if (d < 0.99999 && z > 0.6 && z < 48.0 && W.y > -0.18 && W.y < 0.16 && abs(Nw.y) > 0.92 && indoors < 0.5) {
+    // Wet-asphalt Screen-Space Reflections (SSR): only when planar reflection is off (medium/low quality),
+    // avoiding double-reflecting the apron at full resolution, and excluding all interior boxes.
+    let boxCount = min(u32(u.opt.z + 0.5), 4u);
+    var indoors = 0.0;
+    for (var bi = 0u; bi < boxCount; bi++) {
+      let inBox3 = step(u.boxes[bi * 2u].xyz, W) * step(W, u.boxes[bi * 2u + 1u].xyz);
+      if (inBox3.x * inBox3.y * inBox3.z > 0.5) {
+        indoors = 1.0;
+        break;
+      }
+    }
+    if (u.opt.y < 0.5 && d < 0.99999 && z > 0.6 && z < 48.0 && W.y > -0.18 && W.y < 0.16 && abs(Nw.y) > 0.92 && indoors < 0.5) {
       let Vw = normalize(W - u.camPos.xyz);
       let pm = puddleMask(W.xz);
       let rip = vec2f(

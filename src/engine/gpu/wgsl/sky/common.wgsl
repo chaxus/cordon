@@ -77,6 +77,14 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
   clearC *= sky.tint.rgb;
   // Overcast: halo and disc fully occluded by clouds (blend-only would still leak a bright point)
   let sunSeen = skySunSeen();
+  if (d.y < 0.0) {
+    let t = clamp(-d.y * 5.0, 0.0, 1.0);
+    var low = mix(uHorAway * 0.42, vec3f(0.060, 0.064, 0.070), env);
+    low += uHor * 0.55 * pow(ts, 6.0) * exp(d.y * 7.0) * sky.weather.z;
+    var col = mix(hc + uSunCol * pow(s, 48.0) * 1.5 * sunSeen, low, smoothstep(0.0, 1.0, t));
+    col = mix(col, min(col, vec3f(6.0)), env);
+    return max(col, vec3f(0.0));
+  }
   clearC += uSunCol * vec3f(1.0, 0.86, 0.68) * (pow(s, 8.0) * 0.14 + pow(s, 64.0) * 0.55 + pow(s, 600.0) * 2.2 + pow(s, 6000.0) * 14.0) * sunSeen;
 
   let cuvPlanar = d.xz / (h + 0.10) * vec2f(0.62, 0.95);
@@ -109,12 +117,6 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
   let disk = smoothstep(0.999905, 0.999955, mu);
   col += vec3f(1.0, 0.80, 0.52) * disk * 110.0 * veil * (1.0 - env);
 
-  if (d.y < 0.0) {
-    let t = clamp(-d.y * 5.0, 0.0, 1.0);
-    var low = mix(uHorAway * 0.42, vec3f(0.060, 0.064, 0.070), env);
-    low += uHor * 0.55 * pow(ts, 6.0) * exp(d.y * 7.0) * sky.weather.z;
-    col = mix(hc + uSunCol * pow(s, 48.0) * 1.5 * sunSeen, low, smoothstep(0.0, 1.0, t));
-  }
   col = mix(col, min(col, vec3f(6.0)), env);
   return max(col, vec3f(0.0));
 }

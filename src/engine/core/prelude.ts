@@ -903,14 +903,15 @@ const disposeObject = function disposeObject(
       if (allIndexed || noneIndexed) {
         return normalized;
       }
-      return normalized.map((geo) =>
-        (() => {
-          if (geo.index) {
-            return geo.toNonIndexed();
-          }
-          return geo;
-        })(),
-      );
+      // 混合索引/非索引时给非索引几何补顺序索引，保留所有索引几何（避免 .toNonIndexed() 膨胀 3–6×）
+      return normalized.map((geo) => {
+        if (geo.index) return geo;
+        const n = geomAttr(geo, 'position')?.count ?? 0;
+        const idx = n > 65_535 ? new Uint32Array(n) : new Uint16Array(n);
+        for (let i = 0; i < n; i += 1) idx[i] = i;
+        geo.setIndex(new BufferAttribute(idx, 1));
+        return geo;
+      });
     })();
   return mergeGeometries(mergeable, false) ?? new BufferGeometry();
 };
@@ -1018,6 +1019,7 @@ const setCastReceiveShadow = function setCastReceiveShadow(
     mesh.castShadow = bucket.cast && castShadow;
     mesh.receiveShadow = bucket.recv && receiveShadow;
     mesh.layers.mask = bucket.layers;
+    mesh.matrixAutoUpdate = false;
     if (bucket.hasLod) {
       if (bucket.lodGeos.length > 0) {
         mesh.userData['lodGeometry'] = disposeObject(bucket.lodGeos);
@@ -1035,6 +1037,7 @@ const setCastReceiveShadow = function setCastReceiveShadow(
     mesh.matrix.copy(worldMatrix);
     mesh.matrix.decompose(mesh.position, mesh.quaternion, mesh.scale);
   }
+  group.updateMatrixWorld(true);
   return group;
 };
 const addChildMesh = function addChildMesh(

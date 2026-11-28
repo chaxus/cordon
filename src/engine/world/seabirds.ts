@@ -4,6 +4,12 @@
  */
 import { createRng } from '../core/prelude';
 import {
+  SEABIRD_ELBOW as ELBOW,
+  SEABIRD_PATH_SHAPE as PATH_SHAPE,
+  SEABIRD_ROOT as ROOT,
+  SEABIRD_WGSL,
+} from '../core/seabird-spec';
+import {
   BufferGeometry,
   Color,
   DoubleSide,
@@ -12,11 +18,7 @@ import {
   MeshBasicMaterial,
 } from '../three/binds';
 
-/** How far the wing roots and elbows are from the centerline of the body (spelled into the shader, see SEABIRD_WGSL). */
-const ROOT = 0.07;
-const ELBOW = 0.42;
-
-/** Triangular shape of a bird (local x forward, y upward, z along wingspan) with left and right wings symmetrical. */
+/** 一只鸟的三角形（局部 x 朝前、y 朝上、z 沿翼展），左右翼对称。 */
 const half: ReadonlyArray<readonly [number, number, number]> = [
   // Inner wing: wing root to elbow
   [0.08, 0, ROOT],
@@ -44,14 +46,7 @@ const body: ReadonlyArray<readonly [number, number, number]> = [
 ];
 const BIRD = [...body, ...half, ...half.map(([x, y, z]) => [x, y, -z] as const)];
 
-/** The route travels around the center at a ±radius in the x direction, a ±0.6 radius in the z direction, and a ±0.12 radius up and down (spliced ​​into the shader, see SEABIRD_WGSL). */
-export const PATH_SHAPE = { x: 1, z: 0.6, y: 0.12 };
-
-/** The shape constants used by the shader (gpu/wgsl/custom/seabirds.wgsl) are spelled in front of the shader source code by gpu/custom-specs.ts: this is the only one. */
-export const SEABIRD_WGSL = `const ROOT: f32 = ${ROOT};
-const ELBOW: f32 = ${ELBOW};
-const PATH: vec3f = vec3f(${PATH_SHAPE.x}, ${PATH_SHAPE.y}, ${PATH_SHAPE.z});
-`;
+export { PATH_SHAPE, SEABIRD_WGSL };
 
 /**
  * Three flocks of birds: the range of the route center [x0, x1, y0, y1, z0, z1], the radius range, and how many birds. The range allows for course swing and half a wingspan,

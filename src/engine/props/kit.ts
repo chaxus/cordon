@@ -22,7 +22,7 @@ import {
   Vector2,
   Vector3,
 } from '../three/binds';
-import { merge } from '../systems/weapon/model-kit';
+import { merge } from '../core/geometry-merge';
 import type { GameContext } from '../context';
 import { matsOf } from './runtime';
 
@@ -54,14 +54,10 @@ export const box = (w: number, h: number, d: number, step = 0.4): BufferGeometry
   boxGeometry(w, h, d, segs(w, step), segs(h, step), segs(d, step));
 
 /**
- * Segmented block: Each face is an nx × ny mesh with normals facing outward.
- * The BoxGeometry of the compatibility layer does not necessarily support segmentation, so here we put together the six faces.
+ * 带分段的索引方块：每个面是一张 (nu+1)×(nv+1) 顶点网格，法线朝外。
+ * 相比非索引 6 顶点/格，顶点数降低 ~60%–75%，与 indexed merge 配合零膨胀。
  */
 const boxGeometry = (w: number, h: number, d: number, sx: number, sy: number, sz: number) => {
-  const pos: number[] = [],
-    nrm: number[] = [],
-    uv: number[] = [];
-  // Each face: normal, u direction, v direction (u × v = normal), and length and segmentation in both directions
   const faces: [V3, V3, V3, number, number, number, number, number][] = [
     [[1, 0, 0], [0, 0, -1], [0, 1, 0], d, h, sz, sy, w],
     [[-1, 0, 0], [0, 0, 1], [0, 1, 0], d, h, sz, sy, w],
@@ -70,33 +66,62 @@ const boxGeometry = (w: number, h: number, d: number, sx: number, sy: number, sz
     [[0, 0, 1], [1, 0, 0], [0, 1, 0], w, h, sx, sy, d],
     [[0, 0, -1], [-1, 0, 0], [0, 1, 0], w, h, sx, sy, d],
   ];
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const f of faces) {
+    totalVerts += (f[5] + 1) * (f[6] + 1);
+    totalIdx += f[5] * f[6] * 6;
+  }
+  const pos = new Float32Array(totalVerts * 3);
+  const nrm = new Float32Array(totalVerts * 3);
+  const uv = new Float32Array(totalVerts * 2);
+  const idx = totalVerts > 65_535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vAt = 0;
+  let iAt = 0;
   for (const [n, u, v, lu, lv, nu, nv, depth] of faces) {
-    const corner = (i: number, j: number): number[] => {
-      const a = (i / nu - 0.5) * lu,
-        b = (j / nv - 0.5) * lv;
-      return [0, 1, 2].map((k) => n[k]! * (depth / 2) + u[k]! * a + v[k]! * b);
-    };
+    const base = vAt;
+    const halfD = depth * 0.5;
+    const stride = nv + 1;
+    for (let i = 0; i <= nu; i += 1) {
+      const fu = i / nu;
+      const a = (fu - 0.5) * lu;
+      for (let j = 0; j <= nv; j += 1) {
+        const fv = j / nv;
+        const b = (fv - 0.5) * lv;
+        const o3 = vAt * 3;
+        const o2 = vAt * 2;
+        pos[o3] = n[0] * halfD + u[0] * a + v[0] * b;
+        pos[o3 + 1] = n[1] * halfD + u[1] * a + v[1] * b;
+        pos[o3 + 2] = n[2] * halfD + u[2] * a + v[2] * b;
+        nrm[o3] = n[0];
+        nrm[o3 + 1] = n[1];
+        nrm[o3 + 2] = n[2];
+        uv[o2] = fu * lu;
+        uv[o2 + 1] = fv * lv;
+        vAt += 1;
+      }
+    }
     for (let i = 0; i < nu; i += 1) {
       for (let j = 0; j < nv; j += 1) {
-        const q = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)],
-          t = [
-            [i / nu, j / nv],
-            [(i + 1) / nu, j / nv],
-            [(i + 1) / nu, (j + 1) / nv],
-            [i / nu, (j + 1) / nv],
-          ];
-        for (const k of [0, 1, 2, 0, 2, 3]) {
-          pos.push(...q[k]!);
-          nrm.push(...n);
-          uv.push(t[k]![0]! * lu, t[k]![1]! * lv);
-        }
+        const v0 = base + i * stride + j;
+        const v1 = base + (i + 1) * stride + j;
+        const v2 = base + (i + 1) * stride + (j + 1);
+        const v3 = base + i * stride + (j + 1);
+        idx[iAt] = v0;
+        idx[iAt + 1] = v1;
+        idx[iAt + 2] = v2;
+        idx[iAt + 3] = v0;
+        idx[iAt + 4] = v2;
+        idx[iAt + 5] = v3;
+        iAt += 6;
       }
     }
   }
   const geo = new BufferGeometry();
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  geo.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3));
-  geo.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+  geo.setAttribute('position', new BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new BufferAttribute(uv, 2));
+  geo.setIndex(new BufferAttribute(idx, 1));
   return geo;
 };
 

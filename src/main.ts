@@ -66,7 +66,10 @@ onLocaleChange(() => {
   paintBootCopy();
 });
 
-const enginePromise: Promise<unknown> = Promise.allSettled([import('./engine')]);
+const enginePromise: Promise<unknown> = import('./engine').catch((error: unknown) => {
+  chrome.showBootError(error);
+  return undefined;
+});
 
 // Repeat visits hit the SW cache (scripts/sw-template.js); skip registration in dev so edits are not cached
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -301,21 +301,31 @@ export const createRigid = (opts: {
     return b.age < LOST_S;
   };
 
+  let dirty = false;
+
   const update = (dt: number) => {
     for (let i = count - 1; i >= 0; i -= 1) {
       const b = bodies[i]!;
       b.age += dt;
       let alive: boolean;
-      if (b.moving) alive = fly(b, dt);
-      else {
+      if (b.moving) {
+        dirty = true;
+        alive = fly(b, dt);
+      } else {
         b.settled += dt;
+        if (b.settled > b.shape.keep) dirty = true;
         alive = b.settled < b.shape.keep + SINK_S;
       }
       if (!alive) {
         bodies[i] = bodies[--count]!;
         bodies[count] = b;
+        dirty = true;
       }
     }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (!dirty) return;
+    dirty = false;
     for (let i = 0; i < count; i += 1) {
       const b = bodies[i]!,
         // Enough to sink to the ground.
@@ -326,8 +336,6 @@ export const createRigid = (opts: {
       mesh.setMatrixAt(i, matrix);
       if (opts.colored) mesh.setColorAt(i, b.color);
     }
-    mesh.count = count;
-    mesh.visible = count > 0;
     if (count > 0) {
       mesh.instanceMatrix.needsUpdate = true;
       if (opts.colored && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -358,11 +366,13 @@ export const createRigid = (opts: {
       b.shape = shape;
       b.color.setRGB(1, 1, 1);
       castGround(b, false);
+      dirty = true;
       return b;
     },
     update,
     clear() {
       count = 0;
+      dirty = true;
       update(0);
     },
     get count() {

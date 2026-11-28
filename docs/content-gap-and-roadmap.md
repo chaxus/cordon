@@ -4,33 +4,33 @@
 
 ## 1. Current state
 
-| Area | What exists today | Code location |
-| ---- | ----------------- | ------------- |
-| Level | One map: Berth 4, ~80 × 60 m, 4 zones (gate, yard, shed, quay); no level select UI | `world/levels/index.ts:16` |
-| Objective | Cut 3 uplink relays (hold E 2.4 s), then board ship (hold 4.2 s); no timer, no checkpoints | `systems/game.ts:975-1070` |
-| Run variance | Pressure (calm / standard / hot: patrol, wave size, on-field cap 7/9/11), weather (clear / wet / storm), relay positions jitter ±1.8 m | `systems/run-variations.ts` |
-| Enemies | 2 types: seagull drone (45 HP, triple burst, crash explosion), lurcher (140 HP, quad burst + lunge, uses cover); no boss; “harbor master” in copy only | `systems/weapon/actors.ts` |
-| Weapons | One: K-Line auto rifle (720 rpm, 26 damage, 30-round mag); fire-mode switch on model but no gameplay mode switch | `systems/weapon/create.ts` |
-| Abilities | Walk / run / crouch / jump / ADS; no grenades, skills, slide, climb | `systems/input.ts` |
-| Half-wired | Melee bound (F / V, gamepad) but never fires; `addAmmo` / `heal` exist but unused (no pickups); radio voice (`i18n/voice.ts`) unused | various |
-| Narrative | 8 “command center” radio lines (text only), one lore blurb, 3.5 s intro | `i18n/messages.ts:168` |
-| Scoring | End screen: time, accuracy, kills, retries, 6-tier rating | `systems/game.ts:1175` |
-| Progression / saves | None: no best times stored, unlocks, difficulty, achievements | — |
-| Modes | This mission only | — |
-| Already solid | 63 procedural SFX (6 surface impacts), 5-track dynamic score, hit feedback, directional damage, gamepad / touch / rebind, accessibility, EN/ZH | `systems/fx-synth.ts` etc. |
+| Area                | What exists today                                                                                                                                      | Code location               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| Level               | One map: Berth 4, ~80 × 60 m, 4 zones (gate, yard, shed, quay); no level select UI                                                                     | `world/levels/index.ts:16`  |
+| Objective           | Cut 3 uplink relays (hold E 2.4 s), then board ship (hold 4.2 s); no timer, no checkpoints                                                             | `systems/game.ts:975-1070`  |
+| Run variance        | Pressure (calm / standard / hot: patrol, wave size, on-field cap 7/9/11), weather (clear / wet / storm), relay positions jitter ±1.8 m                 | `systems/run-variations.ts` |
+| Enemies             | 2 types: seagull drone (45 HP, triple burst, crash explosion), lurcher (140 HP, quad burst + lunge, uses cover); no boss; “harbor master” in copy only | `systems/weapon/actors.ts`  |
+| Weapons             | One: K-Line auto rifle (720 rpm, 26 damage, 30-round mag); fire-mode switch on model but no gameplay mode switch                                       | `systems/weapon/create.ts`  |
+| Abilities           | Walk / run / crouch / jump / ADS; no grenades, skills, slide, climb                                                                                    | `systems/input.ts`          |
+| Half-wired          | Melee bound (F / V, gamepad) but never fires; `addAmmo` / `heal` exist but unused (no pickups); radio voice (`i18n/voice.ts`) unused                   | various                     |
+| Narrative           | 8 “command center” radio lines (text only), one lore blurb, 3.5 s intro                                                                                | `i18n/messages.ts:168`      |
+| Scoring             | End screen: time, accuracy, kills, retries, 6-tier rating                                                                                              | `systems/game.ts:1175`      |
+| Progression / saves | None: no best times stored, unlocks, difficulty, achievements                                                                                          | —                           |
+| Modes               | This mission only                                                                                                                                      | —                           |
+| Already solid       | 63 procedural SFX (6 surface impacts), 5-track dynamic score, hit feedback, directional damage, gamepad / touch / rebind, accessibility, EN/ZH         | `systems/fx-synth.ts` etc.  |
 
 A run is ~5–7 minutes. One clear teaches almost all content.
 
 ## 2. vs. industry
 
-| | Cordon | Typical indie FPS scale | Reference |
-| - | ------ | ----------------------- | --------- |
-| Length | 5–7 min/run | 7–10 h campaign (DUSK, Ion Fury, Boltgun) | [HowLongToBeat: DUSK](https://destructoidmod.netlify.app/host-https-howlongtobeat.com/game/50829), [Ion Fury](https://cubiq.ru/gametime/ion-fury/), [Boltgun](https://sirusgaming.com/warhammer-40k-boltgun-length-how-long-to-beat) |
-| Levels | 1 | ~3 chapters × ~10 levels [common knowledge] | — |
-| Enemy variety | 2 | 8–15 roles: fodder, ranged, rush, flying, heavy, support [common knowledge] | — |
-| Weapons | 1, no mods | Doom Eternal: 10 guns, 7 with 2 mods each | [PCGamesN](https://www.pcgamesn.com/doom-eternal/how-long-is-doom-eternal) |
-| Replay hooks | Random pressure and weather per run | Multi-axis ranks (ULTRAKILL), map mastery (Hitman), mission modifiers (Deep Rock Galactic), enemy placement RNG (SWAT 4) | [ULTRAKILL](https://ultrakill.wiki.gg/wiki/Levels), [Hitman](https://www.powerpyx.com/hitman-3-challenges-guide-masteries/), [DRG](https://deeprockgalactic.wiki.gg/wiki/Mission) |
-| Browser games | First run pays load cost | Poki: first bundle &lt; 5 MB; at 10 MB ~20% US players drop during load | [W3C games workshop](https://www.w3.org/2018/12/games-workshop/papers/size-matters.html), [Poki](https://developers.poki.com/guide/web-game-engines) |
+|               | Cordon                              | Typical indie FPS scale                                                                                                  | Reference                                                                                                                                                                                                                            |
+| ------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Length        | 5–7 min/run                         | 7–10 h campaign (DUSK, Ion Fury, Boltgun)                                                                                | [HowLongToBeat: DUSK](https://destructoidmod.netlify.app/host-https-howlongtobeat.com/game/50829), [Ion Fury](https://cubiq.ru/gametime/ion-fury/), [Boltgun](https://sirusgaming.com/warhammer-40k-boltgun-length-how-long-to-beat) |
+| Levels        | 1                                   | ~3 chapters × ~10 levels [common knowledge]                                                                              | —                                                                                                                                                                                                                                    |
+| Enemy variety | 2                                   | 8–15 roles: fodder, ranged, rush, flying, heavy, support [common knowledge]                                              | —                                                                                                                                                                                                                                    |
+| Weapons       | 1, no mods                          | Doom Eternal: 10 guns, 7 with 2 mods each                                                                                | [PCGamesN](https://www.pcgamesn.com/doom-eternal/how-long-is-doom-eternal)                                                                                                                                                           |
+| Replay hooks  | Random pressure and weather per run | Multi-axis ranks (ULTRAKILL), map mastery (Hitman), mission modifiers (Deep Rock Galactic), enemy placement RNG (SWAT 4) | [ULTRAKILL](https://ultrakill.wiki.gg/wiki/Levels), [Hitman](https://www.powerpyx.com/hitman-3-challenges-guide-masteries/), [DRG](https://deeprockgalactic.wiki.gg/wiki/Mission)                                                    |
+| Browser games | First run pays load cost            | Poki: first bundle &lt; 5 MB; at 10 MB ~20% US players drop during load                                                  | [W3C games workshop](https://www.w3.org/2018/12/games-workshop/papers/size-matters.html), [Poki](https://developers.poki.com/guide/web-game-engines)                                                                                 |
 
 **Takeaway**: indie games at this scale do not fill hours with map count—they make one map worth repeating. Cordon’s map and look already support that; what’s missing:
 
@@ -66,7 +66,7 @@ Order: finish half-wired features, then systems that make this map replayable, d
    - Drone swarm: double seagulls, lower HP each;
    - Heavy rain: footsteps harder to hear;
    - Harbor master patrol: extra elite squad.
-   Existing weather, pressure, relay jitter are the foundation.
+     Existing weather, pressure, relay jitter are the foundation.
 
    **Done** ([mutations](design-notes.md)): warnings for drone swarm, harbor master patrol, heavy rain; anomalies glass cannon, supply shortage; blackout and storm surge need lighting/movement changes—later.
 

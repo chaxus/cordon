@@ -81,11 +81,10 @@ const VOGEL_8 = array<vec2f, 8>(
   vec2f(0.250000, 0.000000), vec2f(-0.319290, 0.292496), vec2f(0.048872, -0.556877), vec2f(0.402444, 0.524918),
   vec2f(-0.738535, -0.130636), vec2f(0.699605, -0.445031), vec2f(-0.234004, 0.870484), vec2f(-0.446271, -0.859268),
 );
-const VOGEL_16 = array<vec2f, 16>(
-  vec2f(-0.022777, 0.175303), vec2f(-0.176012, -0.250539), vec2f(0.386036, 0.085005), vec2f(-0.404744, 0.234376),
-  vec2f(0.158890, -0.505968), vec2f(0.248323, 0.531117), vec2f(-0.589075, -0.243394), vec2f(0.643188, -0.234646),
-  vec2f(-0.336159, 0.646721), vec2f(-0.199788, -0.744201), vec2f(0.683374, 0.435029), vec2f(-0.834881, 0.147389),
-  vec2f(0.538025, -0.701270), vec2f(0.079998, 0.915069), vec2f(-0.701738, -0.643284), vec2f(0.984251, 0.000331),
+const VOGEL_12 = array<vec2f, 12>(
+  vec2f(0.204124, 0.000000), vec2f(-0.260699, 0.238822), vec2f(0.039904, -0.454688), vec2f(0.328594, 0.428594),
+  vec2f(-0.603011, -0.106664), vec2f(0.571225, -0.363366), vec2f(-0.191063, 0.710747), vec2f(-0.364379, -0.701589),
+  vec2f(0.822977, 0.181938), vec2f(-0.742921, 0.489635), vec2f(0.265410, -0.892074), vec2f(0.448486, 0.870744),
 );
 fn slIGN(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
 fn rot2(v: vec2f, cs: vec2f) -> vec2f {
@@ -132,11 +131,21 @@ fn pcss(sc: vec3f, dx: vec3f, dy: vec3f, layer: i32, frustumM: f32, depthM: f32,
   let penM = clamp(distM * 0.022 * SHADOW_RADIUS, 0.012 * SHADOW_RADIUS, 0.60 * SHADOW_RADIUS);
   let filtR = max(vec2f(penM / frustumM), texel * 1.25);
   var lit = 0.0;
-  for (var i = 0; i < SHADOW_TAPS; i++) {
-    let o = rot2(VOGEL_16[i], cs) * filtR;
-    lit += step(zr + dot(o, dz), shadowDepthAtFast(sc.xy + o, layer, size, maxCoord));
+  // 硬件 2×2 双线性 PCF（shadowSamp）：近级 12 tap（等价 48 次点采样）、远级 8 tap（等价 32 次点采样）
+  if (layer == 0) {
+    for (var i = 0; i < 12; i++) {
+      let o = rot2(VOGEL_12[i], cs) * filtR;
+      let uv = clamp(sc.xy + o, vec2f(0.0), vec2f(1.0));
+      lit += textureSampleCompareLevel(shadowMap, shadowSamp, uv, layer, clamp(zr + dot(o, dz), 0.0, 1.0));
+    }
+    return lit / 12.0;
   }
-  return lit / f32(SHADOW_TAPS);
+  for (var i = 0; i < 8; i++) {
+    let o = rot2(VOGEL_8[i], cs) * filtR;
+    let uv = clamp(sc.xy + o, vec2f(0.0), vec2f(1.0));
+    lit += textureSampleCompareLevel(shadowMap, shadowSamp, uv, layer, clamp(zr + dot(o, dz), 0.0, 1.0));
+  }
+  return lit / 8.0;
 }
 fn inMap(sc: vec3f) -> bool {
   return all(sc.xy >= vec2f(0.0)) && all(sc.xy <= vec2f(1.0)) && sc.z <= 1.0;

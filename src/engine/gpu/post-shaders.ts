@@ -24,6 +24,7 @@ import adaptWgsl from './wgsl/post/adapt.wgsl?raw';
 import dirtSamplerWgsl from './wgsl/post/dirt-sampler.wgsl?raw';
 import dirtWgsl from './wgsl/post/dirt.wgsl?raw';
 import gradeWgsl from './wgsl/post/grade.wgsl?raw';
+import localLumHWgsl from './wgsl/post/local-lum-h.wgsl?raw';
 import localLumWgsl from './wgsl/post/local-lum.wgsl?raw';
 import finalWgsl from './wgsl/post/final.wgsl?raw';
 
@@ -182,7 +183,12 @@ export const POST_PASSES = {
     repeatSampler: true,
     body: dirtSamplerWgsl + NOISE2_WGSL + dirtWgsl,
   },
-  /** Local exposure base: 1/8 res edge-preserving blur on log2 luminance (r); tWide is very wide blur (local-lum.wgsl) */
+  /** 局部曝光可分离保边模糊第 1 步（横向 9-tap → r16float） */
+  localLumH: {
+    textures: [['tSrc', 'float']],
+    body: localLumHWgsl,
+  },
+  /** 局部曝光可分离保边模糊第 2 步（纵向 9-tap + 宽模糊混合 → r16float） */
   localLum: {
     textures: [
       ['tSrc', 'float'],

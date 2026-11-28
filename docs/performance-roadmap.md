@@ -9,20 +9,20 @@ Measurement: dev Mac, headless Chrome, `--disable-gpu-vsync --disable-frame-rate
 
 DPR 1 (1280×720):
 
-| Variant                         | Startup → Ready | yard | shedW | shedE | quay  |
-| ------------------------------- | --------------- | ---- | ----- | ----- | ----- |
-| Ours, dynamic res, MSAA 4×      | 2.6 s           | 74.1 | 77.4  | 79.8  | 108.8 |
-| Ours, fixed res, MSAA 4×        | 2.4 s           | 54.8 | 67.3  | 67.0  | 84.5  |
-| Ours, fixed res, no MSAA        | 2.7 s           | 78.2 | 98.2  | 79.5  | 112.7 |
-| Production WebGL                | 3.2 s           | 62.4 | 76.2  | 61.7  | 101.2 |
+| Variant                    | Startup → Ready | yard | shedW | shedE | quay  |
+| -------------------------- | --------------- | ---- | ----- | ----- | ----- |
+| Ours, dynamic res, MSAA 4× | 2.6 s           | 74.1 | 77.4  | 79.8  | 108.8 |
+| Ours, fixed res, MSAA 4×   | 2.4 s           | 54.8 | 67.3  | 67.0  | 84.5  |
+| Ours, fixed res, no MSAA   | 2.7 s           | 78.2 | 98.2  | 79.5  | 112.7 |
+| Production WebGL           | 3.2 s           | 62.4 | 76.2  | 61.7  | 101.2 |
 
 DPR 2 (1440×900 viewport):
 
-| Variant                         | Startup | yard | shedW | shedE | quay |
-| ------------------------------- | ------- | ---- | ----- | ----- | ---- |
-| Ours, dynamic res, MSAA 4×      | 2.4 s   | 34.2 | 48.3  | 57.2  | 44.8 |
-| Ours, fixed res, MSAA 4×        | 2.3 s   | 31.9 | 62.3  | 40.3  | 58.3 |
-| Production WebGL                | 3.1 s   | 37.3 | 50.9  | 45.0  | 72.5 |
+| Variant                    | Startup | yard | shedW | shedE | quay |
+| -------------------------- | ------- | ---- | ----- | ----- | ---- |
+| Ours, dynamic res, MSAA 4× | 2.4 s   | 34.2 | 48.3  | 57.2  | 44.8 |
+| Ours, fixed res, MSAA 4×   | 2.3 s   | 31.9 | 62.3  | 40.3  | 58.3 |
+| Production WebGL           | 3.1 s   | 37.3 | 50.9  | 45.0  | 72.5 |
 
 Reading the numbers:
 
@@ -66,6 +66,11 @@ Renderer no longer walks the scene graph; reads per-frame `RenderList` (`gpu/ren
   - Fix `scene-draw.ts` `setSampleCount(1)` end-of-frame reset clearing 4× MSAA `worldBundle`—bundles hit across frames;
   - `render/extract.ts` hot path zero alloc (reuse per-material `Surface` / `textures` / `customData`, `writeUvTransformRows` in place, reuse traversal sets);
   - Measured (DPR 1, `?dynres=0`, 3-round alternate median): yard / shedW / shedE / quay GPU p50 −1.2–1.9 ms to **6.0–7.5 ms** (p95 −3.0–3.6 ms to **8.0–8.4 ms**).
+- **Done (changelogs/2026-11-28-audit-and-optimizations.md)**:
+  - Allocate static opaque world `slot` indices first in `scene-draw.ts` so transient dynamic draws never shift static slots and invalidate `worldBundle`; cache per-frame `computeStaticShadowSig`; add identity fast-path in `writeNormalMatrix`;
+  - Replace extra full `extractScene()` calls in reflection pre-passes with lightweight `collectVisibleOwners()`;
+  - Preserve indexed geometries across `core/geometry-merge.ts`, `props/kit.ts` (`boxGeometry`), and mixed static merges in `core/prelude.ts` (avoiding 3–6× `.toNonIndexed()` vertex bloat); freeze `matrixAutoUpdate = false` on merged static chunks and split harbour/inland skylines into regional/quadrant batches for frustum culling;
+  - Zero-alloc hot paths for particles (`store`/`layer`/`rigid` dirty flag), `mooring.ts`, `Skeleton.update()`, and `physics.lineOfSight()` (any-hit early-out); deduplicate `lurcher.ts` raycasts; silent boarding countdown HUD updates to avoid `offsetWidth` reflows (real hardware GPU `pnpm bench` numbers pending).
 - **Todo**:
   - Game sim in **Worker**; render on **OffscreenCanvas** in another Worker; main thread input only.
 
@@ -80,10 +85,16 @@ Renderer no longer walks the scene graph; reads per-frame `RenderList` (`gpu/ren
 - **Done (docs/design-notes.md)**: static shadow caster cache (`staticShadowMap` + `copyTextureToTexture` + `depthLoadOp: 'load'` for dynamic only, invalidate on LVP/static xform hash). DPR 1 / `?dynres=0` / 3-round median: GPU p50 −1.6–4.5 ms (−12%–32%), yard / quay commands ~−70%.
 - **Done (docs/design-notes.md)**: PBR fragment hot path (uniform-gated `sunShadow` skip viewmodel/unlit/no-shadow, single `envSample`, reuse `normalTex` sample count, Vogel disk constants, point-light distance/backface early-out, one `dfgApprox`). DPR 1 / MSAA 4× / `?dynres=0` all 5 cameras GPU p50 **6.7–7.4 ms** (within 8.3 ms 120 budget; stacks 10.9 → 7.0 ms, −36%).
 - **Done (docs/design-notes.md)**: opaque sort by bounding-sphere center (fix 24 m merged chunk distance when translation 0) and 16 m coarse depth buckets near→far (Early-Z, stable `worldBundle`). stacks GPU p50 10.5 → **9.6 ms** (−8.6%), p95 14.2 → **11.9 ms** (−16.2%).
+- **Done (changelogs/2026-11-28-audit-and-optimizations.md)**:
+  - Move sky dome after opaque geometry and before transparents with `depthCompare: 'less-equal'` for Early-Z; short-circuit clouds below horizon;
+  - Switch shadow PCF to hardware 2×2 bilinear `textureSampleCompareLevel` (12-tap near / 8-tap far Vogel); move `sunShadowEval()` after alpha `discard` with backface gate; gate triplanar axis samples (> 0.005);
+  - Convert 9×9 `localLum` (`rgba16float`) to separable 9+9 (`localLumH` + `localLum`, `r16float`); narrow AO targets to `rg8unorm`; hoist ortho shadow matrix in `vol.wgsl` and wire quality `volSteps`; forward all `interiorBoxes` (up to 4) to `vol` and `composite` (fixes indoor wet-SSR bleed) and skip duplicate full-res ground SSR when planar reflection is active; cache pass params in `post.ts` to skip redundant `writeBuffer`, skip `motion` on stationary camera, and skip bloom `up`/`streak` when disabled;
+  - Consolidate shadows + dual reflections + mip gen + world + viewmodel + post into **1 `queue.submit()`** per frame; skip redundant 16 MB static shadow copy when no dynamic casters are visible; drop unused `TEXTURE_BINDING` on MSAA color; wire quality presets (`msaa` / `volSteps` / `motionBlur` / `bloom` / `planar`) to GPU (real hardware GPU `pnpm bench` pending).
 
 ### Phase 3: Load and “faster next time” (S–M)
 
 > **Progress (phase paused here)**: Service Worker precache + `_headers`, second visit 0 KB network, offline play; ground height/normal maps in IndexedDB (`core/bake-cache.ts`). Ready 1.83 s → 1.07 s. No long main-thread tasks first 10 s in-game.
+> **Follow-up (changelogs/2026-11-28-audit-and-optimizations.md)**: Removed unused Tailwind v4, trimmed non-Latin font subsets & consolidated variable font (`.woff2` 24 → 8), restricted SW `PRECACHE` to entry static import closure (82 → 14 files; entry JS ~94 → 62 kB); parallelized `loadBakeCache()` with render import, fixed multi-map cache pruning & cleared in-memory copies post-boot; batched all 3 baker mip chains into 1 `queue.submit()`.
 > ~0.4 s left is prop spawn: outputs material/collision/text mesh trees—persist needs full-tree serialize/restore, large change, limited gain—**deferred**. Interior probe (~0.1 s GPU) in-game causes hitches—**not done**. docs/design-notes.md.
 
 - **Service Worker + PWA**: hash-precache static assets (cache-first), offline, installable.

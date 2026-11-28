@@ -502,7 +502,7 @@ function createPlayer(raw: GameContext) {
         0.6,
         wasOnGround,
       );
-      wasOnGround = !(hit && hit.onGround);
+      wasOnGround = Boolean(hit && hit.onGround);
     } catch {}
     if (player.pos.y < ctx.physics.terrain.seaY - 1) {
       player.pos.y = ctx.physics.terrain.seaY - 1;

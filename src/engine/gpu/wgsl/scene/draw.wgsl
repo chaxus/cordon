@@ -155,9 +155,11 @@ fn slN3(x: vec3f) -> f32 {
 }
 struct Tri { ux: vec2f, uy: vec2f, uz: vec2f, w: vec3f, dx: vec3f, dy: vec3f };
 fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
-  return textureSampleGrad(t, mapSamp, tri.ux, tri.dx.zy, tri.dy.zy) * tri.w.x
-       + textureSampleGrad(t, mapSamp, tri.uy, tri.dx.xz, tri.dy.xz) * tri.w.y
-       + textureSampleGrad(t, mapSamp, tri.uz, tri.dx.xy, tri.dy.xy) * tri.w.z;
+  var acc = vec4f(0.0);
+  if (tri.w.x > 0.005) { acc += textureSampleGrad(t, mapSamp, tri.ux, tri.dx.zy, tri.dy.zy) * tri.w.x; }
+  if (tri.w.y > 0.005) { acc += textureSampleGrad(t, mapSamp, tri.uy, tri.dx.xz, tri.dy.xz) * tri.w.y; }
+  if (tri.w.z > 0.005) { acc += textureSampleGrad(t, mapSamp, tri.uz, tri.dx.xy, tri.dy.xy) * tri.w.z; }
+  return acc;
 }
 
 @fragment fn fs_pbr(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
@@ -196,18 +198,16 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   // Vertex normal: double-sided back-face flip (three faceDirection); BackSide always flips (FLIP_SIDED, faceDir −1 when only back drawn)
   let flipN = (f & (FLAG_DOUBLE_SIDED | FLAG_BACK_SIDE)) != 0u;
   let vertN = select(faceN, select(1.0, faceDir, flipN) * normalize(in.nrm), hasN);
-  // three normalBias along geometric normal (no flip); outer frame.misc.y from uniform — skip viewmodel; inner skip unlit / no-shadow receivers
-  var shadow = 1.0;
+  // 阴影坐标与屏幕导数在顶层一致控制流里算好；实际 PCSS 采样延迟到 alpha discard 之后、并跳过背对太阳的面
+  var scN = vec3f(0.0); var dxN = vec3f(0.0); var dyN = vec3f(0.0);
+  var scF = vec3f(0.0); var dxF = vec3f(0.0); var dyF = vec3f(0.0);
   if (frame.misc.y > 0.5) {
     let geoN = select(faceN, normalize(in.nrm), hasN);
     let sw = vec4f(in.wpos + geoN * SHADOW_NORMAL_BIAS, 1.0);
-    let scN = shadowUvz(frame.lvp0 * sw);
-    let scF = shadowUvz(frame.lvp1 * sw);
-    let dxN = dpdx(scN); let dyN = dpdy(scN);
-    let dxF = dpdx(scF); let dyF = dpdy(scF);
-    if ((f & FLAG_RECEIVE_SHADOW) != 0u && (f & FLAG_UNLIT) == 0u) {
-      shadow = sunShadowEval(in.wpos, scN, dxN, dyN, scF, dxF, dyF, in.clip.xy);
-    }
+    scN = shadowUvz(frame.lvp0 * sw);
+    scF = shadowUvz(frame.lvp1 * sw);
+    dxN = dpdx(scN); dyN = dpdy(scN);
+    dxF = dpdx(scF); dyF = dpdy(scF);
   }
 
   // ---- Texture sampling ----
@@ -332,13 +332,23 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     let nScale = vec2f(obj.uv0.w, obj.uv1.w);
     if (triplanar) {
       let on = normalize(in.onrm);
-      var tx = textureSampleGrad(normalTex, mapSamp, tri.ux, tri.dx.zy * NRM_LOD, tri.dy.zy * NRM_LOD).xyz * 2.0 - 1.0;
-      var ty = textureSampleGrad(normalTex, mapSamp, tri.uy, tri.dx.xz * NRM_LOD, tri.dy.xz * NRM_LOD).xyz * 2.0 - 1.0;
-      var tz = textureSampleGrad(normalTex, mapSamp, tri.uz, tri.dx.xy * NRM_LOD, tri.dy.xy * NRM_LOD).xyz * 2.0 - 1.0;
-      tx = vec3f(tx.xy * nScale + on.zy, abs(tx.z) * on.x);
-      ty = vec3f(ty.xy * nScale + on.xz, abs(ty.z) * on.y);
-      tz = vec3f(tz.xy * nScale + on.xy, abs(tz.z) * on.z);
-      let no = normalize(tx.zyx * tri.w.x + ty.xzy * tri.w.y + tz.xyz * tri.w.z);
+      var noAcc = vec3f(0.0);
+      if (tri.w.x > 0.005) {
+        var tx = textureSampleGrad(normalTex, mapSamp, tri.ux, tri.dx.zy * NRM_LOD, tri.dy.zy * NRM_LOD).xyz * 2.0 - 1.0;
+        tx = vec3f(tx.xy * nScale + on.zy, abs(tx.z) * on.x);
+        noAcc += tx.zyx * tri.w.x;
+      }
+      if (tri.w.y > 0.005) {
+        var ty = textureSampleGrad(normalTex, mapSamp, tri.uy, tri.dx.xz * NRM_LOD, tri.dy.xz * NRM_LOD).xyz * 2.0 - 1.0;
+        ty = vec3f(ty.xy * nScale + on.xz, abs(ty.z) * on.y);
+        noAcc += ty.xzy * tri.w.y;
+      }
+      if (tri.w.z > 0.005) {
+        var tz = textureSampleGrad(normalTex, mapSamp, tri.uz, tri.dx.xy * NRM_LOD, tri.dy.xy * NRM_LOD).xyz * 2.0 - 1.0;
+        tz = vec3f(tz.xy * nScale + on.xy, abs(tz.z) * on.z);
+        noAcc += tz.xyz * tri.w.z;
+      }
+      let no = normalize(noAcc);
       let a = normalize(in.ax);
       let b = normalize(in.ay);
       N = normalize(a * no.x + b * no.y + cross(a, b) * no.z);
@@ -411,7 +421,13 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let fab = dfgApprox(rough, dotNV);
   var color = vec3f(0.0);
   let dk = directKFromFab(fab, spec);
-  color += directLight(frame.sunDir.xyz, frame.sunColor.rgb * frame.sunDir.w * shadow, N, V, diffuse, spec, rough, dk);
+  if (dot(N, frame.sunDir.xyz) > 0.0) {
+    var shadow = 1.0;
+    if (frame.misc.y > 0.5 && (f & FLAG_RECEIVE_SHADOW) != 0u) {
+      shadow = sunShadowEval(in.wpos, scN, dxN, dyN, scF, dxF, dyF, in.clip.xy);
+    }
+    color += directLight(frame.sunDir.xyz, frame.sunColor.rgb * frame.sunDir.w * shadow, N, V, diffuse, spec, rough, dk);
+  }
   let count = min(u32(frame.misc.w), MAX_POINT_LIGHTS);
   for (var i = 0u; i < count; i++) {
     let pl = frame.points[i];

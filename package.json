@@ -2,8 +2,12 @@
   "name": "cordon",
   "version": "0.1.0",
   "private": true,
-  "description": "Cordon \u2014 a WebGPU first-person shooter for the browser",
+  "description": "Cordon — a WebGPU first-person shooter for the browser",
   "homepage": "https://cordon.chaxus.com",
+  "author": {
+    "name": "chaxus",
+    "url": "https://chaxus.com/"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/chaxus/cordon.git"
@@ -29,10 +33,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@tailwindcss/vite": "^4.1.17",
     "@webgpu/types": "^0.1.74",
     "oxfmt": "0.79.0",
-    "tailwindcss": "^4.1.17",
     "three-oracle": "npm:three@0.180.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
@@ -42,9 +44,5 @@
   "engines": {
     "node": ">=20"
   },
-  "packageManager": "pnpm@11.6.0",
-  "author": {
-    "name": "chaxus",
-    "url": "https://chaxus.com/"
-  }
+  "packageManager": "pnpm@11.6.0"
 }

@@ -1,6 +1,6 @@
 /**
  * Contents of Berth 4 shed: mezzanine and office, linear lights and ridge ventilator, workbench and repair corner, floor markings and cables, goods.
- * 
+ *
  */
 import { PointLight } from '../three/binds';
 import type { Group } from '../three/binds';

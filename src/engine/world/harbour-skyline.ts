@@ -210,31 +210,49 @@ const windFarm = (ctx: GameContext, b: PropBuilder, lamps: Lamps, root: Group) =
   });
 };
 
-/** The grid of the distant view is not projected or shadowed. */
-const noShadows = (root: Object3D) =>
+/** 远景的网格都不投影、不受影；静态远景固定矩阵。 */
+const noShadows = (root: Object3D, freezeMatrix = false) =>
   root.traverse((obj) => {
     const mesh = obj as Mesh;
     if (!mesh.isMesh) return;
     mesh.castShadow = false;
     mesh.receiveShadow = false;
+    if (freezeMatrix) {
+      mesh.updateMatrix();
+      mesh.matrixAutoUpdate = false;
+    }
   });
 
 /** The prospect of building a port. update The time (seconds) for transmitting the vision in each frame, and then convert it to the fan. */
 export const buildHarbourSkyline = (ctx: GameContext, lamps: Lamps) => {
-  const b = new PropBuilder(ctx, 6_301),
-    root = new Group();
+  const root = new Group();
   root.name = 'skyline';
-  land(b);
-  northTerminal(b, lamps);
-  southTerminal(b, lamps);
-  harbourMouth(b, lamps);
-  anchorage(b, lamps);
-  farShore(b, lamps);
-  city(b, lamps);
-  const rotors = windFarm(ctx, b, lamps, root);
-  root.add(b.build([1100, 200, 1300], []));
-  noShadows(root);
-  // The fan speed is about 12 rpm, and several units are staggered a little
+  // 按方位拆成 5 个区域合批，避免整圈 1100m×1300m 单一包围球永远无法视锥剔除
+  const bLand = new PropBuilder(ctx, 6_301);
+  const bNorth = new PropBuilder(ctx, 6_303);
+  const bSouth = new PropBuilder(ctx, 6_305);
+  const bEast = new PropBuilder(ctx, 6_307);
+  const bFarShore = new PropBuilder(ctx, 6_309);
+  land(bLand);
+  northTerminal(bNorth, lamps);
+  southTerminal(bSouth, lamps);
+  city(bSouth, lamps);
+  harbourMouth(bEast, lamps);
+  anchorage(bEast, lamps);
+  farShore(bFarShore, lamps);
+  const rotors = windFarm(ctx, bEast, lamps, root);
+  for (const r of rotors) noShadows(r, false);
+  for (const region of [
+    bLand.build([360, 20, 1120], []),
+    bNorth.build([260, 120, 320], []),
+    bSouth.build([320, 120, 320], []),
+    bEast.build([360, 160, 1160], []),
+    bFarShore.build([260, 120, 120], []),
+  ]) {
+    noShadows(region, true);
+    root.add(region);
+  }
+  // 风机约 12 转/分，几台错开一点
   const update = (time: number) =>
     rotors.forEach((r, i) => {
       r.rotation.x = time * 1.25 + i * 0.9;
