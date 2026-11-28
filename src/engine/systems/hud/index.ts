@@ -6,6 +6,7 @@ import {
   onLocaleChange,
   setLocale,
   translate,
+  translateFor,
   type MessageKey,
 } from '../../../i18n';
 import {
@@ -62,6 +63,8 @@ interface ArcMark {
 interface RadioLine {
   text: string;
   secs: number;
+  /** English copy for TTS when the active locale has no voice pack. */
+  fallbackText?: string;
 }
 interface FeedLine {
   el: HTMLElement;
@@ -552,11 +555,19 @@ function createHud(raw: GameContext) {
       }
     },
     /** If Idle says "radio" only when it's empty (challenging without interruption or crowding in on the mission line), then he says "no". */
-    radio(text: string, secs: number = 4.5, opts: { ifIdle?: boolean } = {}): boolean {
+    radio(
+      text: string,
+      secs: number = 4.5,
+      opts: { ifIdle?: boolean; fallbackText?: string } = {},
+    ): boolean {
       if (!text || (opts.ifIdle && (currentRadio || radioQueue.length))) {
         return false;
       }
-      radioQueue.push({ text: text, secs: secs });
+      radioQueue.push({
+        text,
+        secs,
+        ...(opts.fallbackText !== undefined ? { fallbackText: opts.fallbackText } : {}),
+      });
       return true;
     },
     clearRadio(): void {
@@ -908,7 +919,12 @@ function createHud(raw: GameContext) {
       radioHold = currentRadio.secs;
       readDefined(commsText).textContent = '';
       comms.classList.add('on');
-      ctx.events.emit(GameEvents.RadioLine, { text: currentRadio.text });
+      ctx.events.emit(GameEvents.RadioLine, {
+        text: currentRadio.text,
+        ...(currentRadio.fallbackText !== undefined
+          ? { fallbackText: currentRadio.fallbackText }
+          : {}),
+      });
     }
     const text = currentRadio.text;
     if (radioShown < text.length) {
@@ -1928,22 +1944,26 @@ const hudStrings = {
     translate('ui.compassW'),
     translate('ui.compassNW'),
   ],
+  hudRadioCopy = (key: Parameters<typeof translate>[0], params?: Parameters<typeof translate>[1]) => ({
+    text: translate(key, params),
+    fallbackText: translateFor('en', key, params),
+  }),
   hudRadioLines = (): {
-    intro: string;
-    contact: string;
-    cut: [string, string];
-    all: string;
-    hold: string;
-    low: string;
-    done: string;
+    intro: ReturnType<typeof hudRadioCopy>;
+    contact: ReturnType<typeof hudRadioCopy>;
+    cut: [ReturnType<typeof hudRadioCopy>, ReturnType<typeof hudRadioCopy>];
+    all: ReturnType<typeof hudRadioCopy>;
+    hold: ReturnType<typeof hudRadioCopy>;
+    low: ReturnType<typeof hudRadioCopy>;
+    done: ReturnType<typeof hudRadioCopy>;
   } => ({
-    intro: translate(levelKey('ui.radioIntro')),
-    contact: translate('ui.radioContact'),
-    cut: [translate(levelKey('ui.radioCut0')), translate(levelKey('ui.radioCut1'))],
-    all: translate(levelKey('ui.radioAll')),
-    hold: translate(levelKey('ui.radioHold')),
-    low: translate('ui.radioLow'),
-    done: translate('ui.radioDone'),
+    intro: hudRadioCopy(levelKey('ui.radioIntro')),
+    contact: hudRadioCopy('ui.radioContact'),
+    cut: [hudRadioCopy(levelKey('ui.radioCut0')), hudRadioCopy(levelKey('ui.radioCut1'))],
+    all: hudRadioCopy(levelKey('ui.radioAll')),
+    hold: hudRadioCopy(levelKey('ui.radioHold')),
+    low: hudRadioCopy('ui.radioLow'),
+    done: hudRadioCopy('ui.radioDone'),
   });
 export {
   createHud,
@@ -1957,6 +1977,7 @@ export {
   hudTouchHelpHtml,
   hudStrings,
   hudCompassPoints,
+  hudRadioCopy,
   hudRadioLines,
   levelKey,
 };
