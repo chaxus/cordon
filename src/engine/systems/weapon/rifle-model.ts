@@ -163,6 +163,15 @@ const section = (
   holes: readonly (readonly P2[])[] = [],
 ) => place(extrude(outline, u1 - u0, bevel, holes), X, Y, Z, new Vector3(0, 0, -u1));
 
+/** Plan-view contour (x right, u forward) extruded vertically from y0 to y1. */
+const plan = (
+  outline: readonly P2[],
+  y0: number,
+  y1: number,
+  bevel = 0.0008,
+  holes: readonly (readonly P2[])[] = [],
+) => place(extrude(outline, y1 - y0, bevel, holes), X, FWD, Y, new Vector3(0, y0, 0));
+
 /** Recursive: The contours are [radio, u], orbiting the axis parallel to the barrel, through (x, Promote).*/
 const lathe = (profile: readonly P2[], x = 0, y = 0, segments = 20) =>
   place(
@@ -345,9 +354,16 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
   );
 };
 
-/** Lower receiver: narrower than upper receiver, Magazine well opened down, wrenchs, triggers, Magazine release buttons, empty holders.*/
+/** Lower receiver: narrower than upper receiver, hollow magwell open below, trigger guard, trigger, mag release, bolt catch. */
 const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const half = 0.0166;
+  const wellHalf = 0.0124;
+  const wellU0 = 0.0355;
+  const wellU1 = 0.0975;
+  const wellCenterU = (wellU0 + wellU1) / 2;
+  const wellLen = wellU1 - wellU0;
+
+  // Rear solid lower receiver (stops at the rear inner wall of the magwell)
   ano.push(
     paint(
       side(
@@ -357,38 +373,65 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
           [-0.04, -0.034],
           [0.034, -0.034],
           [0.03, -0.052],
-          [0.102, -0.052],
-          [0.104, -0.038],
-          [0.1, -0.004],
+          [wellU0, -0.052],
+          [wellU0, -0.004],
           [-0.092, -0.004],
         ],
         -half,
         half,
         0.0011,
-        [],
       ),
       TONE.base,
     ),
   );
-  // Magazinemag well open lips
+  // Front magwell wall (slanted nose ahead of the open magwell cavity)
   ano.push(
     paint(
-      section(
+      side(
         [
-          [-0.0185, -0.056],
-          [0.0185, -0.056],
-          [0.0185, -0.05],
-          [-0.0185, -0.05],
+          [wellU1, -0.052],
+          [0.102, -0.052],
+          [0.104, -0.038],
+          [0.1, -0.004],
+          [wellU1, -0.004],
         ],
-        0.03,
-        0.104,
-        0.001,
+        -half,
+        half,
+        0.0009,
+      ),
+      TONE.base,
+    ),
+  );
+  // Left & right magwell side walls framing the hollow cavity (slight u-overlap into front/rear walls avoids seams)
+  const magWall: P2[] = [
+    [0.034, -0.052],
+    [0.099, -0.052],
+    [0.099, -0.004],
+    [0.034, -0.004],
+  ];
+  ano.push(paint(side(magWall, -half, -wellHalf, 0.0007), TONE.base));
+  ano.push(paint(side(magWall, wellHalf, half, 0.0007), TONE.base));
+
+  // Flared beveled magwell lip collar extruded vertically around the open mouth
+  const lipBevel = 0.0008;
+  ano.push(
+    paint(
+      plan(
+        [
+          [-0.0185 + lipBevel, 0.03 + lipBevel],
+          [0.0185 - lipBevel, 0.03 + lipBevel],
+          [0.0185 - lipBevel, 0.104 - lipBevel],
+          [-0.0185 + lipBevel, 0.104 - lipBevel],
+        ],
+        -0.056,
+        -0.05,
+        lipBevel,
         [
           [
-            [-0.0125, -0.0558],
-            [0.0125, -0.0558],
-            [0.0125, -0.0502],
-            [-0.0125, -0.0502],
+            [-wellHalf - lipBevel, wellU0 - lipBevel],
+            [-wellHalf - lipBevel, wellU1 + lipBevel],
+            [wellHalf + lipBevel, wellU1 + lipBevel],
+            [wellHalf + lipBevel, wellU0 - lipBevel],
           ],
         ],
       ),
@@ -428,16 +471,26 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       TONE.steel,
     ),
   );
-  // Right side Magazine release button, left side silo hanger, two through.
+  // Right side Magazine release button, left side silo hanger, receiver pins.
   gun.push(paint(pin(0.0042, 0.003, half + 0.0012, -0.014, 0.036, 14), TONE.steel));
   gun.push(paint(block(0.0026, 0.012, 0.02, -half - 0.0012, -0.02, 0.016, 0.0008), TONE.steel));
-  for (const [y, u] of [
-    [-0.03, -0.012],
-    [-0.024, 0.088],
-  ] as const) {
-    gun.push(paint(pin(0.0022, 2 * half + 0.0012, 0, y, u, 10), TONE.bright));
+  gun.push(paint(pin(0.0022, 2 * half + 0.0012, 0, -0.03, -0.012, 10), TONE.bright));
+  // Front pivot pin caps sit flush on outer magwell walls so no rod obstructs the hollow well
+  for (const sx of [-1, 1]) {
+    gun.push(paint(pin(0.0022, 0.0018, sx * (half + 0.0002), -0.024, 0.088, 10), TONE.bright));
   }
-  plain.push(paint(block(0.025, 0.002, 0.06, 0, -0.0505, 0.0665, 0), TONE.dark));
+  // Recessed dark cavity ceiling & inner wall liners (4.9 cm deep inside the open magwell)
+  plain.push(paint(block(wellHalf * 2, 0.002, wellLen, 0, -0.0065, wellCenterU, 0), TONE.dark));
+  for (const sx of [-1, 1]) {
+    plain.push(
+      paint(
+        block(0.0004, 0.043, wellLen, sx * (wellHalf - 0.0002), -0.028, wellCenterU, 0),
+        TONE.dark,
+      ),
+    );
+  }
+  plain.push(paint(block(wellHalf * 2, 0.043, 0.0004, 0, -0.028, wellU0 + 0.0002, 0), TONE.dark));
+  plain.push(paint(block(wellHalf * 2, 0.043, 0.0004, 0, -0.028, wellU1 - 0.0002, 0), TONE.dark));
   // A magazine stretching down in front of the collar releases the chip, a decomposition at the back end and a fast track Reliable.
   gun.push(
     paint(
