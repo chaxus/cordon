@@ -1,13 +1,13 @@
 /**
- * 两种敌人的模型：探照机（Spotter，空中）和扑击机（Lurcher，地面）。
- * 只沿用原来的骨骼名和关节（AI、步态 IK、命中判定、探照锥、精英变色都按骨骼名找部件）。
- * 造型照工业巡检设备的路子：浅灰硬壳 + 深色底盘，倒角方块，分件缝和检修盖都有用处，
- * 每个关节是同一种作动器模块，安全橙只点在边角，灯小而准——在暗场景里靠浅色外壳读出轮廓。
- * - 探照机：扁平的四涵道无人机，浅色机臂伸到 X 形的四个直壁涵道，机头下面是云台探照灯，两侧一对短枪，两条起落架；
- * - 扑击机：四足巡检机，长方的倒角机身加两侧设备舱，前端一条深色玻璃面罩（弱点），背上两条导轨之间一门短双管炮，
- *   腿是厚实的浅色连杆加深色作动器模块，小腿上段包壳、下段碳管，圆胶脚。
- * 材质槽同原来：shell（三平面装甲，顶点色上色）、metal、glow（自发光，tint 大于 1 走 HDR）、lens（眼，按威胁变色）；
- * 探照机另有 disc（旋翼虚影）和 cone（探照锥）两个附加槽。
+ * Models of two enemies: Spotter Drone (Spotter, Air) and Lurcher Drone (Lurcher, Ground).
+ * Only the original skeletal name and joint (AI, step IK, hit judgement, cones, olite colours TECHNOLorily search for parts by bone name).
+ * The path to industrial inspection equipment: light gray hard-shell + dark colour chassis, rectangular squares, sutures and retrospect covers are useful.
+ * Each joint is the same accelerator module, where the safe orange is lit on the side corner, with a small and Listed light — the contours are read in the dark scene by the shallow crust.
+ * - Spatter Drone: a flat quadrilateral drone, with a light-coloured arm stretching to the four x-shaped straight-line angles, a cloud-top searchlight, a pair of short guns on both sides and two landing gears;
+ * - Luc Harmonize: a four-foot patrol, a 1-3-side rectangular with two-side equipment compartments, a dark glass mask (weak point) at the front end, a short two-barrel gun between two tracks,
+ *   The leg is a thick, light-coloured rod deep-coloured aerodynamics module, the upper part of the leg, the lower part of the carbon tube, and the gel foot.
+ * (a) Material slots identical to the original: shell (three-sided armoured, vertex colour), metal, glow (self-luminous, tint greater than 1 walk HDR), lens (eye, change colour by threat);
+ * Spatter Drone has two additional slotsス and cone.
  */
 import {
   BufferGeometry,
@@ -26,7 +26,7 @@ import { RigBuilder } from '../enemies/rig';
 
 const HALF_PI = Math.PI / 2;
 
-/** 顶点色（乘在材质上）。shell 的底色是白色装甲，所以深色机身要靠很低的 tint。 */
+/** Top colour ( times material). The base of the shell is a white armor, so the dark-coloured fuselage will have to Besides the low tint. */
 const C = {
   paleShell: [0.74, 0.76, 0.78],
   darkShell: [0.15, 0.16, 0.17],
@@ -45,17 +45,17 @@ const pose = (
   rot: Vec3 = [0, 0, 0],
   scale: number | [number, number, number] = 1,
 ): BufferGeometry => setObjectPose(geo, { p: [...at], r: [...rot], s: scale });
-/** 圆角方块。 */
+/** Rounded squares. */
 const box = (w: number, h: number, d: number, bevel = 0.008): BufferGeometry =>
   makeRibbonGeometry(w, h, d, bevel);
-/** 竖直圆柱（沿 y）。 */
+/** Straight column (on y). */
 const tube = (rTop: number, rBot: number, h: number, seg = 12): BufferGeometry =>
   makeTubeGeometry(rTop, rBot, h, seg);
-/** 沿 z 的圆柱（枪管、灯筒）。 */
+/** Cylinder along z (barrells, lamps). */
 const tubeZ = (rTop: number, rBot: number, h: number, seg = 12): BufferGeometry =>
   setObjectPose(makeTubeGeometry(rTop, rBot, h, seg), { r: [HALF_PI, 0, 0] });
 const sphere = (r: number, w = 14, h = 10): BufferGeometry => new SphereGeometry(r, w, h);
-/** 从 a 到 b 的细杆。 */
+/** From a to b pole. */
 const rod = (a: Vec3, b: Vec3, r: number, seg = 8): BufferGeometry => {
   const from = new Vector3(...a),
     to = new Vector3(...b),
@@ -66,7 +66,7 @@ const rod = (a: Vec3, b: Vec3, r: number, seg = 8): BufferGeometry => {
   );
 };
 
-/** 直壁圆环（涵道、护圈）：截面是内半径 r0 到外半径 r1、高 h 的矩形，绕 y 轴车一圈，带一点倒角。 */
+/** The diarrhea: The traverse is a rectangle of the trajectory, the trajectories, the trajectories, the trajectories, the trajectories, and the back angles. */
 const ring = (r0: number, r1: number, h: number, seg = 40): BufferGeometry => {
   const c = Math.min(0.006, (r1 - r0) / 3, h / 4),
     y = h / 2;
@@ -87,12 +87,12 @@ const ring = (r0: number, r1: number, h: number, seg = 40): BufferGeometry => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// 探照机（空中）
+// Spatter Drone (air)
 
-/** 机臂末端（电机）离机身中心的距离：X 形，四个电机在对角线上。 */
+/** Distance at the end of the arm (engine) from the centre of the body: X shape, with four engines on the diagonal. */
 const ARM = 0.3;
 
-/** 骨骼和部件的位置（机身中心为原点）。rotors 也给坠毁时甩出旋翼碎片用。 */
+/** Location of bones and parts (at the centre of the fuselage). Rotors is also used to remove rotor fragments during DMFAS crash. */
 export const SPOTTER_LAYOUT = {
   rotors: [
     [ARM, 0.05, ARM],
@@ -100,20 +100,20 @@ export const SPOTTER_LAYOUT = {
     [ARM, 0.05, -ARM],
     [-ARM, 0.05, -ARM],
   ],
-  /** 云台挂在机头下面。 */
+  /** The clouds are hanging under the plane. */
   gimbal: [0, -0.085, 0.17],
   ball: [0, -0.05, 0],
   lamp: [0, 0, 0.03],
   gun: [0, -0.085, -0.04],
-  /** 枪口：gun 骨骼 + 枪管末端。 */
+  /** Gunshot: gun bones + end of barrel. */
   muzzle: [0, -0.085, 0.26],
-  /** 传感器（眼）：机头正面。 */
+  /** Sensor (eye): Heads. */
   eye: [0, 0.02, 0.235],
 } as const;
 
 /**
- * 探照机的命中体：一个扁椭球，中心比机身原点低 yOffset，水平半径 radius，竖直半轴 radius / yScale。
- * 水平方向在涵道高度盖到涵道中线外侧，竖直方向从起落架到涵道顶。
+ * Spotter Drone's hit body: a flat ellipse with a centre lower than the aeroplane point yofset, horizontal radius Radius, vertical half-axis radius / yScale.
+ * The horizontal direction covers at the height of the culvert to the outer side of the culvert, with the vertical direction from the rise and fall frame to the top of the culvert.
  */
 export const SPOTTER_HIT = { radius: 0.58, yScale: 2.7, yOffset: 0.04 } as const;
 
@@ -143,15 +143,15 @@ export function buildSpotter(): RigBuild {
   bone('strobeR', 'body', [0, 0, 0]);
   bone('strobeW', 'body', [0, 0, 0]);
 
-  // 机身：浅灰上壳（前低后高的两块）+ 深色腹舱，倒角大
+  // Aerobic body: Light ash upper crust (two lower and higher) + dark abdomen, large inverted
   part('shell', 'body', pose(box(0.27, 0.08, 0.44, 0.032), [0, 0.035, -0.01]), C.paleShell);
   part('shell', 'body', pose(box(0.21, 0.05, 0.24, 0.024), [0, 0.09, -0.05]), C.paleShell);
   part('metal', 'body', pose(box(0.2, 0.06, 0.36, 0.02), [0, -0.025, 0]), C.charcoal);
-  // 分件缝和电池盖
+  // Sew and battery caps.
   part('metal', 'body', pose(box(0.2, 0.004, 0.006, 0.002), [0, 0.0755, 0.1]), C.charcoal);
   part('metal', 'body', pose(box(0.16, 0.004, 0.006, 0.002), [0, 0.1155, -0.06]), C.charcoal);
   part('metal', 'body', pose(box(0.1, 0.008, 0.1, 0.003), [0, 0.118, -0.08]), C.darkShell);
-  // 机头：深色玻璃面 + 眼
+  // Header: Dark Glass + Eye
   part('metal', 'body', pose(box(0.16, 0.05, 0.03, 0.012), [0, 0.02, 0.2]), C.charcoal);
   part(
     'lens',
@@ -163,11 +163,11 @@ export function buildSpotter(): RigBuild {
   for (const x of [-0.05, 0.05]) {
     part('metal', 'body', pose(sphere(0.011, 8, 6), [x, 0.02, 0.216]), C.steel);
   }
-  // 安全橙只点在机尾两角
+  // The safe orange asks only at the end of the plane Preparation.
   for (const x of [-0.1, 0.1]) {
     part('shell', 'body', pose(box(0.04, 0.012, 0.05, 0.004), [x, 0.072, -0.19]), C.hazard);
   }
-  // 起落架：两条细滑橇
+  // landing gear: two sledges
   for (const x of [-0.09, 0.09]) {
     part('metal', 'body', rod([x, -0.05, 0.08], [x * 1.25, -0.13, 0.08], 0.007), C.charcoal);
     part('metal', 'body', rod([x, -0.05, -0.1], [x * 1.25, -0.13, -0.1], 0.007), C.charcoal);
@@ -178,7 +178,7 @@ export function buildSpotter(): RigBuild {
       C.darkShell,
     );
   }
-  // 四条浅色机臂、涵道（浅色厚环 + 深色内唇，前两个涵道顶上一圈安全橙标出机头方向）、电机、两叶桨
+  // Four light-coloured arms, trajectories (light thick rings ADOPTION + dark inner Typically the first two 15-19 layers mark the head of the machine), electric machines, two two oars
   L.rotors.forEach(([x, y, z], i) => {
     const rotorBone = `rotor${i}`,
       out = Math.atan2(x, z),
@@ -198,7 +198,7 @@ export function buildSpotter(): RigBuild {
     if (z > 0) {
       part('shell', 'body', pose(ring(0.168, 0.172, 0.012), [x, y + 0.02, z]), C.hazard);
     }
-    // 涵道里的电机座：三根撑臂挂在涵道上
+    // The electric seat in the culvert: three arms on the culvert.
     part('metal', 'body', pose(tube(0.03, 0.034, 0.045, 14), [x, y - 0.02, z]), C.charcoal);
     for (let k = 0; k < 3; k += 1) {
       const a = out + Math.PI + (k - 1) * 2.1;
@@ -226,7 +226,7 @@ export function buildSpotter(): RigBuild {
     disc.rotateX(-HALF_PI);
     extra.add('disc', 'body', pose(disc, [x, y + 0.016, z]), [1, 1, 1], false);
   });
-  // 航行灯：右前红、左前绿（在电机舱外侧），机尾顶上白
+  // Navigation lamps: right front red, left front green (outside the electric chamber), white on the tail
   const [fr, fl] = [L.rotors[0], L.rotors[1]];
   part(
     'glow',
@@ -243,7 +243,7 @@ export function buildSpotter(): RigBuild {
     false,
   );
   part('glow', 'strobeW', pose(sphere(0.01, 8, 6), [0, 0.116, -0.14]), [9, 9, 9], false);
-  // 云台：机头下的 U 形吊架、球舱、探照灯
+  // Cloudtop: U-shaped hanger, spherical chamber, searchlight
   part('metal', 'body', pose(box(0.07, 0.03, 0.06, 0.01), [0, -0.06, 0.17]), C.charcoal);
   part('metal', 'gimbalYaw', pose(tube(0.03, 0.03, 0.02, 14), [0, -0.01, 0]), C.charcoal);
   for (const x of [-0.052, 0.052]) {
@@ -264,7 +264,7 @@ export function buildSpotter(): RigBuild {
     cone.rotateX(-HALF_PI);
     extra.add('cone', 'lamp', cone, [1, 1, 1], false);
   }
-  // 腹下一根横梁，两端各一支短枪，夹在云台两侧（俯仰时不会扎进云台）
+  // A beam under the belly, a short gun at both ends, caught on both sides.
   part('metal', 'gun', pose(box(0.2, 0.03, 0.08, 0.008), [0, 0.015, 0]), C.darkShell);
   for (const x of [-0.078, 0.078]) {
     part('metal', 'gun', pose(box(0.034, 0.03, 0.1, 0.006), [x, -0.008, 0.03]), C.charcoal);
@@ -277,17 +277,17 @@ export function buildSpotter(): RigBuild {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 扑击机（地面）
+// Lurcher Drone (ground)
 
 /**
- * 机身和腿的尺寸，步态 IK 和命中判定都读它（actors.ts）。腿是三节：髋部外展（abd）→ 大腿 → 小腿，
- * 脚掌半径 footR；stand 是机身骨骼离地高度。
+ * The size of the body Beyond the leg, the step IK and the hit judgement read it (actors.ts). The legs are three knots: abd.
+ * Foot R; stand is the height of the body bones off the ground.
  */
 export const LURCHER_DIMS = {
   stand: 0.62,
   thighLen: 0.36,
   shinLen: 0.4,
-  /** 外展关节到大腿根的横向距离。 */
+  /** Horizontal distance of the outreach joint to the thigh root. */
   l0: 0.07,
   hipX: 0.24,
   hipY: -0.06,
@@ -301,9 +301,9 @@ export const LURCHER_DIMS = {
 };
 
 /**
- * 扑击机的命中体：弱点是面罩（head 骨骼）处的球；身体是两段沿前后方向的胶囊，
- * 上面一段包住机身，下面一段在机身高度的 lowerAt 处包住腿根。deadBodyY 是倒地后机身骨骼离地的高度（底盘贴地）。
- * 上段胶囊前端只到机身中心前 front 米：再长就把弱点球整个包进去，射线先打到身体。
+ * Lurcher Drone's hit: weak point is the ball in the mask; the body is two capsules in the back and back.
+ * A section above the fuselage and a section below the lower At at the height of the fuselage. DeadBodyy is the height of the post-down skeleton from the ground.
+ * The front end of the previous capsule is only front-runt rice in front of the air Presence Centre: a long reorganizer packs the whole of the water point ball, and the ray hits the body first.
  */
 export const LURCHER_HIT = {
   weakRadius: 0.14,
@@ -316,7 +316,7 @@ export const LURCHER_HIT = {
   deadBodyY: 0.12,
 } as const;
 
-/** 关节作动器：深色圆柱，两端浅色端盖。沿 x（俯仰轴）或 z（外展轴）。 */
+/** Artificial activator: Dark cylinders, light/colour covers at both ends. Along x (top-axis) or z (outreach axis). */
 const actuator = (
   part: (slot: string, bone: string, geo: BufferGeometry, tint: readonly number[]) => void,
   boneName: string,
@@ -367,9 +367,9 @@ export function buildLurcher(): RigBuild {
     rig.bone(`shin${leg}`, `thigh${leg}`, 0, -D.thighLen, 0);
   }
 
-  // 机身：浅灰倒角上壳 + 深色底盘，前后黑色防撞条
+  // Aerobic body: Light grey-down arctic shell + dark chassis, back and forth black bumper
   part('shell', 'body', pose(box(0.4, 0.15, 0.84, 0.04), [0, 0.035, 0]), C.paleShell);
-  // 两侧加高的设备舱，让机身分出层次
+  // Set up the equipment module on both sides.
   for (const side of [-1, 1]) {
     part(
       'shell',
@@ -388,7 +388,7 @@ export function buildLurcher(): RigBuild {
   for (const z of [-0.43, 0.43]) {
     part('metal', 'body', pose(box(0.34, 0.07, 0.05, 0.02), [0, 0, z]), C.darkShell);
   }
-  // 顶面：两道分件缝、中间的检修盖（四颗螺钉）、两条载荷导轨
+  // Top: two separate sutures, intermediate overhaul covers (four screws), two payload tracks
   for (const z of [-0.2, 0.26]) {
     part('metal', 'body', pose(box(0.3, 0.004, 0.007, 0.002), [0, 0.1105, z]), C.charcoal);
   }
@@ -405,7 +405,7 @@ export function buildLurcher(): RigBuild {
       C.darkShell,
     );
   }
-  // 侧面：散热格栅、状态灯条、提手
+  // Side: dispersive grids, state lights, hand-to-hand
   for (const side of [-1, 1]) {
     for (const z of [-0.08, -0.03, 0.02]) {
       part(
@@ -440,7 +440,7 @@ export function buildLurcher(): RigBuild {
       rod([side * 0.255, 0.05, -0.09], [side * 0.23, 0.05, -0.06], 0.008),
       C.steel,
     );
-    // 安全橙：前角包边
+    // Safe orange: front corner side
     part(
       'shell',
       'body',
@@ -448,10 +448,10 @@ export function buildLurcher(): RigBuild {
       C.hazard,
     );
   }
-  // 机尾：电池舱盖
+  // Tail: Battery cap
   part('metal', 'body', pose(box(0.22, 0.08, 0.012, 0.004), [0, 0.03, -0.425]), C.darkShell);
 
-  // 面罩（弱点）：浅色框里一块深色玻璃，中间一条按威胁变色的光带，两侧两颗小镜头
+  // Masks (weak point): a dark glass in a light frame, a light belt in the middle, two small lenses Previous to the threat
   part('shell', 'head', box(0.32, 0.12, 0.08, 0.025), C.paleShell);
   part('metal', 'head', pose(box(0.28, 0.08, 0.02, 0.012), [0, 0, 0.038]), C.charcoal);
   part('lens', 'head', pose(box(0.18, 0.014, 0.008, 0.003), [0, 0.005, 0.05]), C.white, false);
@@ -465,7 +465,7 @@ export function buildLurcher(): RigBuild {
     );
   }
 
-  // 炮塔：导轨上的底座、俯仰支架、短双管炮
+  // Gun turrets: base underscore on the guidance tracks, substrates, short two-barrel guns
   part('metal', 'turret', pose(tube(0.07, 0.08, 0.04, 18), [0, -0.02, 0]), C.charcoal);
   part('shell', 'turret', pose(tube(0.072, 0.072, 0.008, 18), [0, 0.004, 0]), C.paleShell);
   for (const x of [-0.06, 0.06]) {
@@ -478,7 +478,7 @@ export function buildLurcher(): RigBuild {
     part('metal', 'gun', pose(tubeZ(0.011, 0.011, 0.3, 10), [x, -0.004, 0.24]), C.steel);
     part('metal', 'gun', pose(tubeZ(0.016, 0.016, 0.03, 10), [x, -0.004, 0.39]), C.charcoal);
   }
-  // 天线（短桩 + 细鞭）和尾灯
+  // Antenna (short stake + fine whip) and tail lamp
   part('metal', 'antenna', tube(0.016, 0.02, 0.025, 10), C.charcoal);
   part('metal', 'antenna', pose(tube(0.003, 0.005, 0.3, 6), [0, 0.16, 0]), C.charcoal);
   part(
@@ -490,7 +490,7 @@ export function buildLurcher(): RigBuild {
   );
   part('metal', 'beacon', pose(tube(0.022, 0.024, 0.01, 12), [0, 0, 0]), C.charcoal);
 
-  // 腿：每个关节同一种作动器模块，厚实的浅色连杆（外侧一道安全橙），小腿上段包壳，圆胶脚
+  // Leg: Each joint is the same motor module, thick, light-coloured poles (outside, a safe orange), small-legged casings, rounder feet
   for (let i = 0; i < 4; i += 1) {
     const leg = D.legs[i] ?? 'FL',
       side = D.side[i] ?? 1,
@@ -523,7 +523,7 @@ export function buildLurcher(): RigBuild {
       C.hazard,
     );
     actuator(part, thigh, [tx, -D.thighLen, 0], 'x', 0.054, 0.09);
-    // 步态 IK 把小腿末端（shinLen）放在地面上，脚球坐在那一点上
+    // Step IK, put the shinLen on the ground, and the ball sits there. Let's go.
     const footR = 0.05,
       footY = -D.shinLen + footR;
     part('shell', shin, pose(box(0.07, 0.2, 0.085, 0.03), [0, -0.12, 0.006]), C.paleShell);

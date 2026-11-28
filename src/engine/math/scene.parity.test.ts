@@ -36,7 +36,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, tol = 1e-4): void
 const v3 = (v: { x: number; y: number; z: number }): number[] => [v.x, v.y, v.z];
 const q4 = (q: { x: number; y: number; z: number; w: number }): number[] => [q.x, q.y, q.z, q.w];
 
-/** 两边同一个随机 TRS 矩阵。 */
+/** Same random TRS matrix both sides. */
 const randomMatrix = (): { ours: Matrix4; ref: any } => {
   const p = [rng() * 5, rng() * 5, rng() * 5] as const;
   const q = [rng(), rng(), rng(), rng()] as const;
@@ -58,7 +58,7 @@ const randomMatrix = (): { ours: Matrix4; ref: any } => {
   return { ours, ref };
 };
 
-/** 两边同一份随机几何：10 个顶点。 */
+/** Same random geometry both sides: 10 vertices. */
 const geometryPair = (): { ours: BufferGeometry; ref: any } => {
   const pos = Array.from({ length: 30 }, () => rng() * 3);
   const ours = new BufferGeometry();
@@ -205,7 +205,7 @@ describe('InstancedMesh parity with three r180', () => {
 describe('Skeleton / SkinnedMesh parity with three r180', () => {
   type Rig = { mesh: any; bones: any[]; skeleton: any };
 
-  /** 网格下挂三节骨链，网格自身也有变换；随机数先取好，两边用同一份。 */
+  /** Mesh with three-bone chain and own transform; RNG fixed up front for both sides. */
   const build = (): { ours: Rig; ref: Rig } => {
     const poses = Array.from({ length: 4 }, () => [
       rng() * 2,
@@ -280,7 +280,7 @@ describe('Skeleton / SkinnedMesh parity with three r180', () => {
     ours.skeleton.update();
     ref.skeleton.update();
     compareRig(ours, ref);
-    // 绑定姿态下每个骨骼矩阵都是单位阵
+    // Every bone matrix is identity in bind pose
     near(
       ours.skeleton.boneMatrices,
       new Float32Array(48).map((_, i) => ((i % 16) % 5 === 0 ? 1 : 0)),

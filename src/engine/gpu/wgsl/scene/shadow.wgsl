@@ -19,7 +19,7 @@ struct ShadowFrame { lvp: mat4x4f };
   return shadowFrame.lvp * objs[objIdx].model * (skinMatrix(si, sw) * vec4f(v.pos, 1.0));
 }
 
-// 镂空投影：three 深度材质的 map + alphaTest
+// Cutout shadow projection: three depth material map + alphaTest
 @group(2) @binding(0) var mapTex: texture_2d<f32>;
 @group(2) @binding(3) var mapSamp: sampler;
 struct CutOut {

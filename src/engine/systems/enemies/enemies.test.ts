@@ -56,13 +56,13 @@ describe('enemy perception', () => {
     expect(patrol.mode).toBe('investigate');
     expect(patrol.lastKnown.z).toBe(10);
     expect(searching.mode).toBe('investigate');
-    // 已经在查看的不续时间；远的、别的种类不管
+    // The time you've been looking at, the distance, the other kind.
     expect(looking.modeT).toBe(2);
     expect(far.mode).toBe('patrol');
     expect(otherSpotter.mode).toBe('patrol');
-    // 巡逻的起疑心发警觉，搜的本来就警觉
+    // The patrol is suspicious and alert.
     expect(w.alerts).toEqual([{ e: patrol, noise: true }]);
-    // 查完回去巡逻：20 s 内不再被报，过了才再报
+    // Check back on patrol: 20 s. No more reports, no more reports.
     patrol.mode = 'patrol';
     w.perception.report(spotter, 25, w.player.pos, 'lurcher', 10, 20);
     expect(patrol.mode).toBe('patrol');
@@ -142,11 +142,11 @@ describe('attack tokens', () => {
       ),
       [a, b, c] = [holder('lurcher'), holder('spotter'), holder('lurcher')];
     expect(tokens.request(a)).toBe(true);
-    // 刚发过一个：隔不到 gap 不再发
+    // Just sent one: not without the Gap
     expect(tokens.request(b)).toBe(false);
     now += TOKENS.gap + 0.01;
     expect(tokens.request(b)).toBe(true);
-    // 已经满了（场上不到 crowdAbove 个时 max 个）
+    // It's full.
     now += TOKENS.gap + 0.01;
     expect(tokens.request(c)).toBe(false);
     tokens.release(a);
@@ -175,10 +175,10 @@ describe('attack tokens', () => {
       ),
       [a, b, s] = [holder('lurcher'), holder('lurcher'), holder('spotter')];
     expect(tokens.request(a)).toBe(true);
-    // 探照机来要时还没到间隔，没拿到，但记下它在等
+    // Spotter Drone didn't get it when he came.
     now = TOKENS.gap - 0.1;
     expect(tokens.request(s)).toBe(false);
-    // 间隔到了，扑击机又来要：刚才是扑击机拿的、探照机在等，让给探照机
+    // Lurcher Drone asked again: "Lurcher Drone was waiting for Lurcher Drone."
     now = TOKENS.gap + 0.05;
     expect(tokens.request(b)).toBe(false);
     expect(tokens.request(s)).toBe(true);
@@ -188,17 +188,17 @@ describe('attack tokens', () => {
 describe('bolt hits', () => {
   it('measures the gap between a bolt’s path and the body', () => {
     const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-    // 横穿身体
+    // Cross my body.
     expect(segmentGap2(v(-1, 1, 0), v(1, 1, 0), v(0, 0.35, 0), v(0, 1.5, 0))).toBeCloseTo(0, 6);
-    // 从头顶上方 0.5 m 飞过
+    // 0.5 m above the top of the head
     expect(
       Math.sqrt(segmentGap2(v(-1, 2, 0), v(1, 2, 0), v(0, 0.35, 0), v(0, 1.5, 0))),
     ).toBeCloseTo(0.5, 6);
-    // 平行于身体，偏 0.3 m
+    // Parallel to body, 0.3 m
     expect(
       Math.sqrt(segmentGap2(v(0.3, 0, 0), v(0.3, 2, 0), v(0, 0.35, 0), v(0, 1.5, 0))),
     ).toBeCloseTo(0.3, 6);
-    // 没到身体就停了：最近的是弹的终点到身体
+    // It stops before you reach it: the closest is to the end of the bullet.
     expect(
       Math.sqrt(segmentGap2(v(-3, 1, 0), v(-1, 1, 0), v(0, 0.35, 0), v(0, 1.5, 0))),
     ).toBeCloseTo(1, 6);

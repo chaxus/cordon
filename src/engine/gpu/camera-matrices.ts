@@ -1,4 +1,4 @@
-/** 游戏相机（shim PerspectiveCamera，WebGL 约定）→ WebGPU 视图 / 投影矩阵。 */
+/** Game camera (shim PerspectiveCamera, WebGL convention) → WebGPU view / projection matrices. */
 
 export type CameraLike = {
   matrixWorld: { elements: ArrayLike<number> };
@@ -9,7 +9,7 @@ export type CameraLike = {
   updateMatrixWorld(force?: boolean): void;
 };
 
-/** WebGL 裁剪空间 z ∈ [-1, 1] → WebGPU z ∈ [0, 1]：z' = 0.5·z + 0.5·w（列主序逐列改第 3 行）。 */
+/** WebGL clip space z ∈ [-1, 1] → WebGPU z ∈ [0, 1]: z' = 0.5·z + 0.5·w (column-major: patch row 3 per column). */
 export const toWebGpuProjection = (
   gl: ArrayLike<number>,
   out: Float32Array = new Float32Array(16),

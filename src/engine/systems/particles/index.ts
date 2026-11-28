@@ -1,9 +1,9 @@
 /**
- * 粒子系统：两层（受光的烟尘水滴、发光的火花）、最通用的四种特效（烟、扬尘、火花、水花）、武器特效
- * （曳光和水汽线 tracers.ts、敌人的枪口焰 muzzle.ts、弹壳 shells.ts）、弹着点（impacts.ts：弹孔 decals.ts、
- * 碎块 debris.ts）、爆炸（explosions.ts）和持续的烟火（emitters.ts）。
- * systems/fx.ts 的特效接口都转调这里。
- * 数值按真实的东西定，每个配方的注释写着依据。
+ * Particle systems: two layers (lighted dust droplets, glowing sparks), four most common special effects (smoke, dust, sparks, water), weapon effects
+ * Mozzle.ts, casing shells.ts, impact points (impacts.ts: bullet holes)
+ * Fragments debris.ts, explosions (explosions.ts) and ongoing fireworks (emitters.ts).
+ * The special effects interface of the systems/fx.ts is transferred here.
+ * The value is based on the real thing, and the notes to each formulation contain the basis.
  */
 import { Group, Vector3 } from '../../three/binds';
 import { createRng, sunConfig } from '../../core/prelude';
@@ -42,52 +42,52 @@ interface Physics {
 export interface SmokeOptions {
   size?: number;
   life?: number;
-  /** 往上浮的加速度（m/s²），负的往下沉。 */
+  /** Upward acceleration (m/s2), negative sinking.*/
   rise?: number;
   rgb?: RGB;
   vel?: Vec | null;
   count?: number;
-  /** 这团烟平均有多浓（0–1）。 */
+  /** How thick the smoke is on average (0–1).*/
   alpha?: number;
-  /** 空气阻力（/s，速度往风速靠的快慢）；不给是 1（一团烟一秒左右跟上风）。 */
+  /** Air resistance (/s, speed slow to wind); no 1 (smoke to wind around a second).*/
   drag?: number;
-  /** 变稀的指数（浓度按半径的这个次方降）；不给是 1。烟尘多的浓烟取小一些，长大了还不透。 */
+  /** The index of de minimisity ( Proportion reduced by this sub-point of the radius); not 1 It's a lot of smoke. It's a lot smaller.*/
   thin?: number;
 }
 
-/** 两层各能放多少粒子：同时几十处弹着点、一两团爆炸烟也放得下。 */
+/** How many particles can be placed on each of the two layers: dozens of impact points at the same time, and one or two clusters of explosive smoke.*/
 const SMOKE_CAP = 1_600;
 const GLOW_CAP = 1_000;
-/** 相机的曝光时间（s）：拉长的火花、水滴按它算拖影长度（和雨丝一样，world/rain.ts）。 */
+/** Camera exposure time (s): Long sparks, drops of water, by which the length of the drag is measured (world/rain.ts, like rain).*/
 const SHUTTER = 1 / 30;
-/** 火花：钢屑刚飞出来约 1,700–2,100 K（弹头、磨削撞钢），冷到 900 K 以下红光弱到看不见。 */
+/** Pyrotechnics: Steel crumbs have just come out about 1,700-2,100 K (heads, grinding steel), cold to 900 K and the red light below is too weak to see.*/
 const SPARK_K = [1_700, 2_100] as const;
 /**
- * 火花冷却的时间常数（s）：0.5–1 mm 的钢屑，1,800 K 上下主要靠辐射散热（换热系数 4εσT³ ≈ 1,000 W/m²K），
+ * Pyrotechnic cooling time constant (s): 0.5-1 mm steel crumbs, 1,800 K above and below, mainly by radiation dispersion (heat exchange factor 4 ε T3 ≈ 1,000 W/m2K),
  * τ = ρ c d / (6 h) ≈ 0.3–0.7 s。
  */
 const SPARK_COOL = [0.3, 0.7] as const;
 /**
- * 一团烟起初的浓度要比它平均的浓度高：半径按 √t 长、浓度按 1 / 半径降，整个寿命里平均下来约是起初的 0.45，
- * 所以起初取平均浓度的 2.2 倍。
+ * The initial concentration of a smoke is higher than its average: the radius is √t long, the concentration drops by 1 / radius, with an average of about 0.45 over the entire lifetime.
+ * So at first, it was 2.2 times the average concentration.
  */
 const PUFF_PEAK = 2.2;
 
 export const createParticles = (opts: {
   physics: Physics | undefined;
   wind: Vector3;
-  /** 弹壳落地时（声音按它放）。 */
+  /** Casing on the ground.*/
   onShellBounce?: ShellDeps['onBounce'];
   shellMaterial?: ShellDeps['material'];
-  /** 相机位置（远处的弹着点少画一些、弹孔满了挤掉最远的）。 */
+  /** Camera position (lower impact from far away, full of bullet holes).*/
   camera?: () => Vec | null;
-  /** 一下点光源的闪光（金属上的火花、电弧、爆炸）。 */
+  /** A flash of light (fired, arc, explosion on metal).*/
   flash?: (pos: Vec, color: number, intensity: number, distance: number, duration: number) => void;
-  /** 借一盏常亮的点光源（火用）；没有空的返回 null。 */
+  /** Take a bright light source (fire); no empty return.*/
   light?: () => BorrowedLight | null;
 }) => {
   const rand = createRng(8_117),
-    // 这个系统的随机数取区间（sample.ts 的 between 绑上自己的 rand）
+    // The system's random number-taking range ( 0.05%)
     between = (a: number, b: number) => betweenOf(rand, a, b),
     smoke = new ParticleStore(SMOKE_CAP),
     glow = new ParticleStore(GLOW_CAP),
@@ -99,12 +99,12 @@ export const createParticles = (opts: {
     down = new Vector3(0, -1, 0),
     dir = new Vector3();
   root.name = 'particles';
-  /** 物理世界的射线（弹壳、碎块量脚下的地面）。 */
+  /** Radioactivity of Discrimination in the Physical World (casing, ground below the foot of the shredding).*/
   const raycast = (o: Vector3, d: Vector3, n: number) => opts.physics?.raycast?.(o, d, n) ?? null;
   root.add(smokeLayer.mesh, glowLayer.mesh);
   let time = 0;
 
-  /** p 正下方 3 m 内的地面高；没有就当很低。 */
+  /** p 5.1 below 3 m; low if not.*/
   const floorBelow = (p: Vec) => {
     probe.set(p.x, p.y + 0.1, p.z);
     try {
@@ -113,7 +113,7 @@ export const createParticles = (opts: {
       return -1e4;
     }
   };
-  /** p（沿 n 挪开 8 cm，免得打到自己贴着的面）能不能被太阳照到。 */
+  /** P (8 cm along n to avoid hitting its paste) can it be photographed by the sun.*/
   const sunVisible = (p: Vec, n: Vec) => {
     probe.set(p.x + n.x * 0.08, p.y + n.y * 0.08 + 0.05, p.z + n.z * 0.08);
     try {
@@ -122,13 +122,13 @@ export const createParticles = (opts: {
       return true;
     }
   };
-  /** 绕 axis（单位向量）、半顶角 halfAngle 的圆锥里均匀取一个方向（写进 dir）。 */
+  /** The cone around axis (in a vector), half-opposite halfAngle evens one direction (in dir).*/
   const cone = (axis: Vec, halfAngle: number) => coneDir(axis, halfAngle, rand, dir);
 
-  /** 烟：几团翻滚的烟，往上浮（rise）、跟着风走、一边转一边散开变淡。半径约 0.35 倍 size 起、长到 1.6 倍。 */
+  /** Smoke: A few rolls of smoke that float upwards, follows the wind, turns around and fades. The radius is about 0.35 times the size up to 1.6 times.*/
   const smokePuffs = (pos: Vec, o: SmokeOptions = {}, floorY = floorBelow(pos)) => {
-    // 不给的按一团枪烟、弹着点扬起的烟：半径从约 0.3 m 长到 1.3 m，三秒散完，往上浮得慢，
-    // 夹着尘土（混凝土粉和烟灰混着），是暖灰色
+    // Non-required smoke with a barbed-up smoke: radius from about 0.3 m to 1.3 m, spread out in three seconds, slowly up,
+    // It's warm gray.
     const size = o.size ?? 0.8,
       life = o.life ?? 3,
       rgb = o.rgb ?? ([0.38, 0.37, 0.35] as const),
@@ -145,7 +145,7 @@ export const createParticles = (opts: {
       f.vy[i] = o.vel?.y ?? 0;
       f.vz[i] = o.vel?.z ?? 0;
       f.size1[i] = 1.6 * size * between(0.85, 1.15);
-      // 变稀的指数 1：一团烟不是均匀的球，翻滚着往外长，中间的浓烟散得比均匀球（指数 2）慢得多
+      // Declining index 1: A smoke is not even, rolls to Foreign Minister. The smoke spreads much slower than the flat ball.
       f.thin[i] = o.thin ?? 1;
       [f.r[i], f.g[i], f.b[i]] = rgb;
       f.a[i] = Math.min(1, (o.alpha ?? 0.35) * PUFF_PEAK);
@@ -153,7 +153,7 @@ export const createParticles = (opts: {
       f.drag[i] = o.drag ?? 1;
       f.swirl[i] = 0.6;
       f.rot[i] = rand() * 2 * Math.PI;
-      // 一团半米的烟转一圈约十几秒（翻滚的线速度零点几米每秒除以半径）
+      // A half-metre round of smoke for about a dozen seconds.
       f.spin[i] = between(-0.4, 0.4);
       f.floorY[i] = floorY;
       smoke.u.frame[i] = Frame.Smoke + Math.floor(rand() * Frame.SmokeVariants);
@@ -161,9 +161,9 @@ export const createParticles = (opts: {
   };
 
   /**
-   * 扬尘：从地面沿法线的锥里崩起一把细砂（约 0.1 mm）。按斯托克斯定律，这么大的砂粒速度弛豫时间约 0.08 s
-   * （阻力 12 /s），末速 g / 12 ≈ 0.8 m/s：崩起来几十厘米就停住、往下沉、落地不动；再留一两团慢慢散开的尘雾。
-   * scale 越大颗粒越多、越远；rgb 是尘的颜色。返回这一点照不照得到太阳。
+   * Dust: Crush a thin sand (approximately 0.1 mm) from a cone along the line of law on the ground. According to Stokes' lawICAL, this size of grain is about 0.08 s
+   * (Retrenchment 12/s), closing speed g / 12 ≈ 0.8 m/s: Decades of falling centimetres will stop, sink and fall; one or two more pieces of slowly scattered dust.
+   * The size of the scale is larger and farther away; rgb is the ash colour. Return this without the sun.
    */
   const dust = (pos: Vec, normal: Vec, scale = 1, rgb: RGB = [0.4, 0.39, 0.37]) => {
     const floorY = floorBelow(pos),
@@ -205,9 +205,9 @@ export const createParticles = (opts: {
   };
 
   /**
-   * 火花：钢屑从撞击点沿法线 60° 的锥里飞出，速度从 6 到 30 m/s 按对数均匀取（大多慢、少数很快）；
-   * 受重力、落地弹起（恢复系数 0.35，库仑摩擦）；颜色和亮度按黑体随温度降（牛顿冷却，见 SPARK_COOL），
-   * 寿命就是冷到 900 K 的时间。撞击点再闪一帧（约 3,000 K 的白光）。
+   * Sparks: steel scrapes 275 degrees from the cone along the line of 60° of impact point at speeds ranging from 6 to 30 m/s by logarithm (mostly slow, few fast);
+   * Gravity, impact (restoration stood at 0.35, co More of cologne); colour and brightness drop with temperature in bold (Newton cooling, see SPARK COOL),
+   * Life expectancy is up to 900 K. Another frame salutes the impact point (white light about 3,000 K).
    */
   const sparks = (pos: Vec, normal: Vec, count = 12) => {
     const floorY = floorBelow(pos),
@@ -243,7 +243,7 @@ export const createParticles = (opts: {
     glow.u.frame[flash] = Frame.Glow;
   };
 
-  /** 一颗水珠：从 pos 沿 d 以 speed 飞出，落回水面就没了。 */
+  /** A bead: Fly out of the pos along d and fall back to the surface.ees*/
   const drop = (pos: Vec, d: Vec, speed: number, size: number) => {
     const f = smoke.f,
       i = smoke.spawn(pos.x, pos.y + 0.02, pos.z, 2, size);
@@ -264,7 +264,7 @@ export const createParticles = (opts: {
     smoke.u.frame[i] = Frame.Drop;
   };
 
-  /** 涟漪：贴着水面从落点扩开到约 0.6 m（几厘米波长的水波，比雨点的涟漪传得远）。 */
+  /** ( Pluricentimetre wave repatriated far from the rain point)*/
   const ripple = (pos: Vec, scale: number) => {
     const f = smoke.f,
       i = smoke.spawn(pos.x, pos.y + 0.004, pos.z, 0.9, 0.06 * scale);
@@ -280,9 +280,9 @@ export const createParticles = (opts: {
   };
 
   /**
-   * 水花：砸进水里溅起一圈水珠，沿竖直 40° 的锥飞出，初速按溅起的高度算（v = √(2gh)，h 5–35 cm × scale）；
-   * 真的水珠只有几毫米，几米外不到一个像素，画成 1–2.6 cm（拖影和高光让人看到的就是这么大一点亮）。
-   * jet 是子弹这样又小又快的东西入水：落点会弹起一柱水（沃辛顿射流），30 cm 到 1 m 高。
+   * Water florist: a round of beads thrown into the water, flying out of a cone 40° vertically, at an initial rate at the height of the splash (v = √ (2gh), h 5–35 cm x scale);
+   * The true be Exploitation is a few millimeters and less than one pixel a few metres away.
+   * Jet is a small and fast thing like a bullet into the water: the skipped point starts a column of water, 30 cm to 1 m high.
    */
   const splash = (pos: Vec, scale = 1, jet = false) => {
     const up = { x: 0, y: 1, z: 0 },
@@ -314,13 +314,13 @@ export const createParticles = (opts: {
       raycast,
       onBounce: opts.onShellBounce,
       material: opts.shellMaterial ?? null,
-      // 刚打出来的弹壳一两百度，热空气带着一丝细烟往上走
+      // Casing's a hundred degrees. Hot air with a little smoke.
       puff: (pos) =>
         smokePuffs(pos, { size: 0.08, life: 0.9, rise: 0.8, count: 1, alpha: 0.12 }, -1e4),
     });
   root.add(shells.mesh);
   const decals = createDecals(opts.camera ?? (() => null)),
-    // 碎块掉进水里：溅起一点点水
+    // Fragments fell into the water: a little bit of Amendment
     debris = createDebris(raycast, (pos) => splash(pos, 0.15)),
     burstDebris = (kind: DebrisKind, pos: Vec, toward: Vec, o: DebrisBurst) =>
       debris.burst(kind, pos, toward, { ...o, rand }),
@@ -360,31 +360,31 @@ export const createParticles = (opts: {
   return {
     root,
     smoke: smokePuffs,
-    /** 一发子弹：从 from 飞到 to，每发一条水汽线、每几发一发曳光（tracers.ts）。 */
+    /** One bullet: from flying to the point, every waterline, every tracer (tracers.ts).*/
     tracer: (from: Vec, to: Vec, o?: TracerOptions) => tracers.fire(from, to, o),
-    /** 枪口焰：枪口 pos、朝 dir（单位向量），scale 是枪的大小。 */
+    /** Gunfire: Gunshot Approaches, dir, scale is the size Factus.*/
     muzzle,
-    /** 抛一颗弹壳。 */
+    /** Throw a casing.*/
     shell: (pos: Vec, vel: Vec) => shells.eject(pos, vel, rand),
-    /** 弹着点：p 处的表面法线 n、材料标签 surface、子弹方向 dir；enemy 是打中敌人的部位（impacts.ts）。 */
+    /** Point of impact: n, material label, bullet direction dir; enemy hits the enemy (impacts.ts).*/
     impact: impacts.hit,
-    /** 贴一个痕迹（弹孔、焦痕）；size 不给按这种痕迹的大小，shade 乘在颜色上，alpha 乘在覆盖度上。 */
+    /** A mark (bullet holes, focal marks); size does not give the size of the mark, shadows on Surveys Recommendation, and alpha on Cover.*/
     decal: (pos: Vec, n: Vec, kind: DecalKind, o: Omit<DecalOptions, 'rand'> = {}) =>
       decals.add(pos, n, kind, { ...o, rand }),
-    /** 崩出一把碎块（debris.ts）。 */
+    /** A piece of debris.ts.*/
     debris: burstDebris,
-    /** 爆炸：size 是装药的倍数（explosions.ts）。 */
+    /** Explosion: size is the multiple of the charge (explosions.ts).*/
     explosion,
-    /** 开一个持续的烟火（emitters.ts），返回能停掉、挪位置的把手。 */
+    /** Start a continuous pyrotechnic (emitters.ts) and return to the handle that can stop and move.*/
     emitter: (pos: Vec, kind: EmitterKind, ttl = Infinity, scale = 1) =>
       emitters.add(pos, kind, ttl, scale),
     dust,
     sparks,
     splash,
-    /** 推进 dt 秒、写实例数据。cam 是相机位置。 */
+    /** Push dt seconds, write example data. Cam is the camera position.*/
     update(dt: number, cam: Vec): void {
       time += dt;
-      // 曳光这一帧的线段先生出来再 step：只活一帧的线段这样正好画一次
+      // Drill out the liner of this frame. Step: just once.
       tracers.update(dt);
       impacts.update(dt);
       emitters.update(dt);

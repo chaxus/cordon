@@ -1240,7 +1240,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   };
   ln(GameEvents.WeaponFire, (fireEv: AudioEvent): void => {
     shotVariant = (shotVariant + 1) & 3;
-    // 消音器：枪声闷一些、轻一些
+    // Suppressor: A little suffocated, a little light.
     playOneShot(
       'rifle_shot',
       fireEv.suppressed
@@ -1275,17 +1275,17 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     }
   });
-  // 捡到弹药：上弹匣的金属声；医疗包：轻一点的扣件声
+  // Ammunition picked up: metal sound on cartridges; medical kit: soft on buttons
   ln(GameEvents.Pickup, (te: AudioEvent): boolean =>
     te.kind === 'med'
       ? playOneShot('reload_bolt', { gain: 0.5, pitch: 1.35 })
       : playOneShot('reload_magin', { gain: 0.9, pitch: 0.92 }),
   );
-  // 切射击模式：快慢机拨动的一声轻响
+  // Cut-off mode: a click from the slow-motion
   ln(GameEvents.WeaponFireMode, (): boolean =>
     playOneShot('rifle_dry', { gain: 0.55, pitch: 1.45 }),
   );
-  // EMP：电流的爆裂声
+  // EMP: Battery of currents
   ln(GameEvents.EmpBlast, (te: AudioEvent): boolean =>
     playOneShot('relay_cut', { pos: te.pos as never, gain: 1, pitch: 1.5 }),
   );
@@ -1590,12 +1590,12 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   });
   ln(GameEvents.UiClick, (): boolean => playOneShot('ui_click'));
   ln(GameEvents.UiHover, (): boolean => playOneShot('ui_hover'));
-  // 无线电语音：浏览器朗读（Web Speech）。它的声音进不了 Web Audio，没法加对讲机滤波，
-  // 所以只把音调压低一点、语速快一点，前后各加一声对讲机按键声
-  /** 敌人脚步声的音量倍数（变异卡"暴雨"压低它）。 */
+  // Radio Voice: Browser Speaks (Web Speech). It can't get into Web Audio, can Meeting Radio.
+  // So just keep the tone down a little bit, speed it up, and press the walkie button.
+  /** The number of times the enemy's footsteps is down. */
   let enemyStepGain = 1;
   const radioVoice = createAppVoice();
-  /** 排队等念的最多几句：超过就跳过新的一句，免得语音落后字幕太多。 */
+  /** There is a lot more to wait for: more than just skip a new line, so that the voice doesn't fall too far behind. */
   const RADIO_QUEUE_MAX = 2;
   let radioVoiceOn = true,
     radioPending = 0,
@@ -1606,7 +1606,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     radioPending += 1;
     playOneShot('radio_squelch');
-    // 排队念：字幕打完就换下一句，但语音比字幕慢，打断会把长句截掉
+    // Queue: After the subtitles, change the next sentence, but the voice is slower Wider, the interruption will cut off the long sentence.
     radioVoice.speak(text, {
       queue: true,
       pitch: 0.82,
@@ -1628,7 +1628,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     if (!radioVoiceOn || !radioVoice.supported || !text) {
       return;
     }
-    // 暂停时 HUD 的字幕照样往下走，这几句先攒着，回到游戏再念
+    // When the pause is over, the HUD subtitles go down as they go.
     if (isPaused) {
       radioHeldWhilePaused = [...radioHeldWhilePaused, text].slice(-RADIO_QUEUE_MAX);
       return;
@@ -1636,7 +1636,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     speakRadio(text);
   });
   ln(GameEvents.GameState, (te: AudioEvent): void => {
-    // 暂停只是先停念；死了、重开、回标题就把没念完的都丢掉
+    // The pause is just to stop; to die, to reopen, to return to the title, to drop everything.
     if (te.state === 'paused') {
       radioVoice.cancel();
       radioPending = 0;
@@ -1783,7 +1783,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     Oe.wind.setGain(ambienceLevel * (0.3 + 0.7 * pt) * (1 - 0.65 * interiorMix) * 0.75);
     Oe.wind.setPitch(0.9 + 0.25 * pt);
     Oe.sea.setGain(ambienceLevel * (1 - 0.5 * interiorMix) * 1);
-    // 海浪声在码头线外 3 m，沿码头跟着听者走，范围随地图（world/levels 的 terrain）
+    // Waves outside the dock line 3 m, follow the listeners along the dock, and the range follows the map (world/levels Instruction)
     Oe.sea.setPos([
       seaTerrain.quayX + 3,
       -1,
@@ -2052,7 +2052,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     setStepGain(gain: number): void {
       enemyStepGain = fxClamp(gain, 0, 1);
     },
-    /** 设置里的"无线电语音"开关；关掉时把正在念的那句也停了。 */
+    /** The "radio voice" switch in the set; it stops when it's off. */
     setVoice(on: boolean): void {
       radioVoiceOn = on;
       if (!on) {

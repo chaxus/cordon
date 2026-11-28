@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { CUBE_FACES } from './sky';
 
-/** WebGPU / GL 立方体采样：主轴选面，(sc, tc) / |ma| 映射到面内 (s, t)，t 向下。 */
+/** WebGPU / GL cubemap sampling: major axis picks face, (sc, tc) / |ma| → in-face (s, t), t downward. */
 const sampleFace = (d: number[]): { face: number; s: number; t: number } => {
   const [x, y, z] = d as [number, number, number];
   const ax = Math.abs(x);

@@ -51,7 +51,7 @@ describe('loadKeybinds', () => {
     };
     const saved = { ...DEFAULT_KEY_CODE_TO_ACTION } as Record<string, string>;
     delete saved['KeyB'];
-    // 存档里 B 被改给了下蹲：不能抢回来
+    // Save remapped B to crouch — must not steal it back
     store.set('cordon.keybinds.v1', JSON.stringify({ ...saved, KeyB: 'crouch' }));
     vi.stubGlobal('localStorage', fake);
     loadKeybinds();

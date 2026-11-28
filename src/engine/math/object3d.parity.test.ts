@@ -29,7 +29,7 @@ const ORDERS = ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY'] as const;
 
 type Pair = { ours: Object3D; ref: any };
 
-/** 两边同步施加同一组随机变换；一半走 rotation 的单分量赋值，一半走 quaternion。 */
+/** Apply same random transforms both sides; half via rotation components, half quaternion. */
 const randomize = ({ ours, ref }: Pair, viaComponents: boolean): void => {
   const p = [rng() * 6, rng() * 6, rng() * 6] as const;
   const s = [

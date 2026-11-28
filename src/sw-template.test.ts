@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// 在假的 self / caches / fetch 上运行 scripts/sw-template.js，只看缓存里留下了什么（可观察的结果）
+// Run scripts/sw-template.js against fake self / caches / fetch; assert only what ends up in the cache
 const template = readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../scripts/sw-template.js'),
   'utf8',

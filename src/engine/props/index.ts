@@ -1,5 +1,5 @@
 /**
- * 道具模块的入口：道具工厂、展示页，以及各类道具的注册（引入 ./builders 时各文件自己注册）。
+ * Props module entry: prop factory, showcase page, and registration (each file self-registers when ./builders is imported).
  */
 import './builders';
 

@@ -1,6 +1,6 @@
 /**
- * 海面：网格、着色器要的 uniform、海面高度（接应艇跟着起伏）、码头岸壁往两头延伸的那段墙。
- * 浪本身在 world/sea-waves.ts，着色器在 gpu/wgsl/water/sea.wgsl。
+ * Sea surface: grid, uniform shader, sea surface height (the response boat rises and falls), and the section of wall extending to both ends of the dock wall.
+ * The waves themselves are in world/sea-waves.ts and the shaders are in gpu/wgsl/water/sea.wgsl.
  */
 import {
   BufferAttribute,
@@ -29,10 +29,10 @@ import {
   type Wave,
 } from './sea-waves';
 
-/** 码头岸壁沿 z 的半长（world/quay.ts 那段之外由这里的墙接上）；着色器只在这一段画贴着岸壁的泡沫。 */
+/** The quay wall is along half the length of z (the section beyond world/quay.ts is connected by the wall here); the shader only draws the foam against the quay wall in this section. */
 const WALL_HALF = 160;
 
-/** 一条从 a 往 b 方向越来越疏的坐标（world/sea-waves.ts 的 GRID）。 */
+/** A coordinate that becomes increasingly sparse from a to b (GRID of world/sea-waves.ts). */
 const gradedAxis = (a: number, b: number, g: { first: number; grow: number; cap: number }) => {
   const out = [a],
     sign = Math.sign(b - a);
@@ -47,8 +47,8 @@ const gradedAxis = (a: number, b: number, g: { first: number; grow: number; cap:
 };
 
 /**
- * 海面网格：x 从岸线往海里、往陆地，z 从场地中间往两边，越远格子越大；四个方向都铺到远裁剪面，
- * 陆地以外看得到的海都盖住（陆地底下的那部分被陆地挡住）。
+ * Sea surface grid: x goes from the coastline to the sea and to the land, z goes from the middle of the site to both sides, the farther away the grid is, the larger the grid is; all four directions are paved to the far clipping surface,
+ * The visible sea beyond the land is covered (the part under the land is blocked by the land).
  */
 const seaGeometry = (quayX: number, seaY: number) => {
   const xs = [
@@ -82,7 +82,7 @@ const seaGeometry = (quayX: number, seaY: number) => {
   return geo;
 };
 
-/** 货轮吃水线的半宽：沿船长取 16 个站（船尾到船头），着色器按它画船边的泡沫（sea.wgsl 的 hullDistance）。 */
+/** Half-width of the freighter's waterline: 16 stations along the length of the ship (stern to bow) against which the shader draws the foam along the ship's side (hullDistance of sea.wgsl). */
 const hullStations = () => {
   const u0 = sternU(WATERLINE),
     u1 = stemU(WATERLINE),
@@ -90,7 +90,7 @@ const hullStations = () => {
       halfBreadth(u0 + ((u1 - u0) * i) / 15, WATERLINE),
     );
   return {
-    // (中线 x, 船尾的 z, 船头的 z, 有没有船)
+    // (center line x, stern z, bow z, whether there is a ship or not)
     line: new Vector4(SHIP.x, SHIP.sternZ + u0, SHIP.sternZ + u1, 1),
     widths: [0, 4, 8, 12].map(
       (i) => new Vector4(widths[i], widths[i + 1], widths[i + 2], widths[i + 3]),
@@ -99,8 +99,8 @@ const hullStations = () => {
 };
 
 /**
- * 码头岸壁往两头延伸的那段墙（码头本身那段岸壁在 world/quay.ts，比这段靠前一点，盖住这段）：
- * 混凝土墙面，潮间带一道长了藻的深绿色，再往上一道水痕。
+ * The section of wall that extends to both ends of the quay wall (the section of the quay wall itself is in world/quay.ts, which is a little ahead of this section and covers this section):
+ * On the concrete wall, there is a dark green line with algae in the intertidal zone, and then there is a water mark above.
  */
 const quayWall = (ctx: GameContext, quayX: number, seaY: number) => {
   const b = new PropBuilder(ctx, 7_311),
@@ -113,7 +113,7 @@ const quayWall = (ctx: GameContext, quayX: number, seaY: number) => {
         { ground: 0 },
       );
   wall(seaY - 3, 0.02, [0.55, 0.55, 0.53], 0.6);
-  // 潮间带：海面上下各 0.5 m 长着藻，往上 0.9 m 是浪打湿的水痕（都稍微凸出墙面，免得和墙面打架）
+  // Intertidal zone: 0.5 m above and below the sea surface are covered with algae, and the upper 0.9 m are water marks wetted by waves (both slightly protrude from the wall to avoid fighting with the wall)
   wall(seaY - 0.5, seaY + 0.5, [0.16, 0.2, 0.13], 0.62);
   wall(seaY + 0.5, seaY + 1.4, [0.32, 0.33, 0.31], 0.615);
   const mesh = b.build([1, 4, 2 * WALL_HALF], []);
@@ -123,12 +123,12 @@ const quayWall = (ctx: GameContext, quayX: number, seaY: number) => {
 };
 
 /**
- * 海面上细节贴图的几层（sea.wgsl 按顺序用）：每层一个旋转角、多少米一块（贴图一块 = 几个波长 / 几团泡沫）、怎么漂。
- * 漂移的偏移在 CPU 上每帧推进、取小数部分传给着色器（uScroll），时间再长也不跳。
- * - 细波纹：波长约 0.4 m 的毛细重力波，一块贴图约 8 个波长，按这个波长的相速度 √(gλ/2π) 顺风走；
- * - 粗波纹：波长约 1.5 m，同上，转 37° 和细波纹错开；
- * - 风纹：阵风扫过水面的明暗（猫爪风），一块约 60 m，跟着风走、约风速的六成；
- * - 泡沫两层：泡沫团 2 m、8 m，随表层流漂，表层流约风速的 3%。
+ * Several layers of detailed textures on the sea surface (sea.wgsl is used in order): a rotation angle for each layer, how many meters per piece (one piece of texture = several wavelengths / several groups of foam), and how to float.
+ * The drift offset is advanced on the CPU every frame, and the decimal part is passed to the shader (uScroll), no matter how long the time is, it will not jump.
+ * - Fine ripples: capillary gravity waves with a wavelength of about 0.4 m, a texture with about 8 wavelengths, and the phase velocity of this wavelength is √(gλ/2π) moving down the wind;
+ * - Coarse ripples: wavelength about 1.5 m, same as above, turned 37° and staggered with fine ripples;
+ * - Wind patterns: The light and dark gusts swept across the water surface (cat's claw wind), a piece of about 60 m, following the wind, about 60% of the wind speed;
+ * - Two layers of foam: foam clusters 2 m and 8 m, drifting with the surface flow, which is about 3% of the wind speed.
  */
 const LAYERS = (() => {
   const phase = (lambda: number) => Math.sqrt((9.81 * lambda) / (2 * Math.PI));
@@ -144,11 +144,11 @@ const LAYERS = (() => {
 interface SeaTextures {
   detail: Texture;
   detailN: Texture;
-  /** 还没有反射图时用的黑图。 */
+  /** Black map used when reflection map is not yet available. */
   black: Texture;
 }
 
-/** 海面材质的 uniform（gpu/water-specs.ts 的 sea 规格）。 */
+/** Uniform of sea surface material (sea specification in gpu/water-specs.ts). */
 const seaUniforms = (
   waves: readonly Wave[],
   terrain: { quayX: number; seaY: number },
@@ -171,21 +171,21 @@ const seaUniforms = (
       ),
     },
     uSwell: { value: opts.swell ? 1 : 0 },
-    // 防波堤的 x、口门两端的 z、透浪往港里衰减的长度；口门透浪的其余常数（world/sea-waves.ts 的 GATE）
+    // x of the breakwater, z at both ends of the gate, the length of attenuation of the penetrating waves into the harbor; other constants of the penetrating waves of the gate (GATE of world/sea-waves.ts)
     uBreakwater: { value: new Vector4(x, gap[0], gap[1], GATE.decay) },
     uGate: { value: new Vector4(GATE.edge, GATE.soft, GATE.shadow, GATE.lit) },
-    // 网格（world/sea-waves.ts 的 GRID）：海侧首格、增长、上限、陆侧首格；陆侧增长、上限、z 首格、z 增长
+    // Grid (GRID of world/sea-waves.ts): seaside first grid, growth, upper limit, landside first grid; landside growth, upper limit, z first grid, z growth
     uGrid: {
       value: [
         new Vector4(GRID.sea.first, GRID.sea.grow - 1, GRID.sea.cap, GRID.land.first),
         new Vector4(GRID.land.grow - 1, GRID.land.cap, GRID.z.first, GRID.z.grow - 1),
       ],
     },
-    // 岸线 x、海面高（反射面）、岸壁沿 z 的半长
+    // Shoreline x, sea surface height (reflective surface), half length of shore wall along z
     uLevel: { value: new Vector4(terrain.quayX, terrain.seaY, WALL_HALF, 0) },
     uHull: { value: opts.ship ? hull.line : new Vector4() },
     uHullW: { value: hull.widths },
-    // 细节贴图五层的缩放（1 / 一块多少米），粗波纹的旋转（cos、sin）；每层此刻的漂移偏移（每帧更新）
+    // The scaling of the five layers of detail map (1/how many meters per piece), the rotation of coarse ripples (cos, sin); the drift offset of each layer at this moment (updated every frame)
     uLayers: {
       value: [
         new Vector4(...LAYERS.slice(0, 4).map((l) => 1 / l.tile)),
@@ -210,11 +210,11 @@ const seaUniforms = (
   };
 };
 
-/** time 秒时第 i 层细节贴图的 uv 偏移（只留小数部分）。 */
+/** The uv offset of the i-th layer detail map at time seconds (only the decimal part is left). */
 const scrollOf = (i: number, time: number): [number, number] => {
   const l = LAYERS[i]!,
     a = (l.turn * Math.PI) / 180,
-    // 贴图坐标转了 turn 度，风向也要转进同一个坐标里
+    // The texture coordinates have been rotated by turn degrees, and the wind direction must also be rotated into the same coordinates.
     dx = WIND_DIR[0] * Math.cos(a) + WIND_DIR[1] * Math.sin(a),
     dz = -WIND_DIR[0] * Math.sin(a) + WIND_DIR[1] * Math.cos(a),
     d = (l.speed * time) / l.tile,
@@ -222,7 +222,7 @@ const scrollOf = (i: number, time: number): [number, number] => {
   return [frac(-dx * d), frac(-dz * d)];
 };
 
-/** 建海面。update(dt) 每帧推进浪；heightAt 是某点此刻的海面高。 */
+/** Build sea surface. update(dt) advances the wave every frame; heightAt is the sea surface height at a certain point at this moment. */
 export const buildSea = (
   ctx: GameContext,
   terrain: { quayX: number; seaY: number },
@@ -250,7 +250,7 @@ export const buildSea = (
     uniforms,
     update(dt: number, rain: number): void {
       time += dt;
-      // 浪的相位、贴图的漂移都在这里推进、取模，着色器只拿 0–2π 的相位和 0–1 的偏移
+      // The phase of the wave and the drift of the texture are all advanced and modulated here. The shader only takes the phase of 0-2π and the offset of 0-1
       waves.forEach((w, i) => {
         uniforms.uWaveB.value[i]!.x = (w.phase - w.omega * time) % (2 * Math.PI);
       });

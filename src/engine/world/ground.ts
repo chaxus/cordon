@@ -1,5 +1,5 @@
 /**
- * 地面模块的入口：地面的组装在 world/ground-setup.ts。
+ * Ground module entry; assembly lives in world/ground-setup.ts.
  */
 import { buildGround, groundShowcase } from './ground-setup';
 import type { GameContext } from '../context';

@@ -1,13 +1,13 @@
-/** 几何体内容（GeometryData，由 render/resources.ts 打包）→ GPU 缓冲，按资源 id 缓存。 */
+/** Geometry payload (GeometryData from render/resources.ts) → GPU buffers, cached by resource id. */
 
 import type { GeometryData, ResourceId } from './render-list';
 
-/** 顶点交错布局：position 3 + normal 3 + uv 2 + color 3，共 11 个 float。缺的属性用 0 / 1 补齐。 */
+/** Interleaved vertex layout: position 3 + normal 3 + uv 2 + color 3 = 11 floats. Missing attributes padded with 0 / 1. */
 export const VERTEX_FLOATS = 11;
-/** 蒙皮属性：skinIndex 4 + skinWeight 4（索引转成 float）。 */
+/** Skinning: skinIndex 4 + skinWeight 4 (indices stored as float). */
 export const SKIN_FLOATS = 8;
 
-/** 自定义材质用到的非标准属性（如 aSeed、aLamp）：每个一份 float32 缓冲。 */
+/** Non-standard attributes for custom materials (e.g. aSeed, aLamp): one float32 buffer each. */
 export type ExtraAttribute = {
   buffer: GPUBuffer;
   itemSize: number;
@@ -20,15 +20,15 @@ export type GeometryGpu = {
   skin: GPUBuffer | null;
   index: GPUBuffer | null;
   indexFormat: GPUIndexFormat;
-  /** 可绘制的元素数：有索引时是索引数，否则是顶点数。 */
+  /** Drawable element count: index count when indexed, else vertex count. */
   count: number;
   hasNormal: boolean;
-  /** 局部包围球 (cx, cy, cz, r)（视锥剔除用）。 */
+  /** Local bounding sphere (cx, cy, cz, r) for frustum culling. */
   sphere: readonly [number, number, number, number];
   extra: Map<string, ExtraAttribute>;
 };
 
-/** writeBuffer 要求字节数是 4 的倍数（奇数个 uint16 索引不满足），先补齐。 */
+/** writeBuffer requires byte length multiple of 4 (odd uint16 index counts fail) — pad first. */
 const upload = (device: GPUDevice, data: ArrayBufferView, usage: number): GPUBuffer => {
   const size = Math.max(4, Math.ceil(data.byteLength / 4) * 4);
   const buffer = device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST });
@@ -43,12 +43,12 @@ const upload = (device: GPUDevice, data: ArrayBufferView, usage: number): GPUBuf
 };
 
 export type GeometryCache = {
-  /** 新建或更新一份几何体（大小不变的缓冲原地写入）。 */
+  /** Create or update geometry (in-place write when buffer size unchanged). */
   update(data: GeometryData): void;
   get(id: ResourceId): GeometryGpu | undefined;
-  /** 释放 id 对应的缓冲（几何体被回收或清空）。 */
+  /** Release buffers for id (geometry recycled or cleared). */
   drop(id: ResourceId): void;
-  /** 当前缓存的 GPU 字节数（统计用）。 */
+  /** Total cached GPU bytes (stats). */
   bytes(): number;
 };
 
@@ -58,7 +58,7 @@ export const createGeometryCache = (device: GPUDevice): GeometryCache => {
   const sizeOf = (g: GeometryGpu): number =>
     g.vertex.size + (g.skin?.size ?? 0) + (g.index?.size ?? 0);
 
-  /** 大小相同就写进旧缓冲（逐帧动画的几何，如手指弯曲），否则新建。 */
+  /** Same size → write into existing buffer (per-frame animated geo, e.g. finger bend); else recreate. */
   const reuse = (
     old: GPUBuffer | null | undefined,
     data: ArrayBufferView,

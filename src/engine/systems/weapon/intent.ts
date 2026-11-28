@@ -82,11 +82,11 @@ export const fireSpreadOffset = (
 
 export type FireMode = 'auto' | 'semi';
 
-/** 切到另一种射击模式。 */
+/** Toggle fire mode. */
 export const nextFireMode = (mode: FireMode): FireMode => (mode === 'auto' ? 'semi' : 'auto');
 
 /**
- * 半自动只在扳机刚扣下那一帧记一发（排队，等射速冷却到了再打出去）；全自动不用排队，按住就连发。
+ * Semi-auto queues one shot on the trigger edge (fires when rate cooldown allows); full-auto fires continuously while held.
  */
 export const semiShotQueued = (mode: FireMode, held: boolean, wasHeld: boolean): boolean =>
   mode === 'semi' && held && !wasHeld;

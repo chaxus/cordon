@@ -1,5 +1,5 @@
 /**
- * 堆场上的散件：路锥、轮胎垛、沙袋墙、纸箱堆、钢管垛。
+ * Parts in the yard: road cones, tire stacks, sandbag walls, carton stacks, and steel pipe stacks.
  */
 import type { BufferGeometry } from '../../three/binds';
 import type { GameContext } from '../../context';
@@ -22,8 +22,8 @@ import {
 } from '../kit';
 
 /**
- * 路锥：按 MUTCD 的 28 英寸（0.71 m）锥：14 英寸见方的黑色橡胶底座，橙色锥身；
- * 两道白色反光带 —— 上面一道 6 英寸、离锥顶 3.5 英寸，下面一道 4 英寸、和上一道隔 2 英寸。
+ * Road Cones: 28-inch (0.71 m) per MUTCD Cones: 14-inch square black rubber base, orange body;
+ * Two strips of white reflective tape - an upper one 6 inches 3.5 inches from the top of the cone, and a lower strip 4 inches 2 inches apart.
  */
 const IN = 0.0254;
 const buildCone = (ctx: GameContext, variant: number) => {
@@ -62,7 +62,7 @@ const buildCone = (ctx: GameContext, variant: number) => {
       wear,
     );
   }
-  // 锥顶开口一圈翻边
+  // The top opening of the cone is flanged
   const y = H - 0.4 * IN;
   b.add(
     'plastic_red',
@@ -78,7 +78,7 @@ const buildCone = (ctx: GameContext, variant: number) => {
     [1.25, 0.72, 0.45],
     wear,
   );
-  // 底座：14 英寸见方的圆角板，中间一圈凸台接锥身
+  // Base: 14-inch square rounded plate, with a boss in the middle connected to the cone body
   const s = 7 * IN,
     rr = 1.6 * IN,
     outline: P2[] = [];
@@ -113,8 +113,8 @@ const buildCone = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 卡车轮胎：外径 0.8 m、内径 0.52 m（20 寸轮辋）、宽 0.24 m 的回转体，胎面有两道纵沟；胎侧鼓出一点，胎圈处收进去。
- * 轮胎垛是四条胎摞起来，每条稍微错开、歪一点。
+ * Truck tire: a rotary body with an outer diameter of 0.8 m, an inner diameter of 0.52 m (20-inch rim), and a width of 0.24 m. The tread has two longitudinal grooves; the sidewall bulges a little and the bead is retracted.
+ * A tire stack is a stack of four tires, each slightly staggered and crooked.
  */
 const tyre = (): BufferGeometry => {
   const ro = 0.4,
@@ -127,7 +127,7 @@ const tyre = (): BufferGeometry => {
       [ro - 0.06, -half - 0.004],
       [ro - 0.02, -half + 0.01],
     ];
-  // 胎面：两道沟
+  // Tread: Two grooves
   const grooves = [-0.04, 0.04];
   p.push([ro, -half + 0.03]);
   for (const g of grooves) {
@@ -140,7 +140,7 @@ const tyre = (): BufferGeometry => {
     [ri + 0.03, half],
     [ri, half * 0.75],
   );
-  // 内侧（看不见的那面）封起来
+  // Seal the inside (the invisible side)
   p.push([ri - 0.005, 0], [ri, -half * 0.75]);
   return lathe(p, 22);
 };
@@ -159,7 +159,7 @@ const buildTireStack = (ctx: GameContext, variant: number) => {
           (b.rand() - 0.5) * (top ? 0.12 : 0.04),
         ] as const,
       };
-    // 胎肩的花纹块：两边各 22 块，跟胎面一起摆
+    // Tread blocks on tire shoulders: 22 blocks on each side, placed together with the tread
     for (let k = 0; k < 22; k += 1) {
       const a = ((k + (k % 2) * 0.5) / 22) * Math.PI * 2;
       for (const s of [-1, 1]) {
@@ -192,8 +192,8 @@ const buildTireStack = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 一只沙袋（中心在原点）：长 0.5、宽 0.3、高 0.17，装满沙子后是个枕头形 —— 方块按超椭圆把棱压圆，
- * 中间鼓、四边扁；一头扎口处收细。
+ * A sandbag (center at the origin): length 0.5, width 0.3, height 0.17. When filled with sand, it becomes a pillow shape - the square is made into a super ellipse and the edges are rounded.
+ * The middle is bulging and the four sides are flat; one end is tapered at the mouth.
  */
 const sandbag = (): BufferGeometry => {
   const L = 0.5,
@@ -205,15 +205,15 @@ const sandbag = (): BufferGeometry => {
     let x = pos.getX(i) / (L / 2),
       y = pos.getY(i) / (H / 2),
       z = pos.getZ(i) / (W / 2);
-    // 鼓起：越靠中间越厚；越靠边越扁
+    // Bulge: The closer to the middle, the thicker it gets; the closer to the side, the flatter it gets.
     const edge = Math.max(Math.abs(x), Math.abs(z));
     y *= 1 - 0.35 * edge ** 4;
-    // 角压圆：按超椭圆把方块的角往里收
+    // Corner rounding: Press the super ellipse to draw the corners of the square inward.
     const k = Math.pow(Math.abs(x) ** 4 + Math.abs(z) ** 4, 0.25) || 1;
     const round = Math.max(Math.abs(x), Math.abs(z)) / k;
     x *= round;
     z *= round;
-    // 扎口那头（+x）收细
+    // Tighten the end of the piercing (+x)
     if (x > 0.75) {
       const t = (x - 0.75) / 0.25;
       y *= 1 - 0.5 * t;
@@ -221,12 +221,12 @@ const sandbag = (): BufferGeometry => {
     }
     pos.setXYZ(i, x * (L / 2), y * (H / 2), z * (W / 2));
   }
-  // 非索引几何算出来的是平法线，按位置合并后才是圆滑的枕头
+  // The non-indexed geometry calculates the flat normal, and after merging it by position, it becomes a smooth pillow.
   return smooth(geo);
 };
 
 /**
- * 沙袋墙：长 2 m、厚 0.6 m（两排）、五层，上下层错缝（第二层起往里收一点，墙面微微往后斜）。
+ * Sandbag wall: 2 m long, 0.6 m thick (two rows), five layers, with staggered joints between the upper and lower layers (starting from the second layer, move inward, and the wall slopes slightly backward).
  */
 const buildSandbags = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 61 + 6),
@@ -262,8 +262,8 @@ const buildSandbags = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 一个纸箱：箱体（棱稍圆），顶上一道封箱胶带沿中缝贴到两侧；open 时四片顶盖翻开往外斜（长边两片斜 30°，
- * 短边两片斜 50°，都从箱口的棱上翻出去）。
+ * A carton: the box body (the edges are slightly rounded), with a sealing tape on the top along the middle seam to both sides; when opened, the four top covers are turned outwards (the two long sides are slanted at 30°,
+ * The two short sides are slanted at 50°, and both are turned out from the edges of the box mouth).
  */
 const addCarton = (
   b: PropBuilder,
@@ -288,7 +288,7 @@ const addCarton = (
     const long = Math.PI / 6,
       short = (50 * Math.PI) / 180;
     for (const s of [-1, 1]) {
-      // 长边（±z）上的盖：沿 z 长 d/2，从棱往外、往上斜
+      // Cover on the long side (±z): length d/2 along z, sloping outward and upward from the edge
       b.add(
         'cardboard',
         put(
@@ -300,7 +300,7 @@ const addCarton = (
         card,
         wear,
       );
-      // 短边（±x）上的盖
+      // Cover on short side (±x)
       b.add(
         'cardboard',
         put(
@@ -314,7 +314,7 @@ const addCarton = (
       );
     }
   } else {
-    // 封箱胶带：顶面中缝，两头折下去
+    // Sealing tape: seam in the top, fold down at both ends
     const tape: RGB = [1.05, 0.88, 0.6];
     b.add('tarp', put(box(0.05, 0.002, d + 0.002).translate(0, h + 0.001, 0)), tape, { ground: 0 });
     for (const s of [-1, 1]) {
@@ -347,8 +347,8 @@ const addCarton = (
 };
 
 /**
- * 纸箱堆：用 ISO 3394 的模数箱（600×400、400×300、300×200 的底面）。地上一大两中，大箱上压一个小的、转一点；
- * 箱子之间留 2 cm 以上的缝，翻开盖的那个放在最外面，盖板碰不到别的箱子。
+ * Carton stack: Use ISO 3394 modular boxes (bases of 600×400, 400×300, 300×200). One big and two are on the ground, press a small one on the big box and turn it a little;
+ * Leave a gap of more than 2 cm between the boxes, and place the one with the lid on the outside so that the cover cannot touch other boxes.
  */
 const buildCartons = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 67 + 3),
@@ -369,8 +369,8 @@ const buildCartons = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 钢管垛：外径 0.32 m、长 5.8 m 的钢管码成三层（3-2-1，金字塔），垫在三根方木上，最下层两头用楔子挡住。
- * 管口看得到壁厚（内壁更暗），有的管口还套着塑料护帽。
+ * Steel pipe stack: Steel pipes with an outer diameter of 0.32 m and a length of 5.8 m are stacked into three layers (3-2-1, pyramid), placed on three square logs, and the two ends of the lowest layer are blocked with wedges.
+ * The wall thickness can be seen at the nozzle (the inner wall is darker), and some nozzles are even covered with plastic protective caps.
  */
 const buildPipeStack = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 71 + 1),
@@ -404,7 +404,7 @@ const buildPipeStack = (ctx: GameContext, variant: number) => {
       const y = dunnage + r + level * Math.sqrt(3) * r,
         shift = (b.rand() - 0.5) * 0.12,
         tone = 0.85 + b.rand() * 0.25;
-      // 外壁、内壁（法线朝里，颜色更暗）、两头的端面
+      // Outer wall, inner wall (normal line facing inward, darker color), end faces at both ends
       b.add(
         'steel_rust',
         pose(cyl(r, r, L, 20, true, 4), { p: [shift, y, z], r: [0, 0, Math.PI / 2] }),
@@ -435,7 +435,7 @@ const buildPipeStack = (ctx: GameContext, variant: number) => {
         const capped = b.rand() < 0.35;
         const end = lathe(
           [
-            // 从外往里走：端面朝管口外面
+            // Walking from the outside in: the end faces the outside of the pipe mouth
             [r, 0],
             [r - wall, 0],
           ],
@@ -463,10 +463,10 @@ const buildPipeStack = (ctx: GameContext, variant: number) => {
       }
     });
   });
-  // 楔子：最下层两边的管子外侧
+  // Wedge: the outside of the tube on both sides of the lowest layer
   for (const x of [-2, 0, 2]) {
     for (const s of [-1, 1]) {
-      // 楔子的斜面朝着管子，尖端塞到最外面那根管子底下
+      // The bevel of the wedge faces the tube, and the tip is inserted under the outermost tube.
       const wedge: P2[] = [
         [0, 0],
         [0.12, 0],
@@ -475,7 +475,7 @@ const buildPipeStack = (ctx: GameContext, variant: number) => {
       b.add(
         'wood_dark',
         pose(slab(wedge, 0.08, 0.004), {
-          // 竖面朝外，斜面朝着管子：尖端塞到最外面那根管子底下（离管心 2r + 1 cm）
+          // Vertical side facing outward, bevel facing the tube: insert the tip under the outermost tube (2r + 1 cm from the center of the tube)
           p: [x, dunnage, s * (2 * r + 0.13)],
           r: [0, s * (Math.PI / 2), 0],
         }),

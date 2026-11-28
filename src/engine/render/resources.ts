@@ -1,15 +1,15 @@
 /**
- * 场景图对象 → 资源 id（gpu/render-list.ts ResourceId）。提取时给几何体、贴图、材质、物体分配 id，
- * 发现新的或被标记 needsUpdate 的几何体 / 贴图时打包内容，攒到 take() 一并交给渲染器；对象被回收后它的 id 进 released。
+ * Scene graph objects → resource ids (gpu/render-list.ts ResourceId). Extract assigns geometry, texture, material, and object ids;
+ * packs new or needsUpdate geometry/textures for take() to hand to the renderer; recycled objects push ids to released.
  *
- * 约定同 three：needsUpdate 由这里读取并清零（渲染器不再碰场景对象）；DataTexture 默认不翻转，其余图像默认翻转。
+ * three convention: needsUpdate is read and cleared here (renderer never touches scene objects); DataTexture default no flipY, other images flipY default true.
  */
 
 import { SKIN_FLOATS, VERTEX_FLOATS } from '../gpu/geometry-cache';
 import type { GeometryData, ResourceId, ResourceUpdates, TextureData } from '../gpu/render-list';
 import type { AttrLike, GeometryLike, TextureLike } from './scene-shapes';
 
-/** 归一化整数属性还原成 0..1 / -1..1（three 的 normalized 约定）。 */
+/** Denormalize integer attributes to 0..1 / -1..1 (three normalized convention). */
 const denormScale = (attr: AttrLike): number => {
   if (!attr.normalized) return 1;
   const a = attr.array;
@@ -102,7 +102,7 @@ const packExtra = (geo: GeometryLike): GeometryData['extra'] => {
   return out;
 };
 
-/** 局部包围球：three 的手设包围球优先，否则取顶点包围盒中心与到它的最远距离（视锥剔除用）。 */
+/** Local bounding sphere: hand-set three sphere first, else AABB center and max vertex distance (frustum culling). */
 const sphereOf = (geo: GeometryLike, pos: AttrLike): GeometryData['sphere'] => {
   const bs = geo.boundingSphere;
   if (bs) return [bs.center.x, bs.center.y, bs.center.z, bs.radius];
@@ -146,7 +146,7 @@ const isExternal = (img: unknown): img is GPUCopyExternalImageSource =>
     img.naturalWidth > 0) ||
   (typeof ImageData !== 'undefined' && img instanceof ImageData);
 
-/** 能上传就给出内容；没有图像、尺寸为 0、不是 RGBA8 数据时返回 null（下一帧再试）。 */
+/** Return uploadable content, or null if no image, zero size, or non-RGBA8 data (retry next frame). */
 const textureData = (id: ResourceId, tex: TextureLike): TextureData | null => {
   const img = tex.image as
     | {
@@ -187,13 +187,13 @@ const textureData = (id: ResourceId, tex: TextureLike): TextureData | null => {
 };
 
 export type ResourceTable = {
-  /** 任意对象的身份 id（材质、物体）。 */
+  /** Identity id for any object (material, drawable). */
   id(obj: object): ResourceId;
-  /** 几何体的 id；新的或内容有变时打包，等 take() 交出。 */
+  /** Geometry id; pack when new or content changed, flush on take(). */
   geometry(geo: GeometryLike): ResourceId;
-  /** 贴图的 id；还没上传过或标记了 needsUpdate 时打包。 */
+  /** Texture id; pack when never uploaded or needsUpdate. */
   texture(tex: TextureLike): ResourceId;
-  /** 取走攒下的变化（每份内容只交一次）。 */
+  /** Take pending changes (each payload handed off once). */
   take(): ResourceUpdates;
 };
 
@@ -213,7 +213,7 @@ export const createResourceTable = (): ResourceTable => {
     return v;
   };
 
-  /** 每个已打包几何体上次用的 position / index 属性（换了属性对象也算内容有变）。 */
+  /** Last position/index attrs per packed geometry (new attr object counts as content change). */
   const geoState = new Map<ResourceId, { position: unknown; index: unknown }>();
   const texUploaded = new Set<ResourceId>();
   let geometries = new Map<ResourceId, GeometryData>();
@@ -224,7 +224,7 @@ export const createResourceTable = (): ResourceTable => {
     const pos = geo.attributes['position'];
     const prev = geoState.get(gid);
     if (!pos || pos.count === 0) {
-      // 内容被清空：让渲染器丢掉旧缓冲，之后有数据再重新打包
+      // Content cleared: drop GPU buffers; repack when data returns
       if (prev) {
         geoState.delete(gid);
         geometries.delete(gid);
@@ -240,7 +240,7 @@ export const createResourceTable = (): ResourceTable => {
       prev.position !== pos ||
       prev.index !== geo.index;
     if (!dirty) return gid;
-    // 先被清空、同一批里又有了内容：撤回释放，否则渲染器会先建后删
+    // Cleared then repacked same frame: cancel release or renderer create-then-delete races
     if (!prev && released.includes(gid)) released = released.filter((r) => r !== gid);
     geometries.set(gid, {
       id: gid,
@@ -260,7 +260,7 @@ export const createResourceTable = (): ResourceTable => {
   const texture = (tex: TextureLike): ResourceId => {
     const tid = id(tex);
     if (!texUploaded.has(tid) || tex.needsUpdate === true) {
-      // 新图还没加载好时保留 needsUpdate，下一帧再试（第一次上传和之后换图都一样）
+      // Keep needsUpdate while image loading; retry next frame (first upload and swaps alike)
       const data = textureData(tid, tex);
       if (data) {
         textures.set(tid, data);

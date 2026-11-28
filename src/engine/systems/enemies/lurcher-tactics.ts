@@ -1,9 +1,9 @@
 /**
- * 扑击机的战术（敌人 AI 9b）：交战时去哪儿打、挨了几枪以后躲到哪儿、看丢以后去哪儿搜。
- * 沿用既有数值在旁边写明。
+ * urcher's tactics (enemy AI 9b): Where to fight, where to hide after several shots, where to search 10-14.
+ * Follow the existing values and note them next.
  *
- * 只做决定，不改敌人的状态：weapon/actors.ts 的扑击机要挑位置时调这里，拿回分数或"要不要"。
- * 伤害、射速、开火名额都不在这里：9b 只改走位和时机，不加火力（难度用 scripts/ai-eval.mjs 按种子配对对比）。
+ * Just make a decision, don't change the enemy's (13%) state: lurcher of the webon/actors.ts has to turn Publications here, get points or "want."
+ * Wounds, speeds of fire, openings are not here: 9b only moves and timings, not firepower (DCPs/ai-eva Ways of difficulty compared to seeds).
  */
 
 interface Point {
@@ -12,20 +12,20 @@ interface Point {
   z: number;
 }
 
-/** 从一个点看玩家：站着（枪口的高度）看不看得见，蹲着（机身的高度）看不看得见。 */
+/** From one point to another, the player: can't see by standing (height of gun-point), can't see by crouching (the height of the fuselage).*/
 export interface SpotView {
   standing: boolean;
   low: boolean;
 }
 
 /**
- * 挑射击位的分数（越小越好）。
- * - 路程：离自己每米 0.9 分（沿用既有数值的权重：换位走多远决定交火的节奏）；
- * - 散开：和别的交战扑击机在玩家那里张开的角度小于 SPREAD.angle 就加分，站得太近再加（同伴挤在一条线上，玩家一梭子扫过去）；
- * - 包抄：玩家正对着的扇区（FLANK.angle 以内）加分，宁可绕到侧面；
- * - 视线：站着看不见玩家加 22 分（沿用既有数值：看不见不是不能去，只是要走出来才能打）；站着看得见、蹲下看不见的是
- *   "半身掩体"，减分：探出来打，缩回去躲；
- * - 一点随机，几只扑击机不会挑同一个点。
+ * The score of the shooting position (the smaller the better).
+ * - Roadway: 0.9 cents per metre (/90 points per metre) (using the weight of Religion: how far the change of position determines the rhythm of the exchange of fire);
+ * - Dispersed: the other fights with lurcher have a less open angle than the players in SPREAD.angle, with points, too close.
+ * - Packing: the player is giving extra points to PROBLEM (within FLANK Legal) rather than to the side;
+ * - Vision: no player on the stand plus 22 cents.
+ *   "The Half-Face", minus: Discover Due to detection, retreat;
+ * - A little random, a few urchers wouldn't pick the same spot.
  */
 export const FIRE_SPOT = {
   travel: 0.9,
@@ -34,29 +34,29 @@ export const FIRE_SPOT = {
   jitter: 3,
 } as const;
 
-/** 散开：张角小于 angle（弧度）按比例加分，最多 penalty；两个位置不到 near 米再加 crowd。 */
+/** Dispersion: Angle is less than angle (radians) pro rata, up to penalty; two positions are less than near metres plus Crowd.*/
 export const SPREAD = { angle: (35 * Math.PI) / 180, penalty: 14, near: 3, crowd: 16 } as const;
 
-/** 包抄：玩家朝向两边各 angle（弧度）以内按比例加分，最多 penalty。 */
+/** Compression: Player points pro rata to each angle (radians), maximum penalty.*/
 export const FLANK = { angle: (25 * Math.PI) / 180, penalty: 6 } as const;
 
 export interface FireSpotInput<P extends Point = Point> {
   spot: P;
   self: Point;
   player: Point;
-  /** 玩家的水平朝向 player.yaw：玩家看的方向是 (-sin yaw, -cos yaw)（player.ts 的 forward 是 (0,0,-1) 转 yaw）。 */
+  /** Player level Parliamentarian.yaw: (-sin yaw,-cos yaw) (player.ts forward is (0,0,-1) turn yaw).*/
   playerYaw: number;
-  /** 别的交战扑击机要去的或正站着的位置。 */
+  /** Other battles Lucer are going or standing in position.*/
   allies: readonly Point[];
-  /** 关卡标好的掩体点给一点优惠（负数）。 */
+  /** A little discount (negative number) is given to the level marked bunkers.*/
   bias: number;
-  /** [0, 1) 的随机数。 */
+  /** [0, 1] Individual random number.*/
   noise: number;
-  /** 看视线要打射线，贵：只在前面几项加起来还有希望比 best 好时才调。 */
+  /** Zero, Zero, Zer, Zer, Zer, Zer, Zer, Zer, Zer,  Zer, Zer, Z robbed Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer,  1-3, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer,  162, Zer, Zer, Zer, Zer, Zer, Measure Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Zer, Z.*/
   view: (spot: P) => SpotView;
 }
 
-/** 两个水平方向的夹角（0..π）。 */
+/** Two horizontal angles (0.Opium).*/
 const flatAngle = (ax: number, az: number, bx: number, bz: number): number => {
   const la = Math.hypot(ax, az),
     lb = Math.hypot(bx, bz);
@@ -65,7 +65,7 @@ const flatAngle = (ax: number, az: number, bx: number, bz: number): number => {
   return Math.acos(Math.min(1, Math.max(-1, cos)));
 };
 
-/** 挑射击位：返回分数，比 best 差（或不在射程里）就返回 Infinity。射程外的点调用前就该滤掉。 */
+/** Picking the shot slot: returns the score, which is less (or not in range) than distorts the range. The point outside the range should be filtered before it is called.*/
 export const scoreFireSpot = <P extends Point>(input: FireSpotInput<P>, best: number): number => {
   const { spot, self, player } = input,
     toSpotX = spot.x - player.x,
@@ -84,7 +84,7 @@ export const scoreFireSpot = <P extends Point>(input: FireSpotInput<P>, best: nu
     toSpotZ,
   );
   if (facing < FLANK.angle) score += FLANK.penalty * (1 - facing / FLANK.angle);
-  // 视线最多改 FIRE_SPOT.peekCover 的优惠：加上它都比 best 差就不必打射线
+  // At most, the FIRE SPOT.peekCover preferences: plus it's no better than the best than the laser.
   if (score + FIRE_SPOT.peekCover >= best) return Infinity;
   const view = input.view(spot);
   if (!view.standing) score += FIRE_SPOT.noLos;
@@ -93,29 +93,29 @@ export const scoreFireSpot = <P extends Point>(input: FireSpotInput<P>, best: nu
 };
 
 /**
- * 挨打以后躲开：最近 BREAK.window 秒里挨的伤害（按指数衰减累计）到了最大血量的 share，就从射击位退到一个挡住视线的
- * 地方躲 hide 秒，再重新挑射击位探出来。两次躲之间至少隔 cooldown 秒，免得一直躲着不打。
- * 只在走位、瞄准、冷却这三段躲：预警亮了的那一发要打完（玩家看到了预警，就该挨这一轮），扑咬一旦起跳也收不回来。
- * share 0.3 是 42 HP：步枪打身体两枪（每枪 26）就到了，一枪不够。
+ * After being beaten, avoid: recently, the damage Replaced by an exponential decline in the seconds of BREK.Window reached the maximum blood mass of the sshare, and went back from the firing position to the one that 53/1ed the sight.
+ * Place hides the Hide seconds and repicks the shooting slots to find out. At least two seconds between hideouts before you stay away.
+ * It's only the three parts of walking, targeting, cooling: the one where the warning's bright is done (the player sees the warning, it's the wheel) and the bite can't be taken back if it jumps.
+ * Share 0.3 is 42 HP: two shots to body (26 per gun) arrive, one shot is not enough.
  */
 export const BREAK = {
   share: 0.3,
   window: 1.5,
   cooldown: 7,
   hide: [1.2, 2.2] as const,
-  /** 躲的地方离自己最远几米、离玩家至少几米。 */
+  /** The location is as far Chairmanship as a few metres and at least a few metres from the player.*/
   reach: 12,
   keepAway: 5,
 } as const;
 
-/** 能躲的阶段：还没开始打。 */
+/** The hiding phase: not yet started.*/
 const CAN_BREAK = new Set(['move', 'aim', 'cool']);
 
-/** 最近挨的伤害（挨打时直接加上）过了 dt 秒，累计的伤害还剩多少。 */
+/** The most recent injuries62 (additioned directly when beaten) have passed Programmes Dt seconds, Against which the cumulative amount of injuries remains.*/
 export const hurtDecay = (recent: number, dt: number): number =>
   recent * Math.exp(-dt / BREAK.window);
 
-/** 该不该躲：伤害够了、冷却过了、在能躲的阶段。 */
+/** Should we hide: hurt enough, cooled Available.*/
 export const shouldBreakOff = (
   recent: number,
   maxHp: number,
@@ -131,7 +131,7 @@ export interface HideSpotInput<P extends Point = Point> {
   view: (spot: P) => SpotView;
 }
 
-/** 躲的地方的分数（越小越好）：站着看不见玩家才行，离自己越近越好；不行返回 Infinity。 */
+/** Scores of places to hide (as small as possible): stand up and be as close as you can to yourself; do not return to Infinity.*/
 export const scoreHideSpot = <P extends Point>(input: HideSpotInput<P>, best: number): number => {
   const { spot, self, player } = input,
     away = Math.hypot(spot.x - self.x, spot.z - self.z);
@@ -143,13 +143,13 @@ export const scoreHideSpot = <P extends Point>(input: HideSpotInput<P>, best: nu
 };
 
 /**
- * 看丢以后搜：走到最后知道的位置还没看见人，就在那一带再走 points 个随机点（radius 米内，用潜行的速度）再停下张望，
- * 而不是原地转圈。最后知道的位置挪了超过 moved 米（又听到动静、同伴报了新位置）就重新数。
+ * When you lose it, you search it: when you get to the last place you know, you don't see anyone, you just walk around the area, and you stop looking.
+ * Not in circles. The last known position was to move more than milved rice (again moving and a new location for the companions).
  */
 export const SEARCH = { points: 2, radius: 6, moved: 2 } as const;
 
 /**
- * 等名额：看得见玩家、冷却好了、却一直拿不到开火名额超过 wait 秒，就换一个射击位（往侧面走）而不是站在原地干等。
- * 不多开火：名额还是那几个，只是等的时候在动。
+ * Equivalent: you can see players, you can cool them, but you can't get more shots than a second, you can switch to a firing position (to the side) instead of standing in place.
+ * No more fire: the slots are still there, just waiting to move.
  */
 export const TOKEN_WAIT = { wait: 2.5 } as const;

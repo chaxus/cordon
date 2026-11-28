@@ -1,7 +1,7 @@
 /**
- * Berth 4 西侧的进港道路（x −100..−40，z −30..28），从堆场西门（x −38，z 2..8，levels/berth4-yard.ts）出去就是。
- * 中间是一条进港路：外侧检查站（岗亭、道闸），水泥隔离墩隔出车道，车道上停着排队的集装箱；
- * 北边是两排冷藏箱和发电机，南边是堆放场（托盘、木箱、叉车、管材）。
+ * The entrance road on the west side of Berth 4 (x −100..−40, z −30..28), just go out from the west gate of the yard (x −38, z 2..8, levels/berth4-yard.ts).
+ * In the middle is an inbound road: the outer checkpoint (guard box, gate), the cement isolation pier separates the lane, and the queue of containers is parked on the lane;
+ * To the north are two rows of refrigerated containers and generators, and to the south is the storage yard (pallets, wooden boxes, forklifts, pipes).
  */
 
 import type {
@@ -13,7 +13,7 @@ import type {
 } from './types';
 
 const HALF_PI = Math.PI / 2;
-/** 道路两侧隔离墩的 z（进港路宽约 11 m，对着老西门 z 2..8）。 */
+/** z of the isolation piers on both sides of the road (the entrance road is about 11 m wide, facing the old west gate z 2..8). */
 const ROAD_Z = [-0.6, 10.6] as const;
 const CHECKPOINT_X = -72;
 
@@ -34,14 +34,14 @@ const place = (
   });
 };
 
-// 外围：北、南两面接老围栏的西端，西面是地图边，封死
+// Periphery: The north and south sides are connected to the west end of the old fence, and the west side is the map edge, which is sealed.
 pieces.push(
   { kind: 'fence', from: [-100, 28], to: [-38, 28], seed: 800 },
   { kind: 'fence', from: [-100, -30], to: [-38, -30], seed: 850 },
   { kind: 'fence', from: [-100, -30], to: [-100, 28], seed: 900 },
 );
 
-// 道路两侧的隔离墩：每 4 个一段，段间留口子，人可以横穿
+// Isolation piers on both sides of the road: every 4 sections, leaving openings between sections so that people can cross
 for (const z of ROAD_Z) {
   for (let x = -96; x <= -46; x += 3.2) {
     if (Math.floor((x + 96) / 3.2) % 5 === 4) continue;
@@ -50,7 +50,7 @@ for (const z of ROAD_Z) {
   }
 }
 
-// 路面标线：中间白色虚线，两侧黄色边线，检查站前一条停车线
+// Pavement markings: white dotted line in the middle, yellow edge lines on both sides, and a parking line in front of the checkpoint
 pieces.push(
   { kind: 'line', from: [-99, 5], to: [-41, 5], width: 0.15, color: 'white', dash: 3 },
   { kind: 'line', from: [-99, 0.3], to: [-41, 0.3], width: 0.12, color: 'yellow' },
@@ -64,7 +64,7 @@ pieces.push(
   },
 );
 
-// 外侧检查站：两个岗亭夹着道闸
+// Outside checkpoint: two guard booths sandwiching the gate
 place('guard_booth', CHECKPOINT_X, -2.6, 0);
 place('guard_booth', CHECKPOINT_X, 13.4, Math.PI);
 place('gate_arm', CHECKPOINT_X - 1.2, 5, HALF_PI);
@@ -72,7 +72,7 @@ place('sign_post', CHECKPOINT_X + 3, -1.8, HALF_PI, { sign: 'no_entry' });
 place('sign_post', -44, 11.8, HALF_PI, { sign: 'berth4' });
 for (const x of [-68, -66.5, -65]) place('traffic_cone', x, 5 + (x + 66.5) * 0.4, 0);
 
-// 车道上排队的集装箱（像停着的挂车），错开留出通道
+// Containers lined up in the driveway (like parked trailers), staggered to leave a passage
 pieces.push(
   { kind: 'stack', at: [-88, 2.6], items: [[40, 'blue']], jitter: 0 },
   { kind: 'stack', at: [-52, 2.6], items: [[40, 'orange']], jitter: 0 },
@@ -80,7 +80,7 @@ pieces.push(
   { kind: 'stack', at: [-58, 7.6], items: [[20, 'red']], jitter: 0 },
 );
 
-// 灯杆沿路
+// Light poles along the road
 for (const [x, z] of [
   [-94, -2.4],
   [-80, 12.6],
@@ -90,9 +90,9 @@ for (const [x, z] of [
   place('light_mast', x, z);
 }
 
-// 北边：两排冷藏箱（两层），中间是发电机和电缆盘
+// North: two rows of refrigerated boxes (two levels), with generators and cable drums in the middle
 {
-  // 20 尺箱长 6.06，冷藏机组从箱尾伸出约 0.45 m，间距 6.6 才不会插进相邻的箱子
+  // The 20-foot box is 6.06 meters long. The refrigeration unit extends about 0.45 meters from the end of the box. The distance is 6.6 meters so that it will not be inserted into adjacent boxes.
   const xs = [-94, -87.4, -80.8, -74.2, -67.6];
   for (const [i, x] of xs.entries()) {
     for (const z of [17.5, 24.5]) {
@@ -115,7 +115,7 @@ for (const [x, z] of [
   place('tire_stack', -56, 23, 0);
 }
 
-// 南边：堆放场
+// South: Storage yard
 {
   const rows: Array<readonly [string, number, number, number]> = [
     ['pallet_stack', -94, -12, 0.05],
@@ -157,7 +157,7 @@ export const BERTH4_WEST_ROAD: LevelDistrictDef = { id: 'west_road', pieces };
 
 export const BERTH4_WEST_ZONE: LevelZoneDef = { name: 'road', min: [-100, -30], max: [-40, 28] };
 
-/** 出生点都离开局点（−32, 6）40 m 以上，开局的敌人不至于总从刚打开的西门背后进来。 */
+/** The spawn points are all more than 40 meters away from the game point (−32, 6). The enemies at the beginning will not always come in from behind the newly opened west door. */
 export const BERTH4_WEST_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'ground', zone: 'road', pos: [-90, 0, 5] },
   { type: 'ground', zone: 'road', pos: [-76, 0, 4] },
@@ -168,7 +168,7 @@ export const BERTH4_WEST_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'air', zone: 'road', pos: [-70, 9, 22] },
 ];
 
-/** 掩体点：隔离墩外侧、排队集装箱两头、堆放场里。 */
+/** Bunker points: outside the isolation pier, at both ends of the queued containers, and in the storage yard. */
 export const BERTH4_WEST_COVER: readonly Vec3Tuple[] = [
   [-90, 0, -1.6],
   [-62, 0, -1.6],

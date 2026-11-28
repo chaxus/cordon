@@ -1,28 +1,28 @@
 /**
- * 按 LevelBuildingDef 搭一栋能走进去的建筑：四面外墙按门窗开口切成实心块（每块两层皮、带碰撞体），
- * 楼板（多层时留楼梯口）、楼梯、屋顶。材质同库棚：外皮下段混凝土、上段压型钢板，内皮用室内材质。
+ * According to LevelBuildingDef, build a building that can be walked into: the four exterior walls are cut into solid blocks according to the door and window openings (each block has two layers of skin and a collision body).
+ * Floor slabs (leave stair openings when there are multiple floors), stairs, and roofs. The materials are the same as those of the warehouse shed: the lower section of the outer skin is concrete, the upper section is profiled steel plate, and the inner skin is made of indoor materials.
  */
 
 import type { Stage } from './stage';
 import type { BuildingOpening, LevelBuildingDef } from './levels/types';
 
-/** 多层建筑的层高：正好一段金属楼梯的高度（props 的 stairs_metal 升高 2.6 m）。 */
+/** Floor height of a multi-story building: exactly the height of a metal staircase (stairs_metal in props raised by 2.6 m). */
 export const STOREY_HEIGHT = 2.6;
 const WALL = 0.25;
-/** 外皮的厚度；内皮占剩下的部分。 */
+/** The thickness of the outer skin; the inner skin makes up the rest. */
 const SKIN = 0.12;
-/** 外墙下段混凝土的高度，同 Berth 4 的库棚。 */
+/** The height of the concrete in the lower section of the exterior wall is the same as the storage shed in Berth 4. */
 const BAND = 1.2;
 const SLAB = 0.15;
 const ROOF = 0.2;
-/** 楼梯口比楼梯（长 3 m、宽 1 m）四周各放宽一点，免得碰头。 */
+/** The stairwell is wider on all sides than the staircase (3 m long and 1 m wide) to avoid bumping heads. */
 const STAIR_HOLE = { halfX: 1.6, halfZ: 0.6 } as const;
 
 export type InteriorBox = { min: [number, number, number]; max: [number, number, number] };
 
 type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-/** 墙面坐标（u 沿墙、depth 从外表面往里）换成世界坐标的 xz 范围。 */
+/** The wall coordinates (u along the wall, depth from the outer surface inward) are converted into the xz range of world coordinates. */
 const wallRect = (
   b: LevelBuildingDef,
   side: BuildingOpening['side'],
@@ -45,7 +45,7 @@ const wallRect = (
   }
 };
 
-/** [0, height] 去掉开口后剩下的实心区间。 */
+/** [0, height] The solid interval remaining after removing the openings. */
 const solidSpans = (
   height: number,
   gaps: ReadonlyArray<readonly [number, number]>,
@@ -67,7 +67,7 @@ const buildWall = (
   side: BuildingOpening['side'],
   height: number,
 ): void => {
-  // 南北墙占满整个宽度，东西墙夹在它们之间，转角不重叠
+  // The north and south walls occupy the entire width, the east and west walls are sandwiched between them, and the corners do not overlap
   const half = side === 'n' || side === 's' ? b.size[0] / 2 : b.size[1] / 2 - WALL;
   const openings = b.openings.filter((o) => o.side === side);
   const cuts = new Set<number>([-half, half]);
@@ -108,7 +108,7 @@ const buildWall = (
 
 const RAIL_HEIGHT = 1.05;
 
-/** 一段栏杆：顶杆、中杆和两头立柱，外加一整块挡人的碰撞体（子弹能穿过）。 */
+/** A section of railing: top pole, middle pole and two uprights, plus a whole collision body to block people (bullets can pass through). */
 const buildRail = (
   kit: Stage,
   x0: number,
@@ -141,7 +141,7 @@ const buildRail = (
   );
 };
 
-/** 楼板：整块减去楼梯口，剩下最多四块，每块带碰撞体。 */
+/** Floor slab: The whole piece minus the stairwell, leaving up to four pieces, each with a collision body. */
 const buildFloor = (kit: Stage, inside: Rect, top: number, hole: Rect | null): void => {
   const pieces: Rect[] = hole
     ? [
@@ -170,9 +170,9 @@ export const buildBuilding = (kit: Stage, b: LevelBuildingDef): InteriorBox => {
       z1: cz + sz / 2 - WALL,
     };
   for (const side of ['n', 's', 'e', 'w'] as const) buildWall(kit, b, side, height);
-  // 首层地面略高于室外地面，免得和地面重叠闪烁（低于楼梯能跨上的高度）
+  // The ground on the first floor should be slightly higher than the outdoor ground to avoid overlapping and flickering with the ground (lower than the height that the stairs can climb)
   kit.slab(kit.MI('floor_epoxy'), inside.x0, -0.05, inside.z0, inside.x1, 0.03, inside.z1);
-  // 楼梯在南墙边的两条并排通道里：偶数层朝东上、奇数层朝西上，上一层的楼梯口正对下一段楼梯
+  // The stairs are in two side-by-side passages on the south wall: the even-numbered floors go up to the east, and the odd-numbered floors go up to the west. The stairwell of the upper floor is facing the next flight of stairs.
   const laneZ = [inside.z0 + 0.7, inside.z0 + 1.85] as const;
   for (let s = 0; s < storeys - 1; s += 1) {
     const z = laneZ[s % 2] ?? 0;
@@ -186,14 +186,14 @@ export const buildBuilding = (kit: Stage, b: LevelBuildingDef): InteriorBox => {
       };
     kit.stairs(cx, z, up, s * STOREY_HEIGHT, { seed: Math.round(cx * 7 + cz * 3) + s });
     buildFloor(kit, inside, top, hole);
-    // 楼梯口围栏：上楼那头敞开；远端和朝屋里的长边拦住，免得从楼上掉进楼梯口。
-    // 第一条通道贴着南墙，那条长边有墙挡着；第二条通道两条长边都要拦
+    // Fence at the stairway: Open at the upper end; block the far end and the long side toward the house to prevent falling into the stairwell from upstairs.
+    // The first passage is close to the south wall, and the long side is blocked by the wall; the second passage is blocked on both long sides.
     const farX = up === 0 ? hole.x0 : hole.x1;
     buildRail(kit, farX, hole.z0, farX, hole.z1, top);
     buildRail(kit, hole.x0, hole.z1, hole.x1, hole.z1, top);
     if (s % 2 === 1) buildRail(kit, hole.x0, hole.z0, hole.x1, hole.z0, top);
   }
-  // 屋顶：外面压型钢板，下面是室内材质
+  // Roof: profiled steel plate on the outside, interior material on the bottom
   const roof: Rect = { x0: cx - sx / 2, z0: cz - sz / 2, x1: cx + sx / 2, z1: cz + sz / 2 };
   kit.slab(kit.MI('concrete_painted'), roof.x0, height, roof.z0, roof.x1, height + 0.03, roof.z1);
   kit.slab(

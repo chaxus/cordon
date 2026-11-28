@@ -1,7 +1,7 @@
 /**
- * Berth 4 北端的作业区（x −38..24，z 90..140），从集装箱堆场北围栏的口子（x −16..−8）进来。
- * 一座能进去的仓库（36 × 22 m，高 8 m：南面两扇卷帘门、北面一扇、东侧小门、西侧高窗；
- * 里面三排货架、托盘、叉车，北墙边有楼梯上夹层走道），东北角一座四层控制楼（楼上每层北、东、西三面带窗，顶层能俯瞰全场）。
+ * The operating area at the northern end of Berth 4 (x −38..24, z 90..140), enter through the opening of the north fence of the container yard (x −16..−8).
+ * An accessible warehouse (36 × 22 m, height 8 m: two rolling doors on the south, one on the north, small door on the east, high window on the west;
+ * There are three rows of shelves, pallets, and forklifts inside, and there are stairs and mezzanine walkways on the north wall), and a four-story control building in the northeast corner (each upstairs floor has windows on the north, east, and west sides, and the top floor overlooks the entire site).
  */
 
 import type {
@@ -16,7 +16,7 @@ import type {
 const HALF_PI = Math.PI / 2;
 const WAREHOUSE = { at: [-12, 113] as const, size: [36, 22] as const, height: 8 };
 const TOWER = { at: [16, 132] as const, size: [7, 7] as const, storeys: 4 };
-/** 与 world/building.ts 的 STOREY_HEIGHT 相同。 */
+/** Same as STOREY_HEIGHT of world/building.ts. */
 const STOREY = 2.6;
 
 const pieces: DistrictPiece[] = [];
@@ -38,20 +38,20 @@ const place = (
   });
 };
 
-// 外围：西、北、东三面（南面是堆场的北围栏，开了口）
+// Periphery: west, north, and east sides (the south side is the north fence of the yard, with an opening)
 pieces.push(
   { kind: 'fence', from: [-38, 90], to: [-38, 140], seed: 1000 },
   { kind: 'fence', from: [-38, 140], to: [24, 140], seed: 1050 },
   { kind: 'fence', from: [24, 140], to: [24, 90], seed: 1100 },
 );
 
-// 仓库
+// storehouse
 {
   const doors: BuildingOpening[] = [
     { side: 's', at: -9, width: 5, y0: 0, y1: 4.6 },
     { side: 's', at: 9, width: 5, y0: 0, y1: 4.6 },
     { side: 'n', at: 0, width: 5, y0: 0, y1: 4.6 },
-    // 门至少 2.2 m 宽：导航网格把墙外扩 0.5 m，再窄猎犬就进不来
+    // The door must be at least 2.2 m wide: the navigation grid extends the wall by 0.5 m. If it is narrower, the hound will not be able to get in.
     { side: 'e', at: 4, width: 2.2, y0: 0, y1: 2.2 },
     ...[-6, 0, 6].map((at): BuildingOpening => ({ side: 'w', at, width: 3, y0: 5.2, y1: 6.4 })),
   ];
@@ -63,7 +63,7 @@ pieces.push(
     openings: doors,
   });
   const [cx, cz] = WAREHOUSE.at;
-  // 三排货架（东西向），中间是通道
+  // Three rows of shelves (east-west direction), with an aisle in the middle
   for (const z of [cz - 5, cz, cz + 5]) {
     for (const x of [cx - 13, cx - 10.2, cx - 7.4, cx + 2.6, cx + 5.4])
       place('shelf_rack', x, z, 0);
@@ -75,7 +75,7 @@ pieces.push(
   place('ibc_tote', cx - 15.5, cz - 8, 0);
   place('ibc_tote', cx - 15.5, cz - 6.6, 0.05);
   place('cardboard_boxes', cx - 2.5, cz - 8.5, 0.2);
-  // 南面两扇卷帘门前的装卸区：黄色框线
+  // Loading and unloading area in front of the two rolling shutter doors on the south: yellow frame
   for (const dx of [-9, 9]) {
     const doorZ = cz - WAREHOUSE.size[1] / 2;
     pieces.push(
@@ -102,7 +102,7 @@ pieces.push(
       },
     );
   }
-  // 顶灯三盏，挂在屋架下
+  // Three overhead lights, hung under the roof trusses
   for (const dx of [-11, 0, 11]) {
     pieces.push({
       kind: 'light',
@@ -112,25 +112,25 @@ pieces.push(
       distance: 16,
     });
   }
-  // 夹层：西头楼梯上去，沿北墙的走道，东头楼梯下来
+  // Mezzanine: Go up the stairs at the west end, follow the walkway along the north wall, and go down the stairs at the east end.
   const deckZ = cz + WAREHOUSE.size[1] / 2 - 1.2;
   pieces.push({ kind: 'stairs', at: [cx - 15.5, deckZ], yaw: 0, seed: 1201 });
   for (let i = 0; i < 6; i += 1) {
     pieces.push({ kind: 'catwalk', at: [cx - 12.5 + i * 3, deckZ], y: 2.54, seed: 1210 + i });
   }
-  // 走道外沿的立柱（走道零件本身没有腿），避开北门（x cx−2.5..cx+2.5）
+  // Columns on the outer edge of the walkway (the walkway part itself has no legs), avoiding the north door (x cx−2.5..cx+2.5)
   for (const x of [cx - 14, cx - 11, cx - 8, cx - 5, cx + 4]) {
     pieces.push({ kind: 'post', at: [x, deckZ - 0.55], height: 2.5 });
   }
-  // 走道东头再下来一段楼梯，夹层是一圈，不会走到头掉下去
+  // There is another flight of stairs down from the east end of the corridor. The mezzanine is a circle, so you won't fall down at the end.
   pieces.push({ kind: 'stairs', at: [cx + 5.5, deckZ], yaw: Math.PI, seed: 1220 });
 }
 
-// 控制楼：首层西侧一扇门，楼上每层四面一圈窗
+// Control building: one door on the west side of the first floor, and a circle of windows on each floor above.
 {
   const windows: BuildingOpening[] = [];
   for (let s = 1; s < TOWER.storeys; s += 1) {
-    // 南墙边是楼梯，窗开在另外三面，免得从楼梯上翻出去
+    // There is a staircase next to the south wall, and the windows are open on the other three sides to prevent them from climbing out of the stairs.
     for (const side of ['n', 'e', 'w'] as const) {
       windows.push({ side, at: 0, width: 5, y0: s * STOREY + 1.0, y1: s * STOREY + 2.1 });
     }
@@ -144,7 +144,7 @@ pieces.push(
   });
 }
 
-// 控制楼每层一盏灯，挂在房间中间偏北（南边是楼梯）
+// There is one light on each floor of the control building, hung in the middle of the room to the north (the stairs are to the south)
 for (let s = 0; s < TOWER.storeys; s += 1) {
   pieces.push({
     kind: 'light',
@@ -155,7 +155,7 @@ for (let s = 0; s < TOWER.storeys; s += 1) {
   });
 }
 
-// 场院
+// Courtyard
 for (const [x, z] of [
   [-36.5, 98],
   [22.5, 98],

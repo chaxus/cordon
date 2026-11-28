@@ -1,10 +1,10 @@
 /**
- * 抛出来的弹壳：真实尺寸的 5.56 × 45 mm 弹壳，按刚体算落地、弹跳、滚动（rigid.ts）。
+ * Throwing casing: 5.56 x 45 mm casing in real size, in hard form, jumping, rolling (rigid.ts).
  *
- * - 形状：按 SAAMI 图纸的外轮廓车出来（底缘倒角、抽壳槽、略带锥度的壳体、肩、颈、口部倒角）；
- * - 碰撞：两头各一个球（底那头粗、颈那头细）连成的胶囊，滚起来走的是一段弧（和真的弹壳一样）；
- * - 刚打出来的弹壳有一两百度，最初半秒冒一点热气；
- * - 落地时通知一声（声音按它放），落到水里沉掉。
+ * - Shape: the exterior of the cart, which is based on SAAMI drawings (dependency angle, shell slots, a slightly conical shell, shoulder, neck133, 1-3);
+ * - Collisions: one ball each (the thick one at the bottom, the thin one on the neck), a capsule rolled up with an arc (like the real casing);
+ * - Casing is a hundred degrees and a little hot in the first half-seconds;
+ * - A call when you land (it presses) and sink in the water.
  */
 import { LatheGeometry, MeshStandardMaterial, Vector2, Vector3 } from '../../three/binds';
 import type { Material } from 'three';
@@ -13,42 +13,42 @@ import { createRigid, type Body, type BodyShape, type Raycast } from './rigid';
 type Vec = { x: number; y: number; z: number };
 export interface ShellDeps {
   raycast?: Raycast;
-  /** 落地一下（够重的那几下）：位置（共用的向量，当场读）、地面材质。 */
+  /** Landing down (the ones that are heavy enough): position (shared vector, read on the spot), ground materials.*/
   onBounce?: ((pos: Vector3, surface: string) => void) | undefined;
-  /** 冒一点热气。 */
+  /** Take a little heat.*/
   puff?: (pos: Vec) => void;
   material?: Material | null;
 }
 
-/** 5.56 × 45 mm（SAAMI）：全长 44.7 mm，底缘直径 9.6 mm，颈外径 6.43 mm。 */
+/** 5.56 x 45 mm (SAAMI): Full length 44.7 mm, base diameter 9.6 mm, neck diameter 6.43 mm.*/
 const LENGTH = 0.0447;
 const BASE_R = 0.0048;
 const NECK_R = 0.0032;
 const TAU = 2 * Math.PI;
-/** 黄铜撞混凝土：重重摔下时恢复系数约 0.4。 */
+/** Copper colliding with concrete: The recovery factor is about 0.4 when it falls.*/
 const RESTITUTION = 0.4;
-/** 黄铜在混凝土上的摩擦系数。 */
+/** Bronze friction coefficients on concrete.*/
 const FRICTION = 0.35;
-/** 滚动阻力：贴地时角速度和速度每秒衰减的比例（地面的粗糙和形变；滚一两秒停下）。 */
+/** Rolling resistance: the rate of decline per second at the corner and speed (coarse and deformation of the ground; rolling for one or two seconds).*/
 const ROLL_DAMP = 2;
-/** 发出落地声音的最小撞击速度（m/s），每颗最多几下（后面的小跳听不出来）。 */
+/** The Normally Minimum Impact Speed (m/s) with a landing sound, with a maximum of a few Obtainables per piece.*/
 const SOUND_V = 0.6;
 const SOUND_MAX = 3;
-/** 停在地上多久后沉下去（s）。 */
+/** How long before you sink on the ground (s).*/
 const KEEP_S = 10;
-/** 抛壳挺子撞在弹壳底缘一侧，弹壳主要绕横轴翻，每秒 8–14 圈；绕长轴只有一点。 */
+/** The shell bumps on the bottom edge of the casing undertakes the main spin around the axis at 8-14 laps per second; the long axis is only a little.*/
 const TUMBLE_REV = [8, 14] as const;
 const ROLL_REV = 1;
-/** 热气：头 0.4 s 每 0.2 s 冒一点（一丝热气，两团就连成一缕）。 */
+/** Heat: Head 0.4 s per 0.2 s a little bit (a little heat, two clusters in one).*/
 const HOT_S = 0.4;
 const PUFF_EVERY = 0.2;
-/** 车床的分段数：4.5 cm 的东西近看也圆。 */
+/** Number of parts of the carbed: 4.5 cm things are round and round.*/
 const LATHE_SEGMENTS = 16;
-/** 没有场景材质时的黄铜：抛光过的弹壳黄铜（反射率约 0.9 / 0.7 / 0.4），粗糙度 0.25。 */
+/** Copper without scene material: polished casing brass (ref/28 / 0.7 / 0.4), roughness 0.25.*/
 const BRASS = { color: 0xe6b366, roughness: 0.25 };
 const CAP = 64;
 
-/** 外轮廓（半径，离底的高度，mm），从底心到口部内沿，一路往上不折回。 */
+/** The outer contours (radio, height from the bottom, mm), from the bottom to the inside of the mouth, do not go back up.*/
 const OUTLINE_MM: readonly (readonly [number, number])[] = [
   [0, 0],
   [4.5, 0],
@@ -64,7 +64,7 @@ const OUTLINE_MM: readonly (readonly [number, number])[] = [
   [2.85, 44.7],
 ];
 
-/** 一颗弹壳的形状：两个球、绕长轴对称的转动惯量（质量取 1：绕长轴 ½r²，绕横轴 (3r² + L²) / 12）。 */
+/** The shape of a casing: two balls, a symmetrical rotational inertia (mass 5,000 ⁄2r2, arc (3r2 + L2) / 12).*/
 const SHAPE: BodyShape = {
   ends: [
     { y: -LENGTH / 2 + BASE_R, r: BASE_R },
@@ -77,7 +77,7 @@ const SHAPE: BodyShape = {
   friction: FRICTION,
   rollDamp: ROLL_DAMP,
   keep: KEEP_S,
-  // 沉一个直径
+  // A diameter.
   sink: 2 * BASE_R,
 };
 
@@ -103,7 +103,7 @@ export const createShells = (deps: ShellDeps) => {
       hooks: {
         land(b, speed) {
           if (b.ground === 'water') {
-            // 落进水里：响一声、沉下去
+            // Fall into the water: a bang, sink
             sound(b, Math.max(speed, SOUND_V));
             return false;
           }
@@ -124,14 +124,14 @@ export const createShells = (deps: ShellDeps) => {
 
   return {
     mesh: rigid.mesh,
-    /** 从 pos 以速度 vel 抛出一颗：朝向随机，绕横轴翻着飞。 */
+    /** Throw one from the pos at speed: heading for random, turning around the axis.*/
     eject(pos: Vec, vel: Vec, rand: () => number) {
       const b = rigid.spawn(pos, vel, SHAPE);
       b.q.setFromAxisAngle(
         axis.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(),
         rand() * TAU,
       );
-      // 横轴（弹壳自己的 x）上翻，长轴（y）上转一点，转到世界坐标
+      // Crossing its own x 0.7.
       const tumble = TAU * between(rand, TUMBLE_REV[0], TUMBLE_REV[1]) * (rand() < 0.5 ? -1 : 1);
       b.w.set(tumble, TAU * ROLL_REV * (rand() - 0.5), 0).applyQuaternion(b.q);
     },

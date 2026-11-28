@@ -24,7 +24,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, tol = 1e-4): void
 };
 const v3 = (v: { x: number; y: number; z: number }): number[] => [v.x, v.y, v.z];
 
-/** 两边同一份随机几何：12 个顶点、带法线，可选 18 个索引（6 个三角形）。 */
+/** Same random geometry both sides: 12 verts with normals, optional 18 indices (6 tris). */
 const pair = (indexed: boolean): { ours: BufferGeometry; ref: any } => {
   const pos = Array.from({ length: 36 }, () => rng() * 4);
   const nor = Array.from({ length: 36 }, () => rng());

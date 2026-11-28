@@ -1,8 +1,8 @@
 /**
- * 河岸关卡的远景（LevelDef.base 'riverbank'）：代替港口天际线，四周是内陆的工业区。
- * - 地：一大片平地盖住远处的海，东边留一条约 60 m 宽的河，对岸是一道矮堤；
- * - 远处一圈低矮的厂房和仓库，几栋高些的楼亮着零星的窗，几根烟囱顶上闪红灯，西边一排输电塔。
- * 全部是简单的方块和圆柱，靠雾和暮色变成剪影。
+ * View of Riverbank Level (LevelDef.base 'riverbank'): In place of the harbor skyline, it is surrounded by industrial areas inland.
+ * - Land: A large piece of flat land covers the sea in the distance, leaving a river about 60 m wide in the east and a low embankment on the other side;
+ * - There is a circle of low factories and warehouses in the distance, a few taller buildings with scattered windows, red lights flashing on top of several chimneys, and a row of transmission towers to the west.
+ * All simple squares and columns, transformed into silhouettes by fog and twilight.
  */
 import type { Material } from '../three/binds';
 import { Group, Mesh, MeshStandardMaterial, PlaneGeometry } from '../three/binds';
@@ -12,11 +12,11 @@ import { PropBuilder } from '../props/kit';
 import type { Lamps } from './lamps';
 import type { LevelTerrainDef } from './levels/types';
 
-/** 对岸离西岸（关卡的 quayX）多远：河宽。 */
+/** How far is the opposite bank from the west bank (quayX of the level): the width of the river. */
 const RIVER_WIDTH = 62;
-/** 干地面盖层离关卡地面的高度：再低远处会和湿地面抢深度（深度缓冲 24 位）而闪烁。 */
+/** The height of the dry ground cover from the level ground: any lower and farther away will compete with the wet ground for depth (depth buffer 24 bits) and flicker. */
 const COVER_Y = 0.05;
-/** 远景离场地中心的距离范围（m），近了会挡住场地里的视线，远了被雾吞掉。 */
+/** The distance range (m) between the distant view and the center of the field. If it is too close, it will block the view of the field, and if it is too far, it will be swallowed up by the fog. */
 const RING_MIN = 170;
 const RING_MAX = 470;
 
@@ -43,22 +43,22 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
   lamps: Lamps,
   terrain: Pick<LevelTerrainDef, 'min' | 'max' | 'quayX'>,
 ): Group {
-  // 西岸到岸线路缘为止（关卡共用的岸线在 quayX 往里 0.65 m 内），对岸隔一条河
+  // From the west bank to the edge of the coastline (the coastline shared by the levels is within 0.65 m from quayX), there is a river across the other bank
   const NEAR_BANK_X = terrain.quayX - 0.7,
     FAR_BANK_X = terrain.quayX + RIVER_WIDTH,
     [mapMinX, mapMinZ] = terrain.min,
     [, mapMaxZ] = terrain.max;
   const root = new Group();
   root.name = 'inland';
-  // 远处的地面：在关卡地面（y 0）之下一点，近处被关卡地面盖住；海面在 seaY（-1.6），被它盖住
+  // The ground in the distance: a little below the level ground (y 0), covered by the level ground nearby; the sea surface is at seaY (-1.6), covered by it
   const groundMat = new MeshStandardMaterial({ color: 0x4b4f54, roughness: 0.95, metalness: 0 });
   groundMat.name = 'inland_ground';
   root.add(
     flatGround(groundMat, -900, NEAR_BANK_X, -900, 900, -0.03),
     flatGround(groundMat, FAR_BANK_X, 900, -900, 900, 0.6),
   );
-  // 码头地面（world/apron.ts）在雨里整片湿、反光，河岸关卡场地外面从场地里看像水面。
-  // 场地（LevelDef.terrain）四周盖一层干的平地，只留场地本身和东边的河
+  // The dock ground (world/apron.ts) was completely wet and reflective in the rain, and the outside of the river bank checkpoint looked like water from the inside.
+  // A layer of dry flat land is built around the site (LevelDef.terrain), leaving only the site itself and the river to the east.
   root.add(
     flatGround(groundMat, -170, mapMinX, -170, 170, COVER_Y),
     flatGround(groundMat, mapMinX, NEAR_BANK_X, -170, mapMinZ, COVER_Y),
@@ -71,7 +71,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
   bank.matrixAutoUpdate = false;
   root.add(bank);
 
-  // 远处只看得到剪影：做旧只留一点大块的明暗，不要贴地暗、流痕这些近看才有的
+  // Only the silhouette can be seen in the distance: only a few large blocks of light and shade are left in the old style, and no shadows or flow marks are visible only when viewed up close.
   const b = new PropBuilder(ctx, 51_707),
     flat = { ground: 0, streaks: 0, grain: 0, blotch: 0.15 },
     rand = createRng(51_707),
@@ -81,7 +81,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     warmWindow = [1.9, 1.25, 0.6],
     coolWindow = [0.7, 0.95, 1.3];
 
-  // 厂房和仓库：带建筑剪影细节（高楼退台核心筒+天线+航空红灯+窗灯带；厂房采光天窗+屋顶设备+装卸暖灯），避免白模方块感
+  // Factory buildings and warehouses: with architectural silhouette details (high-rise building setback core tube + antenna + aviation red light + window light strip; factory lighting skylight + roof equipment + loading and unloading warm lights) to avoid the blocky appearance of the white mold
   let placed = 0;
   for (let tries = 0; placed < 64 && tries < 400; tries += 1) {
     const angle = rand() * Math.PI * 2,
@@ -97,7 +97,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
       continue;
     }
     placed += 1;
-    // 压低远景反照率，在暮色逆光雾里呈沉稳深蓝灰剪影而非灰白占位体
+    // Reduce the albedo of the distant view, and in the twilight backlight fog, it will appear as a calm dark blue-gray silhouette instead of a gray and white placeholder.
     const shade = between(0.26, 0.44),
       trimShade = shade * 0.78,
       base = x > FAR_BANK_X ? 0.6 : 0;
@@ -115,13 +115,13 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
       if (yaw !== 0) g.rotateY(yaw);
       b.add(mat, g.translate(x, base, z), col, flat);
     };
-    // 主体
+    // main body
     placePart('concrete_dirty', width, height, depth, 0, height / 2, 0, [
       shade * 0.88,
       shade * 0.94,
       shade * 1.04,
     ]);
-    // 屋顶女儿墙压边（打破纯立方体上缘）
+    // Pressing edge of roof parapet (breaking the upper edge of pure cube)
     placePart('steel_dark', width + 0.6, 0.9, depth + 0.6, 0, height + 0.45, 0, [
       trimShade,
       trimShade * 1.02,
@@ -129,7 +129,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     ]);
 
     if (tall) {
-      // 高楼顶部退台核心筒 + 机房 + 天线桅杆
+      // Setback core tube at the top of the high-rise building + machine room + antenna mast
       const cw = width * between(0.45, 0.68),
         cd = depth * between(0.45, 0.68),
         ch = between(3.5, 8.5);
@@ -146,7 +146,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
           z,
         );
         b.add('steel_dark', mg, [0.28, 0.3, 0.34], flat);
-        // 航空障碍红灯
+        // aviation obstruction red light
         lamps.add(
           makeBoxGeometry(0.65, 0.65, 0.65).translate(x, base + height + ch + mastH + 0.3, z),
           [3.6, 0.25, 0.16],
@@ -155,7 +155,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
           0.3,
         );
       }
-      // 高楼亮窗（横向分带 + 更高对比，让远景高楼有真实城市/港区夜景层次）
+      // Bright windows of high-rise buildings (horizontal zoning + higher contrast, so that the high-rise buildings in the distance have a real city/port area night view level)
       const facing = Math.atan2(-z, -x),
         nx = Math.cos(facing),
         nz = Math.sin(facing),
@@ -182,7 +182,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
         }
       }
     } else {
-      // 矮厂房：屋顶纵向采光天窗（clerestory monitor）+ 设备箱 + 偶尔一排厂房高窗灯带
+      // Low factory building: vertical lighting skylight on the roof (clerestory monitor) + equipment box + occasionally a row of factory high window light strips
       const monW = width * between(0.65, 0.85),
         monD = depth * between(0.24, 0.38),
         monH = between(1.8, 3.4);
@@ -228,7 +228,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     }
   }
 
-  // 烟囱：顶上一盏慢闪的红灯
+  // Chimney: a slowly flashing red light at the top
   for (let i = 0; i < 4; i += 1) {
     const angle = between(-0.6, 0.6) + (i % 2 ? Math.PI : Math.PI * 0.5),
       dist = between(260, 420),
@@ -254,7 +254,7 @@ export const levelInlandBackdrop = function levelInlandBackdrop(
     );
   }
 
-  // 西边一排输电塔：上细下粗的塔身加一根横担
+  // A row of transmission towers to the west: a tower with a thin upper part and a thick lower part plus a cross arm
   for (let z = -420; z <= 420; z += 140) {
     const x = -240 + between(-8, 8),
       height = 34;

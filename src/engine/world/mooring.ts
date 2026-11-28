@@ -1,7 +1,7 @@
 /**
- * 接应艇的两根系船缆。
- * 每根缆从船上的系缆桩出发，越过浮筒，搭过码头边沿，套到岸上的系缆桩。船随浪起伏、摇摆，
- * 船上的点每帧按船的姿态重新算，缆绳的网格跟着改（几何不重建，只改顶点；渲染器每次重传都会重算包围球）。
+ * Two mooring cables for the tender.
+ * Each cable starts from a bitt on the ship, passes over the buoy, over the edge of the pier, and is looped to a bitt on the shore. The boat heaves and sways with the waves,
+ * The points on the ship are recalculated according to the attitude of the ship every frame, and the mesh of the cable is changed accordingly (the geometry is not reconstructed, only the vertices are changed; the surrounding sphere will be recalculated every time the renderer retransmits).
  */
 import type { Material, Object3D } from '../three/binds';
 import { BufferAttribute, BufferGeometry, Mesh, Vector3 } from '../three/binds';
@@ -10,14 +10,14 @@ import { QUAY } from './quay';
 import { ROPE_R } from './rescue-boat';
 
 type P3 = readonly [number, number, number];
-/** 一根缆：船上的点（从系缆桩起，越过浮筒的几个点，船体局部坐标），岸上两点（码头边沿、系缆桩，世界坐标）。 */
+/** A cable: points on the ship (several points starting from the bollard, crossing the buoy, local coordinates of the hull), two points on the shore (edge ​​of the pier, bollards, world coordinates). */
 export interface MooringLine {
   boat: readonly P3[];
   edge: P3;
   bollard: P3;
 }
 
-/** 一根缆在岸上的两点：码头边沿（缆从临水棱的角钢上搭过去）和系缆桩桩身上套缆的地方（接应艇、货轮的缆都用）。 */
+/** A cable is placed at two points on the shore: the edge of the dock (the cable is passed from the angle steel on the water edge) and the place where the cable is placed on the mooring pile (used for cables on tender boats and cargo ships). */
 export const quayEnds = (
   last: Vector3,
   bollardZ: number,
@@ -35,14 +35,14 @@ export const quayEnds = (
 };
 
 const RING = 6;
-/** 船上最后一点到码头边沿那一段分几节、垂多少（按长度的比例，缆是带一点松的）。 */
+/** How many sections are there from the last point on the boat to the edge of the pier and how much does it hang down (in proportion to the length, the cable is a little loose). */
 const SPAN = { steps: 12, sag: 0.035 };
-/** 每根缆的点数：船上的、垂下那一段中间的、码头边沿和系缆桩。 */
+/** Number of points for each cable: on the ship, in the middle of the hanging section, on the edge of the dock and on the bitts. */
 const points = (line: MooringLine) => line.boat.length + SPAN.steps + 1;
 
 /**
- * 下垂那一段（船上最后一点到码头边沿）上比例 t 处的点和缆的走向，和画出来的缆同一条垂线。
- * 船上的点按世界坐标算（船不动的时候用，比如货轮）。
+ * The point at scale t on the drooping section (the last point on the ship to the edge of the pier) and the direction of the cable are the same vertical line as the drawn cable.
+ * Points on the ship are calculated according to world coordinates (used when the ship is not moving, such as a freighter).
  */
 export const spanPoint = (line: MooringLine, t: number) => {
   const last = new Vector3(...line.boat.at(-1)!),
@@ -60,7 +60,7 @@ export const spanPoint = (line: MooringLine, t: number) => {
   return { p, dir };
 };
 
-/** 一根缆的中心线：船上的点 → 从最后一个点到码头边沿下垂的一段 → 码头边沿 → 系缆桩。 */
+/** The centerline of a cable: point on the ship → a section hanging down from the last point to the edge of the dock → edge of the dock → bollard. */
 const centreLine = (onBoat: Vector3[], edge: Vector3, bollard: Vector3): Vector3[] => {
   const last = onBoat.at(-1)!,
     len = last.distanceTo(edge),
@@ -78,7 +78,7 @@ const centreLine = (onBoat: Vector3[], edge: Vector3, bollard: Vector3): Vector3
   return pts;
 };
 
-/** 沿中心线扫圆管：每个点一圈 RING 个顶点，横截面垂直于相邻两点的方向。 */
+/** Sweep the circular tube along the centerline: each point circles RING vertices, and the cross section is perpendicular to the direction of two adjacent points. */
 const writeTube = (
   pts: Vector3[],
   pos: Float32Array,
@@ -112,7 +112,7 @@ const writeTube = (
   });
 };
 
-/** 每根缆的三角形：相邻两圈之间连成四边形。 */
+/** The triangle of each cable: two adjacent turns are connected to form a quadrilateral. */
 const tubeIndex = (lines: readonly MooringLine[], starts: readonly number[]) => {
   const index: number[] = [];
   lines.forEach((line, l) => {
@@ -127,7 +127,7 @@ const tubeIndex = (lines: readonly MooringLine[], starts: readonly number[]) => 
   return index;
 };
 
-/** 建缆绳网格（世界坐标，挂在场景里不随船动的那一层）；update 传船体那一层，每帧调用。radius 是缆绳半径。 */
+/** Build the cable grid (world coordinates, the layer hanging in the scene that does not move with the ship); update transfers the hull layer and calls it every frame. radius is the cable radius. */
 export const createMooring = (lines: readonly MooringLine[], mat: Material, radius = ROPE_R) => {
   const starts = lines.map((_, l) => lines.slice(0, l).reduce((n, line) => n + points(line), 0)),
     verts = lines.reduce((n, line) => n + points(line), 0) * RING,
@@ -144,7 +144,7 @@ export const createMooring = (lines: readonly MooringLine[], mat: Material, radi
   mesh.name = 'mooring';
   mesh.castShadow = false;
   const update = (hull: Object3D) => {
-    // 父层（船的 root）这一帧刚挪过：连父层一起更新，船上的点才不落后一帧
+    // The frame of the parent layer (the root of the ship) has just been moved: even the parent layer is updated together so that the points on the ship are not one frame behind.
     hull.updateWorldMatrix(true, false);
     lines.forEach((line, l) => {
       const onBoat = line.boat.map((p) => new Vector3(...p).applyMatrix4(hull.matrixWorld));

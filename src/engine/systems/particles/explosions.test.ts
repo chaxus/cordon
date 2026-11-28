@@ -3,7 +3,7 @@ import { createEmitters, type BorrowedLight } from './emitters';
 import { createExplosions } from './explosions';
 import { ParticleStore } from './store';
 
-/** 每个用例自己的随机数（不随用例的先后变）。 */
+/** Per-test RNG (not affected by test order). */
 const seeded = (seed: number) => {
   let s = seed;
   return () => (s = (s * 16_807) % 2_147_483_647) / 2_147_483_647;
@@ -92,7 +92,7 @@ describe('emitters', () => {
   it('drips land on the floor as ripples after the free-fall time', () => {
     const { em, log } = setup(),
       h = em.add({ x: 0, y: 2, z: 0 }, 'drip');
-    // 2 m 自由落体约 0.64 s：0.5 s 时还没有落地的
+    // ~0.64 s free fall for 2 m; at 0.5 s nothing has landed yet
     for (let t = 0; t < 0.5; t += 1 / 60) em.update(1 / 60);
     expect(log.ripples).toBe(0);
     for (let t = 0; t < 3; t += 1 / 60) em.update(1 / 60);

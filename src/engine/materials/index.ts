@@ -32,7 +32,7 @@ interface TexStamp {
 }
 interface MatsHost {
   render?: {
-    /** WebGPU 渲染模块提供的烘焙（render/index.ts）；没有它时材质回退到纯色。 */
+    /** GPU surface bake from render module (render/index.ts); materials fall back to flat color without it. */
     bakeSurface?: (req: {
       surface: string;
       p: readonly number[];
@@ -64,7 +64,7 @@ interface MatsShowcase {
   params: { only?: string; wet?: string };
 }
 
-/** 渲染模块没有提供烘焙（render.bakeSurface）时抛出；调用方据此静默回退到纯色材质。 */
+/** Thrown when render.bakeSurface is missing; callers fall back to flat-color materials. */
 class BakeUnavailableError extends Error {
   constructor(key: string) {
     super(`[mats] texture set "${key}" needs render.bakeSurface`);
@@ -73,13 +73,12 @@ class BakeUnavailableError extends Error {
 
 const createMaterials = async function createMaterials(raw: GameContext) {
   const ctx = raw as unknown as MatsHost;
-  // 由渲染模块的 bakeSurface 在 GPU 上烘焙；没有时走下面的纯色回退
+  // Bake on GPU via render.bakeSurface; otherwise flat-color fallback below
   const gpuBake = ctx.render?.bakeSurface;
   const params = ctx.params ?? {},
     requestedTexSize = +(params.tex || 0) || (ctx.quality && ctx.quality.tex) || 1_024,
     baseTexSize = Math.min(requestedTexSize, 1_024),
-    // WebGPU 渲染器的 renderer 外壳没有 capabilities，这里实际取 1；调到 8 的测量见
-    // docs/design-notes.md
+    // WebGPU renderer shell has no capabilities; effectively 1 here—see docs/design-notes.md for aniso 8 benchmarks
     anisotropy = 1,
     sharedUniforms = {
       wet: {

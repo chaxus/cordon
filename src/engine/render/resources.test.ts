@@ -95,7 +95,7 @@ describe('createResourceTable', () => {
     };
     res.texture(tex);
     res.take();
-    // 换成一张还没加载好的图：这一帧传不了，但不能就此丢掉
+    // Swap to a not-yet-loaded image: skip this frame upload but do not drop tracking
     tex.image = { width: 0, height: 0 };
     tex.needsUpdate = true;
     res.texture(tex);

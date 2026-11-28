@@ -57,7 +57,7 @@ describe('director', () => {
       s = r.state;
       peaks += r.peaked ? 1 : 0;
     }
-    // 第一次高潮之后，40 s 里持续被 4 只敌人围着：最多再来一次，不会每 22 s 一次
+    // After the first peak, 40 s surrounded by 4 enemies: at most one more peak, not every ~22 s
     expect(peaks).toBeLessThanOrEqual(1);
   });
 });

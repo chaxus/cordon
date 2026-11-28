@@ -1,16 +1,16 @@
 /**
- * 干货集装箱：20 英尺、40 英尺、40 英尺高箱。
+ * Dry cargo containers: 20ft, 40ft, 40ft high boxes.
  *
- * 尺寸和构件按标准：外形 ISO 668（长 6.058 / 12.192 m、宽 2.438 m、高 2.591 / 2.896 m，这里取 physics 尺寸表的
- * 值），角件 ISO 1161（178 × 162 × 118 mm），箱号 ISO 6346（三个字母的箱主代码 + U、六位序号、一位校验码，
- * 校验码按标准算），尺寸类型代码 22G1 / 42G1 / 45G1，20 英尺箱底侧梁上的叉槽中心距 2050 mm。
+ * Dimensions and components are according to the standard: appearance ISO 668 (length 6.058 / 12.192 m, width 2.438 m, height 2.591 / 2.896 m, here we take the physics dimension table
+ * value), corner parts ISO 1161 (178 × 162 × 118 mm), box number ISO 6346 (three-letter box owner code + U, six-digit serial number, one-digit check code,
+ * The check code is calculated according to the standard), the size type code is 22G1 / 42G1 / 45G1, and the center distance of the fork grooves on the side beams of the 20-foot box bottom is 2050 mm.
  *
- * 接口（关卡按这些摆，见 world/stage.ts 的 stack）：
- * - 长边沿 x，箱门在 +x 一头，−x 是前端墙（冷藏机组挂在这头）。
- * - opts：seed（变体和箱号）、color（physics 调色板里的 8 种漆色）、wear（0..1，按 0.25 取整）、
- *   doors（0..1，箱门开多少）。userData.color / userData.doors 记下实际用的值。
- * - 门开着（doors > 0.02）时箱里能进：前端墙、两侧墙、顶板、地板、门框柱、门楣和开着的门各有碰撞，墙的厚度按板的里面算；
- *   关着时整箱一块。
+ * Interface (levels are arranged according to these, see stack in world/stage.ts):
+ * - The long edge x, the door is at the +x end, and −x is the front wall (the refrigeration unit is hung at this end).
+ * - opts: seed (variant and box number), color (8 paint colors in the physics palette), wear (0..1, rounded to 0.25),
+ * doors (0..1, how much the door is opened). userData.color / userData.doors Note the actual values ​​used.
+ * - When the door is open (doors > 0.02), the box can enter: the front wall, both sides of the wall, the roof, the floor, the door frame column, the door lintel and the open door have collisions. The thickness of the wall is calculated according to the inside of the board;
+ * When closed, the whole box comes in one piece.
  */
 import { BufferAttribute, BufferGeometry } from '../../three/binds';
 import type { Mesh } from '../../three/binds';
@@ -33,11 +33,11 @@ import {
 const WHITE: RGB = [1, 1, 1];
 const COLORS = ['teal', 'grey', 'orange', 'white', 'blue', 'yellow', 'green', 'red'] as const;
 const LIGHT = new Set(['white', 'yellow']);
-/** ISO 1161 角件：沿长 178、沿宽 162、高 118 mm。 */
+/** ISO 1161 corner piece: flange length 178, flange width 162, height 118 mm. */
 const CAST: [number, number, number] = [0.178, 0.118, 0.162];
-/** 底侧梁高、顶侧梁高（到箱顶），墙板从底梁顶到顶梁底。 */
+/** The bottom side beams are high, the top side beams are high (to the top of the box), and the wall panels are from the top of the bottom beam to the bottom of the top beam. */
 const SILL = 0.16;
-/** 箱底侧梁的顶（冷藏机组的底边和它齐平，见 world/stage.ts 的 stack）。 */
+/** The top of the side beams at the bottom of the box (the bottom edge of the refrigeration unit is flush with it, see stack in world/stage.ts). */
 export const CONTAINER_SILL = SILL;
 const HEAD = 0.1;
 const KINDS = {
@@ -48,8 +48,8 @@ const KINDS = {
 type Kind = keyof typeof KINDS;
 
 /**
- * 梯形瓦楞的截面：周期 pitch，外平面在 0、里平面在 −depth，两段斜边各占 (pitch − 外平 − 里平) / 2。
- * 侧墙按常见的 1.6 mm 耐候钢侧板：周期 278 mm、深 36 mm。
+ * The cross-section of a trapezoidal corrugated corrugated sheet: periodic pitch, the outer plane is at 0, the inner plane is at −depth, and the two hypotenuses each occupy (pitch − outer plane − inner plane) / 2.
+ * The side walls are made of common 1.6 mm weathering steel side panels: period 278 mm, depth 36 mm.
  */
 export interface Wave {
   pitch: number;
@@ -61,7 +61,7 @@ export const SIDE: Wave = { pitch: 0.278, depth: 0.036, outer: 0.07, inner: 0.07
 const ROOF: Wave = { pitch: 0.23, depth: 0.018, outer: 0.1, inner: 0.08 };
 const FRONT: Wave = { pitch: 0.33, depth: 0.045, outer: 0.09, inner: 0.1 };
 
-/** 截面在板上位置 s 处的 z（板从 a 开始，一开始是里平面）。 */
+/** z of the section at position s on the plate (the plate starts at a, initially as the inside plane). */
 const waveZ = (w: Wave, a: number) => (s: number) => {
   const slope = (w.pitch - w.outer - w.inner) / 2,
     t = (((s - a) % w.pitch) + w.pitch) % w.pitch;
@@ -77,7 +77,7 @@ const waveZ = (w: Wave, a: number) => (s: number) => {
   return -((t - w.inner - slope - w.outer) / slope) * w.depth;
 };
 
-/** 截面（从 a0 起相位）在 [lo, hi] 里的折点：每个周期四个，两头补上。 */
+/** Vertices of the cross section (phase from a0) in [lo, hi]: four per period, two ends added. */
 const waveBreaks = (w: Wave, a0: number, lo: number, hi: number): number[] => {
   const slope = (w.pitch - w.outer - w.inner) / 2,
     marks = [0, w.inner, w.inner + slope, w.inner + slope + w.outer],
@@ -94,7 +94,7 @@ const waveBreaks = (w: Wave, a0: number, lo: number, hi: number): number[] => {
   return out;
 };
 
-/** 贴在板上 s0 处的贴花跟着瓦楞起伏（贴花的 x 和板的 x 同向）。 */
+/** The decal affixed to the board at s0 follows the corrugation (the x of the decal is in the same direction as the x of the board). */
 const onWave = (w: Wave, a0: number, s0: number): Fold => {
   const z = waveZ(w, a0);
   return {
@@ -104,9 +104,9 @@ const onWave = (w: Wave, a0: number, s0: number): Fold => {
 };
 
 /**
- * 一张瓦楞板（板的局部坐标：x 沿板、y 向上、z 朝外）：截面沿 x，按 rows 分行（行多一点，做旧的上下渐变才平滑）。
- * back 为真时朝里（−z）的一面，往里让 thick（箱里能看见的内壁）。
- * phase 是截面的起点（默认就是 a）：一面墙切成几块时都给同一个 phase，块与块之间的波纹接得上。
+ * A piece of corrugated board (local coordinates of the board: x along the board, y upward, z outward): the cross section is along x, divided into rows (more rows, the old up and down gradient will be smooth).
+ * When back is true, the side facing inward (−z) makes it thicker (the visible inner wall of the box).
+ * phase is the starting point of the section (the default is a): when a wall is cut into several pieces, they all have the same phase, and the ripples between the blocks can be connected.
  */
 export const sheet = (
   w: Wave,
@@ -160,7 +160,7 @@ export const sheet = (
   return geo;
 };
 
-/** ISO 6346 校验码：字母按 A=10 起、跳过 11 的倍数取值，第 i 位乘 2^i，和模 11 再模 10。 */
+/** ISO 6346 check code: letters start from A=10, skip multiples of 11, multiply the i-th digit by 2^i, and modulo 11 and then modulo 10. */
 export const checkDigit = (code: string): number => {
   const letter = (c: string) => {
     let v = 10;
@@ -181,15 +181,15 @@ export const checkDigit = (code: string): number => {
   return (sum % 11) % 10;
 };
 
-/** 虚构的箱主代码（第四个字母 U 表示货运集装箱）。 */
+/** Fictitious container owner code (the fourth letter U indicates the freight container). */
 const OWNERS = ['CRDU', 'PNRU', 'HLXU', 'KSTU', 'MRVU', 'ATBU', 'GWYU', 'DLNU'];
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
 /**
- * 箱门（铰链在 side 一侧的门框柱上）：门板在“以铰链轴为原点、关着时”的坐标里建，再绕铰链轴转 open（弧度）摆出去。
- * 门板朝外的面在 x = 0（铰链轴在这个面上），门沿 −side·z 伸到中缝；seal 为真的那扇在自由边带密封胶条。
- * 门外的五金最多凸出 75 mm，铰链轴放在箱端往里 85 mm，五金不出箱长。
+ * Box door (the hinge is on the door frame column on the side): The door panel is built in the coordinates of "with the hinge axis as the origin, when it is closed", and then rotates open (radian) around the hinge axis to swing out.
+ * The outward facing surface of the door panel is at x = 0 (the hinge axis is on this surface), and the door edge −side·z extends to the middle seam; the door with true seal has a sealing strip on the free edge.
+ * The hardware on the outside of the door should protrude 75 mm at most, the hinge axis should be placed 85 mm inward from the box end, and the hardware should not exceed the length of the box.
  */
 const door = (
   b: PropBuilder,
@@ -212,7 +212,7 @@ const door = (
     s = Math.sin(yaw),
     put = (geo: BufferGeometry) =>
       pose(pose(geo, { r: [0, yaw, 0] }), { p: [hinge[0], 0, hinge[1]] }),
-    // 门上一点：u 从铰链往中缝量，n 往外量
+    // A point on the door: u is measured from the hinge to the middle seam, n is measured outward.
     at = (u: number, y: number, n: number) => {
       const lx = n,
         lz = -side * u;
@@ -229,7 +229,7 @@ const door = (
     WHITE,
     wearP,
   );
-  // 门板上四道横向加强槽（压出来的箱形槽，凸出 18 mm）
+  // Four transverse reinforcement grooves on the door panel (pressed box-shaped grooves, protruding 18 mm)
   for (let k = 0; k < 4; k += 1) {
     const y = y0 + h * (0.17 + k * 0.22);
     b.add(
@@ -247,7 +247,7 @@ const door = (
       { ground: 0 },
     );
   }
-  // 四个铰链：套在铰链轴上的筒，和压在门板上的铰链板
+  // Four hinges: the barrel placed on the hinge shaft, and the hinge plate pressed against the door panel
   for (const y of HINGES(y0, y1)) {
     b.add('steel_dark', put(pose(cyl(0.02, 0.02, 0.12, 8, false, 1), { p: [0, y, 0] })), WHITE, {
       ground: 0,
@@ -260,8 +260,8 @@ const door = (
       wearP,
     );
   }
-  // 两根锁杆：上下插进门框的锁座；导向座在门底、第二道加强槽上和门顶；
-  // 把手都朝门的自由边放平，末端扣在把手座里
+  // Two lock rods: lock seats inserted up and down into the door frame; guide seats at the bottom of the door, the second reinforced groove and the top of the door;
+  // The handles are laid flat toward the free edge of the door, and the ends are buckled into the handle seats.
   for (const u of [dw * 0.3, dw * 0.71]) {
     const z = -side * u;
     b.add(
@@ -292,7 +292,7 @@ const door = (
   return at;
 };
 
-/** 每扇门四个铰链的高度。 */
+/** Height of four hinges per door. */
 const HINGES = (y0: number, y1: number) => [
   y0 + 0.22,
   y0 + (y1 - y0) * 0.37,
@@ -327,17 +327,17 @@ const buildContainer = (
     open = doors > 0.02,
     floorY = SILL + 0.03,
     zOut = W / 2 - 0.009,
-    // 门端：门框柱、门楣、门槛的外面在 rear；铰链轴（门板外面）在箱端往里 85 mm
+    // Door end: The outside of the door frame pillar, door lintel, and threshold are at the rear; the hinge axis (outside of the door panel) is 85 mm inward from the box end.
     rear = L / 2 - 0.125,
     hx = L / 2 - 0.085,
     x0 = -L / 2 + 0.05,
     x1 = L / 2 - 0.21,
-    // 侧墙板从前角柱到门框柱
+    // Side siding from front corner post to door frame post
     wallA = -L / 2 + 0.15,
     wallB = rear - 0.11,
     rows = [SILL, 0.5, H - HEAD - 0.6, H - HEAD],
     cols: Collider[] = [];
-  // 角件：八个，外侧面和端面各一个长圆孔，顶上一个孔
+  // Corner pieces: eight, one oblong hole on the outer side and end surface, and one hole on the top
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       for (const y of [CAST[1] / 2, H - CAST[1] / 2]) {
@@ -372,7 +372,7 @@ const buildContainer = (
       }
     }
   }
-  // 角柱：前端两根冷弯方柱；门端两根门框柱缩在门板后面，铰链座焊在它们外面
+  // Corner columns: two cold-formed square columns at the front end; the two door frame columns at the door end are retracted behind the door panel, and the hinge seats are welded on the outside of them.
   for (const sz of [-1, 1]) {
     const postH = H - 2 * CAST[1],
       z = sz * (W / 2 - 0.075);
@@ -389,7 +389,7 @@ const buildContainer = (
       frameP,
     );
   }
-  // 底侧梁、顶侧梁
+  // Bottom side beam, top side beam
   for (const sz of [-1, 1]) {
     b.add(
       paint,
@@ -406,10 +406,10 @@ const buildContainer = (
       frameP,
     );
   }
-  // 前端：底端梁、顶端梁；门端：门槛和门楣
-  // 端梁两头插进角柱（不留缝）
+  // Front end: bottom beam, top beam; door end: threshold and lintel
+  // Insert both ends of the end beam into the corner posts (no gaps left)
   const inW = W - 0.28,
-    // 顶上的端梁和门楣宽到顶侧梁的里面，四个顶角不留口
+    // The top end beams and door lintels are as wide as the inside of the top side beams, leaving no openings at the four top corners.
     topW = W - 0.19;
   b.add(
     paint,
@@ -435,7 +435,7 @@ const buildContainer = (
     [0.92, 0.92, 0.92],
     frameP,
   );
-  // 侧墙：两侧各一张瓦楞板（−z 一侧是 +z 一侧转半圈，所以它在板上的范围倒过来）
+  // Side walls: one corrugated board on each side (the −z side is +z and the side is turned half a turn, so its range on the board is reversed)
   const span = (s: number): [number, number] => (s > 0 ? [wallA, wallB] : [-wallB, -wallA]);
   for (const s of [1, -1]) {
     const yaw = s > 0 ? 0 : Math.PI;
@@ -446,7 +446,7 @@ const buildContainer = (
       wearP,
     );
   }
-  // 顶板：瓦楞横跨箱宽，比顶侧梁低 1 cm
+  // Top board: corrugated across the width of the box, 1 cm lower than the top and side beams
   b.add(
     paint,
     pose(sheet(ROOF, x0, x1, [-(W / 2 - 0.075), 0, W / 2 - 0.075]), {
@@ -456,7 +456,7 @@ const buildContainer = (
     [0.95, 0.95, 0.95],
     { ...wearP, ground: 0, streaks: 0 },
   );
-  // 前端墙：竖向瓦楞
+  // Front wall: vertical corrugated
   b.add(
     paint,
     pose(sheet(FRONT, -(W / 2 - 0.15), W / 2 - 0.15, rows), {
@@ -466,8 +466,8 @@ const buildContainer = (
     WHITE,
     wearP,
   );
-  // 20 英尺箱的叉槽：底侧梁上两个开口（ISO 1496 的最小开口 355 × 115 mm），中心距 2050 mm；
-  // 开口里是深色的槽，两边各一块竖的槽口板
+  // Fork slots for 20-foot boxes: two openings in the bottom side beams (minimum openings per ISO 1496 355 × 115 mm), centered 2050 mm apart;
+  // There is a dark groove in the opening, and a vertical groove board on each side.
   if (kind === 'container20') {
     for (const sz of [-1, 1]) {
       for (const x of [-1.025, 1.025]) {
@@ -488,7 +488,7 @@ const buildContainer = (
       }
     }
   }
-  // 高箱：四个顶角的黄黑高度警示条
+  // High box: yellow and black height warning strips on the four top corners
   if (kind === 'container40hc') {
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -503,15 +503,15 @@ const buildContainer = (
       }
     }
   }
-  // 箱门
-  // 两扇门各宽到中缝（中间留 1 cm），铰链轴在门框柱外面 45 mm
+  // box door
+  // The two doors are each wide to the middle seam (leave 1 cm in the middle), and the hinge axis is 45 mm outside the door frame column.
   const hingeZ = W / 2 - 0.1,
     dw = hingeZ - 0.005,
     dy0 = SILL + 0.01,
     dy1 = H - 0.16,
     right = door(b, [hx, -hingeZ], -1, doors * 2.1, dw, dy0, dy1, paint, wearP, true),
     left = door(b, [hx, hingeZ], 1, doors * doors * 1.95, dw, dy0, dy1, paint, wearP, false),
-    // 门框上的锁座：从门楣、门槛的外面伸到锁杆（门关着时的位置）
+    // The lock seat on the door frame: extends from the outside of the door lintel and threshold to the lock rod (the position when the door is closed)
     keep = (side: number, u: number, y: number) => {
       b.add(
         'steel_galv',
@@ -527,7 +527,7 @@ const buildContainer = (
       keep(side, u, dy0 - 0.03);
       keep(side, u, dy1 + 0.035);
     }
-    // 门框柱上的铰链座：从柱面伸到铰链轴
+    // The hinge seat on the door frame column: extends from the column surface to the hinge axis
     for (const y of HINGES(dy0, dy1)) {
       b.add(
         paint,
@@ -539,7 +539,7 @@ const buildContainer = (
       );
     }
   }
-  // 箱号、类型代码、载重标记、CSC 牌
+  // Box number, type code, load mark, CSC plate
   const owner = OWNERS[variant % OWNERS.length]!,
     serial = String(100000 + ((variant * 48271 + L * 1000) % 899999)).padStart(6, '0'),
     id = `${owner} ${serial} ${checkDigit(owner + serial)}`,
@@ -549,7 +549,7 @@ const buildContainer = (
     gross = kind === 'container20' ? 30480 : 32500,
     cube = info.inside[0] * info.inside[1] * info.inside[2],
     text = { color: ink, distress: 0.25 + 0.4 * wear };
-  // 门上的字都在最上一道加强槽和门顶的导向座之间，贴着门板（锁杆从字前面竖着过，和真箱一样）
+  // The words on the door are all between the top reinforced groove and the guide seat on the top of the door, close to the door panel (the lock rod passes vertically in front of the words, just like the real box)
   b.label(id, 0.13, right(dw * 0.5, dy1 - 0.14, 0.004), text);
   b.label(info.type, 0.09, right(dw * 0.5, dy1 - 0.27, 0.004), text);
   const plate = [
@@ -559,18 +559,18 @@ const buildContainer = (
     `CUBE ${cube.toFixed(1)} M3`,
   ];
   plate.forEach((line, k) => {
-    // 第二、三道加强槽之间（门高的 0.44–0.56）
+    // Between the second and third reinforcement grooves (0.44–0.56 of the door height)
     b.label(line, 0.05, left(dw * 0.5, dy0 + (dy1 - dy0) * 0.5 + 0.105 - k * 0.07, 0.004), text);
   });
   b.decal('csc_plate', 0.12, left(dw * 0.9, dy0 + 0.6, 0.004));
-  // 两侧：箱号在门端上角，箱主的标志在中间；标志和箱号跟着瓦楞起伏
+  // Both sides: the box number is in the upper corner of the door, and the box owner's logo is in the middle; the logo and box number rise and fall with the corrugation.
   const logo = (['logo_a', 'logo_b', 'logo_c', 'logo_d'] as const)[variant % 4]!,
     logoH = Math.min(0.92, H * 0.34);
   for (const s of [1, -1]) {
     const yaw = s > 0 ? 0 : Math.PI,
-      // 板的局部 x：+z 一侧等于世界 x，−z 一侧是世界 −x
+      // Local x of the plate: +z side equals world x, −z side is world −x
       sAt = (x: number) => s * x,
-      // 贴花离板的距离错开：污渍最里、标志、字最外（都是透明的，避免前后顺序随视角翻）
+      // The distance between the decals and the board is staggered: stains are on the innermost side, logos and words are on the outermost side (all are transparent to avoid flipping the front and rear order depending on the viewing angle)
       place = (x: number, y: number, off: number) => ({
         p: [x, y, s * (zOut + off)] as [number, number, number],
         r: [0, yaw, 0] as [number, number, number],
@@ -581,7 +581,7 @@ const buildContainer = (
     b.label(id, 0.13, place(idX, H - HEAD - 0.3, 0.004), text, along(idX));
     b.label(info.type, 0.1, place(idX, H - HEAD - 0.48, 0.004), text, along(idX));
     b.decal(logo, logoH, place(logoX, H * 0.5, 0.0033), along(logoX));
-    // 污渍和锈痕从顶梁往下流：沿箱长分格，每格一条，位置在格里随机
+    // Stains and rust stains run down from the roof beam: there are grids along the length of the box, one per grid, with random positions on the grid
     const n = Math.max(1, Math.round(L * (0.1 + 0.2 * wear))),
       cell = (L - 1.4) / n;
     for (let k = 0; k < n; k += 1) {
@@ -595,7 +595,7 @@ const buildContainer = (
       );
     }
   }
-  // 前端墙上的箱号
+  // Box number on the front wall
   b.label(
     id,
     0.1,
@@ -603,7 +603,7 @@ const buildContainer = (
     text,
     onWave(FRONT, -(W / 2 - 0.15), 0),
   );
-  // 门开着：箱里的地板、内壁、顶板内面
+  // The door is open: the floor, inner walls, and ceiling of the box
   if (open) {
     b.add(
       'wood_dark',
@@ -656,7 +656,7 @@ const buildContainer = (
       [0.24, 0.23, 0.21],
       dim,
     );
-    // 墙到板的里面为止：侧墙 zOut 往里一个瓦楞深，前端墙同理，顶板到瓦楞的下沿
+    // The wall reaches the inside of the board: the side wall zOut is one corrugated depth inward, the same is true for the front wall, the top board reaches the lower edge of the corrugations
     const sideIn = W / 2 - zOut + SIDE.depth + 0.002,
       frontIn = 0.02 + FRONT.depth + 0.002,
       roofIn = 0.012 + ROOF.depth + 0.002;
@@ -668,7 +668,7 @@ const buildContainer = (
           [L / 2, H, s > 0 ? W / 2 : -W / 2 + sideIn],
           'metal',
         ),
-        // 门框柱
+        // door frame column
         collider(
           [rear - 0.13, 0, s > 0 ? W / 2 - 0.15 : -W / 2],
           [rear, H, s > 0 ? W / 2 : -W / 2 + 0.15],
@@ -681,7 +681,7 @@ const buildContainer = (
       collider([rear - 0.14, dy1, -W / 2], [rear, H, W / 2], 'metal'),
       collider([-L / 2, 0, -W / 2], [L / 2, floorY, W / 2], 'wood'),
     );
-    // 开着的门：每扇沿门板分六段，各一个盒（段短，斜着时外接盒也不会比门板宽太多）
+    // Open door: Each door is divided into six sections along the door panel, each with a box (the sections are short, and the external box will not be much wider than the door panel when tilted)
     for (const [side, angle] of [
       [-1, doors * 2.1],
       [1, doors * doors * 1.95],
@@ -712,15 +712,15 @@ const buildContainer = (
   return b.build([L, H, W], cols);
 };
 
-/** 不给颜色也不给 seed 时用 physics 尺寸表里的漆色。 */
+/** When neither color nor seed is given, the paint color in the physics size table is used. */
 const DEFAULT: Record<Kind, string> = {
   container20: 'red',
   container40: 'blue',
   container40hc: 'green',
 };
 /**
- * 建模时先用这两种漆色之一（深色箱配白字用灰、浅色箱配黑字用黄），取用时把它换成要的颜色：
- * 几何按字的深浅共用，不按颜色各建一份。箱里的内壁是 paint_white，不会被换掉。
+ * When modeling, first use one of these two paint colors (grey for dark boxes with white letters, yellow for light boxes with black letters), and change it to the desired color when you use it:
+ * The geometry is shared according to the depth of the characters, and there is one copy for each one if not according to the color. The inside walls of the box are paint_white and will not be replaced.
  */
 const BASE = { dark: 'grey', light: 'yellow' } as const;
 const lod1Cache = new Map<Kind, BufferGeometry>();
@@ -733,7 +733,7 @@ const containerLod1Box = (kind: Kind): BufferGeometry => {
   if (pos) {
     const col = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i += 1) {
-      // 保留与高模一致的底部轻微压暗渐变（y=0 → 0.86，y=H → 1.0）
+      // Keep the bottom slight darkening gradient consistent with high poly (y=0 → 0.86, y=H → 1.0)
       const t = Math.min(1, Math.max(0, pos.getY(i) / H));
       const v = 0.86 + 0.14 * t;
       col[i * 3] = v;

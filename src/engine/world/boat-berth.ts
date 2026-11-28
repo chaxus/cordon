@@ -1,6 +1,6 @@
 /**
- * 接应艇靠在码头 2 号梯旁边：摆船、拉两根系船缆、算碰撞箱，每帧让船随海面起伏摇摆。
- * 船的位置跟撤离点（LevelDef 的 extraction，29 / 20）和码头的梯子（world/quay.ts 的 QUAY.ladderZ）对齐。
+ * The tender docks next to Ladder No. 2 on the pier: swing the boat, pull the two mooring cables, calculate the collision box, and let the boat sway with the ups and downs of the sea every frame.
+ * The boat's position is aligned with the extraction point (LevelDef's extraction, 29 / 20) and the dock's ladder (QUAY.ladderZ in world/quay.ts).
  */
 import type { GameContext } from '../context';
 import { matsOf } from '../props/runtime';
@@ -10,17 +10,17 @@ import { createMooring, quayEnds, type MooringLine } from './mooring';
 import { QUAY } from './quay';
 import { BOAT_BOX, BOAT_DRAFT, BOAT_LINES, BOAT_REACH, buildRescueBoat } from './rescue-boat';
 
-/** 船中线离岸壁：右舷护舷外皮再留 6 cm（横摇时护舷不碰岸壁）；船中心在梯子北边 1 m。 */
+/** The center line of the ship is away from the shore wall: the outer skin of the starboard fender is left 6 cm (the fender does not touch the shore wall when rolling); the center line of the ship is 1 m north of the ladder. */
 const BERTH = { x: QUAY.x + BOAT_REACH + 0.06, z: QUAY.ladderZ + 1 };
-/** 道具展示（backdrop.ts 的 showcaseBackdrop）时船放在码头地面上。 */
+/** The boat is placed on the dock floor when the prop is displayed ( showcaseBackdrop in backdrop.ts ). */
 const SHOWCASE = { x: 22, z: 13 };
-/** 测海面高度的四个点（船体局部坐标）：船头、船尾的 x，两舷的 z；船对浪的反应有惯性，时间常数 0.4 s。 */
+/** Four points for measuring the height of the sea surface (local coordinates of the hull): x at the bow and stern, and z at both sides; the ship has inertia in response to waves, with a time constant of 0.4 s. */
 const PROBES = { bow: 3.0, stern: -2.9, beam: 1.2, lag: 0.4 };
 
 type Sea = (x: number, z: number) => number;
 type P3 = readonly [number, number, number];
 
-/** 两根缆：船上的点在世界里的位置决定挑哪根系缆桩（船头缆往前 3 m 找，船尾缆往后 3 m 找）。 */
+/** Two cables: The position of the point on the ship in the world determines which bitt to pick (look 3 m forward for the bow cable, 3 m back for the stern cable). */
 const mooringLines = (root: Object3D): MooringLine[] => {
   const nearest = (z: number) =>
       QUAY.bollardZ.reduce((best, b) => (Math.abs(b - z) < Math.abs(best - z) ? b : best)),
@@ -31,14 +31,14 @@ const mooringLines = (root: Object3D): MooringLine[] => {
   return [line(BOAT_LINES.bow, 3), line(BOAT_LINES.stern, -3)];
 };
 
-/** 随海面的姿态：四个点的海面高度（减去平静海面）平均成起伏，前后差成纵摇，左右差成横摇，再做一阶平滑。 */
+/** Following the posture of the sea surface: the average sea surface height (minus the calm sea surface) of the four points becomes ups and downs, the difference before and after becomes pitch, the left and right difference becomes roll, and then first-order smoothing is performed. */
 const followSea = (probe: Record<'bow' | 'stern' | 'port' | 'stbd', Vector3>, seaY: number) => {
   const pose = { heave: 0, pitch: 0, roll: 0 };
   return (dt: number, sea: Sea) => {
     const h = (p: Vector3) => sea(p.x, p.z) - seaY,
       [b, s, p, r] = [h(probe.bow), h(probe.stern), h(probe.port), h(probe.stbd)],
       k = 1 - Math.exp(-dt / PROBES.lag);
-    // hull 的局部 x 朝船头：纵摇绕 z（船头高为正），横摇绕 x（右舷高为负）
+    // The local x of the hull is towards the bow: pitch about z (the bow height is positive), roll about x (the starboard height is negative)
     pose.heave += ((b + s + p + r) / 4 - pose.heave) * k;
     pose.pitch += (Math.atan2(b - s, PROBES.bow - PROBES.stern) - pose.pitch) * k;
     pose.roll += (-Math.atan2(r - p, 2 * PROBES.beam) - pose.roll) * k;
@@ -47,9 +47,9 @@ const followSea = (probe: Record<'bow' | 'stern' | 'port' | 'stbd', Vector3>, se
 };
 
 /**
- * 建船并靠好；seaY 是关卡的平静海面高度。showcase 时船放在地上不动、不拉缆。
- * 返回要加进场景的 root 和缆绳（mooring，展示时没有）、世界坐标的碰撞箱、每帧的 update
- * （sea 是海面高度；还拿不到时传 null，船保持上一帧的姿态）。
+ * Build the ship and dock it; seaY is the calm sea level of the level. During the showcase, the boat is placed on the ground without moving and no cables are pulled.
+ * Returns the root and cable to be added to the scene (mooring, not shown), the collision box of the world coordinates, and the update of each frame.
+ * (sea is the height of the sea surface; the time pass null cannot be obtained yet, and the ship maintains the attitude of the previous frame).
  */
 export const berthRescueBoat = (
   ctx: GameContext,
@@ -62,7 +62,7 @@ export const berthRescueBoat = (
       ? new Vector3(SHOWCASE.x, BOAT_DRAFT, SHOWCASE.z)
       : new Vector3(BERTH.x, seaY, BERTH.z);
   boat.root.position.copy(base);
-  // 船头朝北（+z），右舷靠码头
+  // The bow of the ship is facing north (+z), and the starboard side is docked.
   boat.root.rotation.y = -Math.PI / 2;
   boat.root.updateMatrixWorld(true);
   const box = new Box3(new Vector3(...BOAT_BOX.min), new Vector3(...BOAT_BOX.max)).applyMatrix4(

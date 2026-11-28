@@ -1,13 +1,13 @@
 /**
- * 敌人展示页（?show=enemies，开发用）：&eshow= 选看什么——
- * - both（默认）：一架探照机、一台扑击机，不动手，看模型和待机动作；
- * - spotter / lurcher：只看一种，近看；
- * - fight：三台扑击机、两架探照机在交战（看感知、找位置、开火）；
- * - dead：两种各打死一个，看坠毁、倒地。
- * &epre= 开场先推进几秒，&efreeze=1 之后不再推进。
+ * The enemy display page (? show=enemies, developed): by &eshow= Procedurally 235 -
+ * - Both (default): one Spotter Drone, one Lurcher Drone, no action, modeling and mobility;
+ * - Spatter / lurcher: just one, close look;
+ * - fight: three Lucer Drone, two Sp one in combat (seeing perception, locating, firing);
+ * - Dead: one in each, falling and falling.
+ * & & & & & & & & & & & & & & & & & & & & & & / & & & & & & & & & PBC = & 73) & & & & & &  Expenditures = 1 & & & & & & & = & & & = & & = & & & = & & = & & & & = & & = & & & & = & & = &  Within & & & & & meet & & 8.6 = & & & & = & & & & & & = & & & & / &  / & & = & & & & & / & / & / & & 
  *
- * 相机不写死，按出生时场上敌人身体的包围球（reach.ts，按命中体，不含探照锥这类附加网格），
- * 从每种看法给的方位、俯角把整个球框进画面（横竖两个方向的视角里取窄的那个）。
+ * The camera does not write dead, and the ball is surrounded by the enemy's body at birth (reach.ts, hit, without additional grids Sponsoring the con, etc.),
+ * From the angle of each view, the upper angle, the entire frame (the narrow one in two directions).
  */
 import { Box3, Sphere, Vector3 } from '../../three/binds';
 import type { GameContext } from '../../context';
@@ -15,13 +15,13 @@ import { createEnemies } from './create';
 import { ENEMY_REACH } from './reach';
 
 type Enemies = Awaited<ReturnType<typeof createEnemies>>;
-/** 从哪个方位看（度，0 是从 +z 往 −z 看，往右转为正）、俯角（度）、开场推进几秒（让待机动作、交战走起来）。 */
+/** From which angle (degree, 0 is from +z to -z, to right Instruction, angle (degree), starting with a few seconds (to be mobile, to be fought). */
 type View = { azimuth: number; elevation: number; preroll: number };
 
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
 const FRAME = 1 / 60;
 const DEG = Math.PI / 180;
-/** 框进画面时四周留的余量（包围球半径的倍数）；量不到包围球时按多大的球框（m）；相机没给视角时按多少度算。 */
+/** The amount of space left around the frame (multiple of the radius); the size of the frame (m) 62. */
 const MARGIN = 1.2;
 const FALLBACK_RADIUS = 2;
 const FALLBACK_FOV = 50;
@@ -30,7 +30,7 @@ const run = (enemies: Enemies, seconds: number) => {
   for (let k = Math.round(seconds / FRAME); k > 0; k -= 1) enemies.update(FRAME);
 };
 
-/** 每种看法：出生哪些敌人，从哪看。 */
+/** Each perspective: which enemies were born and from which perspective. */
 const SETUPS: Record<string, (e: Enemies) => View> = {
   spotter: (e) => {
     e.spawn('spotter', v(0, 1.5, 0), { passive: true, hover: 1.5, patrolRadius: 0, yaw: -0.4 });
@@ -50,7 +50,7 @@ const SETUPS: Record<string, (e: Enemies) => View> = {
     return { azimuth: 20, elevation: 10, preroll: 2.5 };
   },
   fight: (e) => {
-    // 一圈围着原点（玩家在 +z 那边），交战起来会往玩家那边挪
+    // A circle around the square, and the fight moves towards the player.
     for (const deg of [-50, 10, 70])
       e.spawn('lurcher', v(5 * Math.sin(deg * DEG), 0, -5 * Math.cos(deg * DEG)), {
         state: 'alert',
@@ -73,7 +73,7 @@ const SETUPS: Record<string, (e: Enemies) => View> = {
   },
 };
 
-/** 场上敌人身体的包围球（各自的身体球合起来）。 */
+/** On the field, the body of the enemy is surrounded by a ball (each body ball). */
 const bounds = (enemies: Enemies) => {
   const box = new Box3(),
     sphere = new Sphere(),
@@ -91,7 +91,7 @@ const bounds = (enemies: Enemies) => {
   return sphere;
 };
 
-/** 从方位、俯角看过去，把整个包围球框进画面（竖直视角 fov、宽高比 aspect）的相机位置。 */
+/** Look at the Peacebuilding Commission, look at the angle, and put the entire surrounding frame into the camera position (vertical view fov, width-to-spect). */
 const frame = (sphere: Sphere, view: View, fovDeg: number, aspect: number) => {
   const halfV = (fovDeg * DEG) / 2,
     halfH = Math.atan(Math.tan(halfV) * aspect),
@@ -120,7 +120,7 @@ export const showcaseEnemies = async function showcaseEnemies(ctx: GameContext) 
         : view.preroll,
     frozen = Boolean(params.efreeze),
     camera = (ctx as { camera?: { fov?: number; aspect?: number } }).camera;
-  // 按出生的位置取景（推进以前量）：交战时探照机会飞远，推进完再量相机会退得太远
+  // View by place of birth (pre-push): Spotter Drone will fly away during the war, push back and forth too far.
   const shot = frame(bounds(enemies), view, camera?.fov ?? FALLBACK_FOV, camera?.aspect ?? 1);
   run(enemies, preroll);
   return {

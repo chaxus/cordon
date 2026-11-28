@@ -1,6 +1,6 @@
 /**
- * 把 RenderList（render-list.ts）的绘制项编码进阴影 / 世界 / 视图模型三个 pass。
- * uniform 布局与 scene-shaders.ts 的 Frame / Obj / Skin 结构一一对应。
+ * Encode RenderList (render-list.ts) draws into shadow / world / viewmodel passes.
+ * Uniform layout matches scene-shaders.ts Frame / Obj / Skin structures one-to-one.
  */
 
 import { ENV_LEVELS } from './sky';
@@ -26,18 +26,18 @@ import { SCENE_DRAW_SHADER, SCENE_LIGHTING_WGSL, SCENE_SHADOW_SHADER } from './s
 import { customShaderSource, uniformLayout, type CustomSpec } from './custom';
 import type { TextureStore } from './textures';
 
-/** materials 的 SL_ACUT（镂空）在贴花补丁参数第 11 位里的标志位，同 render/extract.ts。 */
+/** materials SL_ACUT (cutout) flag in decal patch param bit 11, same as render/extract.ts. */
 const SL_ACUT_BIT = 8;
 const FRAME_BYTES = 896;
-/** Frame.view 的位置：points（16 × 8 个 float）之后。 */
+/** Offset of Frame.view: after points (16 × 8 floats). */
 const FRAME_VIEW_FLOAT = 204;
 const FRAME_POINTS_FLOAT = 76;
 const MAX_POINT_LIGHTS = 16;
-/** 每个绘制项的 storage 槽位：Obj 结构正好 256 字节（同时满足 minStorageBufferOffsetAlignment）。 */
+/** Storage slot per draw: Obj is exactly 256 bytes (meets minStorageBufferOffsetAlignment). */
 const OBJECT_STRIDE = 256;
 const OBJECT_BYTES = 256;
 
-/** height：渲染目标的像素高（自定义材质算一像素的世界尺寸用）。 */
+/** height: render target height in pixels (custom materials derive world size per pixel). */
 export type ViewSetup = {
   view: Float32Array;
   proj: Float32Array;
@@ -48,17 +48,17 @@ export type LightingSetup = {
   sunDir: readonly [number, number, number];
   sunColor: readonly [number, number, number];
   sunIntensity: number;
-  /** scene.environmentIntensity（旧版 envIntensityOutdoors）。 */
+  /** scene.environmentIntensity (legacy envIntensityOutdoors). */
   envIntensity: number;
-  /** 视图模型 pass：环境强度（已乘 viewFill）与是否用室内探针（相机在室内盒里）。 */
+  /** Viewmodel pass: env intensity (× viewFill) and whether to use interior probe (camera inside box). */
   viewmodelEnvIntensity: number;
   viewmodelInterior: boolean;
-  /** 正在拍室内探针。 */
+  /** Capturing interior probe. */
   capturingInterior?: boolean;
   lvp0: Float32Array;
   lvp1: Float32Array;
   cascadeSplit: number;
-  /** 近级宽、远级宽、深度跨度（米），PCSS 按米换算半影。 */
+  /** Near width, far width, depth span (meters); PCSS penumbra in meters. */
   shadowExtent: readonly [number, number, number];
   time: number;
 };
@@ -74,7 +74,7 @@ const mul4 = (out: Float32Array, a: ArrayLike<number>, b: ArrayLike<number>): Fl
   return out;
 };
 
-/** model 左上 3×3 的逆转置，按列写入 out[o..o+11]（三个 vec4）。 */
+/** Transpose inverse of model upper-left 3×3, written by columns to out[o..o+11] (three vec4). */
 const writeNormalMatrix = (out: Float32Array, o: number, e: ArrayLike<number>): void => {
   const a = (r: number, c: number): number => e[c * 4 + r] as number;
   const c00 = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1);
@@ -88,7 +88,7 @@ const writeNormalMatrix = (out: Float32Array, o: number, e: ArrayLike<number>): 
   const c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
   const det = a(0, 0) * c00 + a(0, 1) * c01 + a(0, 2) * c02;
   const k = det !== 0 ? 1 / det : 0;
-  // 逆转置 = 余子式矩阵 / det；第 c 列为 (C0c, C1c, C2c)
+  // Transpose inverse = cofactor matrix / det; column c is (C0c, C1c, C2c)
   out[o] = c00 * k;
   out[o + 1] = c10 * k;
   out[o + 2] = c20 * k;
@@ -103,14 +103,14 @@ const writeNormalMatrix = (out: Float32Array, o: number, e: ArrayLike<number>): 
   out[o + 11] = 0;
 };
 
-/** 一帧最多几个平面反射（码头地面、海面）。 */
+/** Max planar reflections per frame (quay apron, sea). */
 export const MAX_REFLECTIONS = 2;
 
 export type SceneDraw = {
-  /** 收下两次提取之间的资源变化：上传几何体与贴图，释放被回收的 id（在 prepare 之前调用）。 */
+  /** Apply resource changes between extractions: upload geometry/textures, release recycled ids (before prepare). */
   applyUpdates(updates: ResourceUpdates): void;
-  /** 每帧调用：上传几何、实例、骨骼与 uniform。 */
-  /** reflections：平面反射相机（每个一份帧 uniform，最多 MAX_REFLECTIONS 个；encodeWorld 传 only 时按 slot 用）。 */
+  /** Called each frame: upload geometry, instances, skin, uniforms. */
+  /** reflections: planar reflection cameras (one frame uniform each, up to MAX_REFLECTIONS; slot when encodeWorld only). */
   prepare(
     list: RenderList,
     world: ViewSetup,
@@ -123,26 +123,26 @@ export type SceneDraw = {
     cascade: 0 | 1,
     filter?: 'all' | 'static' | 'dynamic',
   ): void;
-  /** 检查指定级联的静态阴影缓存是否仍有效（lvp 与可见静态投影体均未变化）。 */
+  /** Whether static shadow cache for cascade is still valid (lvp and visible static casters unchanged). */
   shadowStaticMatches(cascade: 0 | 1, lvp: Float32Array): boolean;
-  /** 标记指定级联的静态阴影已烘焙完成，记录当前 lvp 与静态投影体签名。 */
+  /** Mark cascade static shadow bake complete; record current lvp and static caster signature. */
   markShadowStaticBaked(cascade: 0 | 1, lvp: Float32Array): void;
-  /** 当前帧指定级联是否存在可见的动态投影体（skinned / instanced）。 */
+  /** Whether cascade has visible dynamic casters this frame (skinned / instanced). */
   hasDynamicShadow(cascade: 0 | 1): boolean;
-  /** 主动使两级静态阴影缓存失效（例如拍完室内探针覆盖阴影图后）。 */
+  /** Invalidate both static shadow caches (e.g. after interior probe overwrites shadow map). */
   invalidateShadowCache(): void;
-  /** 捕获立方体图时置 true（左手系视图，正面绕向反转）。 */
+  /** Set true when capturing cubemap (left-handed view, front-face winding flipped). */
   setMirrored(on: boolean): void;
-  /** 之后 encode 的目标采样数（管线按它取）。 */
+  /** Sample count for subsequent encode targets (pipelines key off this). */
   setSampleCount(n: number): void;
-  /** 天空环境图 / 室内探针（预过滤立方体图，ENV_LEVELS 级）。 */
+  /** Sky env map / interior probe (prefiltered cubemap, ENV_LEVELS mips). */
   setEnvironment(env: GPUTextureView | null, interior: GPUTextureView | null): void;
-  /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform。 */
+  /** only: draw only these objects (visible for reflection) using reflection camera frame uniform. */
   encodeWorld(pass: GPURenderPassEncoder, only?: ReadonlySet<ResourceId>, slot?: number): void;
   encodeViewmodel(pass: GPURenderPassEncoder): void;
   stats(): {
     draws: number;
-    /** 含阴影 pass 的全部绘制、全部 set* / draw* 命令、实际切换管线的次数（本帧到目前为止）。 */
+    /** All draws including shadow, all set* / draw* commands, pipeline switches (frame so far). */
     allDraws: number;
     commands: number;
     pipelineChanges: number;
@@ -151,12 +151,12 @@ export type SceneDraw = {
     lights: number;
     geometryBytes: number;
     skipped: Record<string, number>;
-    /** 自定义材质：每种画了几份（实例数）。 */
+    /** Custom materials: draw count per kind (instances). */
     custom: Record<string, number>;
-    /** 本帧是否命中静态不透明世界 RenderBundle 缓存，及 bundle 内包含的绘制数。 */
+    /** Whether static opaque world RenderBundle cache hit this frame and draw count in bundle. */
     bundleHit: boolean;
     bundleDraws: number;
-    /** 本帧两级阴影（cascade 0/1）是否命中静态阴影缓存。 */
+    /** Per-cascade (0/1) static shadow cache hits this frame. */
     shadowCacheHits: [boolean, boolean];
   };
   dispose(): void;
@@ -180,7 +180,7 @@ export const createSceneDraw = (
       },
       {
         binding: 1,
-        // 顶点阶段也读：粒子在顶点里按阴影图算一团烟受到多少太阳光（gpu/wgsl/custom/particle.wgsl）
+        // Also read in vertex stage: particles compute sun on a puff via shadow map in vertex (gpu/wgsl/custom/particle.wgsl)
         visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
         texture: { sampleType: 'depth', viewDimension: '2d-array' },
       },
@@ -232,7 +232,7 @@ export const createSceneDraw = (
       { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
     ],
   });
-  // 阴影蒙皮管线的第 2 组占位（bind group 编号必须连续，蒙皮在第 3 组）
+  // Shadow skinned pipeline group-2 placeholder (bind group indices must be contiguous; skin at group 3)
   const emptyLayout = device.createBindGroupLayout({ entries: [] });
   const emptyGroup = device.createBindGroup({ layout: emptyLayout, entries: [] });
 
@@ -301,11 +301,11 @@ export const createSceneDraw = (
   };
 
   let mirrored = false;
-  /** 当前目标的采样数（主画面 4× MSAA，反射 / 探针 1）。 */
+  /** Sample count for current targets (main 4× MSAA, reflection / probe 1). */
   let samples = 1;
   const pipelines = new Map<string, GPURenderPipeline>();
   const pipelineFor = (item: RenderDraw, variant: DrawVariant): GPURenderPipeline => {
-    // 镂空材质（铁丝网之类）在多重采样的目标上用 alpha-to-coverage：网眼按覆盖率平滑过渡，而不是逐像素抖动
+    // Cutout materials (chain link etc.) use alpha-to-coverage on MSAA targets: mesh fades by coverage, not per-pixel dither
     const coverage =
       samples > 1 && item.blend === 'opaque' && ((item.surface.decal[11] ?? 0) & SL_ACUT_BIT) !== 0;
     const key = `${variant}|${item.shading}|${item.blend}|${item.cull}|${item.depthWrite}|${item.depthBias}|${item.depthBiasSlope}|${mirrored}|${samples}|${coverage}`;
@@ -332,7 +332,7 @@ export const createSceneDraw = (
         targets: [{ format: opts.hdrFormat, ...(blend ? { blend } : {}) }],
         ...(coverage && item.shading !== 'telegraph' ? { constants: { ALPHA_COVERAGE: 1 } } : {}),
       },
-      // 立方体图的面是左手系：镜像渲染时正面绕向反过来
+      // Cubemap faces are left-handed: mirrored render flips front-face winding
       primitive: {
         topology: 'triangle-list',
         cullMode: item.cull,
@@ -391,7 +391,7 @@ export const createSceneDraw = (
     minFilter: 'linear',
     mipmapFilter: 'linear',
   });
-  // 环境图就绪前的黑立方体（envAux.x = 0 时也不读）
+  // Black cubemap placeholder until env ready (also not sampled when envAux.x = 0)
   const blackCubeTex = device.createTexture({
     size: [1, 1, 6],
     format: 'rgba16float',
@@ -549,7 +549,7 @@ export const createSceneDraw = (
     shadowCache[1].valid = false;
   };
 
-  // 每个材质一个贴图 bind group；视图变化（贴图重新上传）时重建
+  // One texture bind group per material; rebuild when view changes (texture re-upload)
   type MatGroup = {
     group: GPUBindGroup;
     views: [GPUTextureView, GPUTextureView, GPUTextureView];
@@ -590,7 +590,7 @@ export const createSceneDraw = (
 
   type Skin = { buffer: GPUBuffer; group: GPUBindGroup; data: Float32Array };
   const skins = new Map<ResourceId, Skin>();
-  /** colored：颜色缓冲里现在是 instanceColor（false 时是白色）。新建时为 true，第一次没有颜色就写白。 */
+  /** colored: color buffer holds instanceColor now (false = white). true when new; first without color writes white. */
   type Instances = { matrix: GPUBuffer; color: GPUBuffer; capacity: number; colored: boolean };
   const instances = new Map<ResourceId, Instances>();
 
@@ -604,10 +604,10 @@ export const createSceneDraw = (
     depthBucket: number;
     material: GPUBindGroup;
     custom: GPUBindGroup | null;
-    /** 世界包围球；null 表示不剔除（frustumCulled = false、蒙皮、实例化）。 */
+    /** World bounding sphere; null = no cull (frustumCulled false, skinned, instanced). */
     sphere: [number, number, number, number] | null;
   };
-  // ---- 自定义材质（custom.ts）：每种一个着色器模块，每个材质一份 uniform 与 bind group ----
+  // ---- Custom materials (custom.ts): one shader module per kind, uniform + bind group per material ----
   const customModules = new Map<string, GPUShaderModule>();
   const customLayouts = new Map<string, GPUBindGroupLayout>();
   const customLayout = (spec: CustomSpec): GPUBindGroupLayout => {
@@ -650,7 +650,7 @@ export const createSceneDraw = (
     return m;
   };
   type CustomRes = {
-    /** 建这份资源时的规格：材质换了规格（uniform 大小、贴图数不同）就整份重建。 */
+    /** Spec when resource was built: full rebuild if spec changes (uniform size, texture count). */
     spec: CustomDraw['spec'];
     buffer: GPUBuffer;
     data: Float32Array;
@@ -680,10 +680,10 @@ export const createSceneDraw = (
     }
     r.data.set(c.uniformData);
     device.queue.writeBuffer(r.buffer, 0, r.data as unknown as GPUAllowSharedBufferSource);
-    // 没有贴图（或还没画出来，如首帧的平面反射）时给黑色：旧版 uRefl 的默认值就是黑贴图
+    // Missing texture (or not rendered yet, e.g. first-frame reflection) → black; legacy uRefl default was black
     const texs = c.textures;
     const views = texs.map((t) => (t !== null ? textures.view(t) : null) ?? textures.black);
-    // 每张贴图按它自己的 wrap / 各向异性取采样器（反射图、遮罩是 clamp）
+    // Per-texture sampler from its wrap / anisotropy (reflection, mask use clamp)
     const samplers = c.samplers.map((d) => textures.sampler(d));
     if (
       !r.group ||
@@ -758,7 +758,7 @@ export const createSceneDraw = (
     customPipelines.set(key, p);
     return p;
   };
-  /** 逐实例属性决定实例数：InstancedBufferGeometry.instanceCount 与各实例属性长度取最小。 */
+  /** Instance count from per-instance attrs: min of InstancedBufferGeometry.instanceCount and attr lengths. */
   const customInstances = (item: RenderDraw, geo: GeometryGpu): number => {
     let n = Infinity;
     for (const [name] of item.custom!.spec.attributes) {
@@ -770,7 +770,7 @@ export const createSceneDraw = (
     return Number.isFinite(n) ? Math.max(0, n) : 1;
   };
 
-  /** 裁剪矩阵（WebGPU：z ∈ [0, w]）的 6 个平面，已归一化写入 out[0..23]：每 4 个数 (nx, ny, nz, d)。 */
+  /** Six clip planes (WebGPU z ∈ [0, w]), normalized into out[0..23]: groups of (nx, ny, nz, d). */
   const writePlane = (
     out: Float32Array,
     offset: number,
@@ -836,7 +836,7 @@ export const createSceneDraw = (
   let skipped: Record<string, number> = {};
   let lightCount = 0;
   let draws = 0;
-  /** 本帧所有 pass 的命令数（set* 与 draw*）、绘制数（含阴影）与实际切换管线的次数。 */
+  /** Commands (set* and draw*), draws (incl. shadow), pipeline switches across all passes this frame. */
   let commands = 0;
   let allDraws = 0;
   let pipelineChanges = 0;
@@ -922,7 +922,7 @@ export const createSceneDraw = (
           size: bytes,
           usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
         });
-      // 按 InstancedMesh 的总容量（矩阵数组长度）分配：count 在容量内变化时不用重建
+      // Allocate to InstancedMesh capacity (matrix array length); no rebuild when count stays within capacity
       const capacity = Math.max(count, Math.floor(m.length / 16));
       inst = { matrix: vb(capacity * 64), color: vb(capacity * 12), capacity, colored: true };
       instances.set(d.key, inst);
@@ -945,7 +945,7 @@ export const createSceneDraw = (
       );
       inst.colored = true;
     } else if (inst.colored) {
-      // 没有 instanceColor 时颜色缓冲是白的；之前有过颜色就重写一次白色
+      // Without instanceColor buffer is white; if colors existed before, rewrite white once
       device.queue.writeBuffer(
         inst.color,
         0,
@@ -956,7 +956,7 @@ export const createSceneDraw = (
     return inst;
   };
 
-  // 帧 uniform 每帧写 2–3 次：共用一块暂存，写完 writeBuffer 就复制走了
+  // Frame uniform written 2–3× per frame: shared staging, copied after writeBuffer
   const frameScratch = new Float32Array(FRAME_BYTES / 4);
   const put4 = (d: Float32Array, at: number, a: number, b: number, c: number, e: number): void => {
     d[at] = a;
@@ -1283,7 +1283,7 @@ export const createSceneDraw = (
 
   return {
     applyUpdates(u) {
-      // 一份内容上传失败（如跨域图片）只丢它自己，同一批的其余内容和释放照常处理
+      // One failed upload (e.g. cross-origin image) drops only itself; rest of batch and releases proceed
       const each = <T extends { id: ResourceId }>(
         items: readonly T[],
         apply: (item: T) => void,
@@ -1347,7 +1347,7 @@ export const createSceneDraw = (
         }
         let custom: GPUBindGroup | null = null;
         if (item.custom) {
-          // 缺少着色器要的属性就不画（几何体还没建好）
+          // Skip draw if shader-required attribute missing (geometry not built yet)
           if (item.custom.spec.attributes.some(([n]) => !geo!.extra.has(n))) return;
           instanceCount = customInstances(item, geo);
           if (instanceCount <= 0) return;
@@ -1389,7 +1389,7 @@ export const createSceneDraw = (
           ];
         }
         const c = camFor(item.viewmodel);
-        // 合并后的 24 m 静态区块世界矩阵平移为 0，用包围球中心算到相机的真实距离，供不透明近→远 Early-Z 排序与离散 LOD
+        // Merged 24 m static chunks have zeroed world translation; use sphere center for camera distance for opaque near→far sort and LOD
         const px = sphere ? sphere[0] : (e[12] as number);
         const py = sphere ? sphere[1] : (e[13] as number);
         const pz = sphere ? sphere[2] : (e[14] as number);
@@ -1406,7 +1406,7 @@ export const createSceneDraw = (
         objectData.set(e, o);
         writeNormalMatrix(objectData, o + 16, e);
         objectData.set(sf.color, o + 28);
-        // n0.w：室内材质的探针强度；n1.w / n2.w：rifle 细节的种类与雨量
+        // n0.w: interior probe intensity; n1.w / n2.w: rifle detail kind and rain amount
         objectData[o + 19] = sf.envIntensity;
         if (sf.rifleKind || sf.rifleRain) {
           objectData[o + 23] = sf.rifleKind;

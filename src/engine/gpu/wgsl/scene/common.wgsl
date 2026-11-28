@@ -5,31 +5,31 @@ struct PointLight { posRange: vec4f, colorDecay: vec4f };
 struct Frame {
   viewProj: mat4x4f,
   camPos: vec4f,
-  sunDir: vec4f,      // xyz 指向太阳，w 强度
+  sunDir: vec4f,      // xyz toward sun, w intensity
   sunColor: vec4f,
-  env: vec4f,         // x 室外环境强度（scene.environmentIntensity），y 室内探针默认强度，z 本 pass 用室内探针，w 最大 lod
-  envAux: vec4f,      // x 有天空环境图，y 有室内探针，z 正在拍室内探针（室内材质不取环境光），w −1 = 镜像视图
+  env: vec4f,         // x outdoor env intensity (scene.environmentIntensity), y interior probe default, z use interior probe this pass, w max lod
+  envAux: vec4f,      // x has sky env, y has interior probe, z capturing interior probe (interior mats skip env), w −1 = mirrored view
   lvp0: mat4x4f,
   lvp1: mat4x4f,
-  misc: vec4f,        // x 级联分界距离，y 是否采样阴影，z 时间，w 点光源数
-  shadowExtent: vec4f, // x 近级宽（米），y 远级宽，z 深度跨度（米）
+  misc: vec4f,        // x cascade split distance, y sample shadows, z time, w point light count
+  shadowExtent: vec4f, // x near width (m), y far width, z depth span (m)
   points: array<PointLight, 16>,
-  view: mat4x4f,      // 视图矩阵（自定义材质的公告板等要相机右 / 上方向）
-  screen: vec4f,      // x 目标像素高，y 投影矩阵 [5]（一像素在距离 1 处的世界尺寸 = 2 / (y · x)）
+  view: mat4x4f,      // view matrix (custom material billboards need camera right/up)
+  screen: vec4f,      // x target pixel height, y projection [5] (world size per pixel at dist 1 = 2 / (y · x))
 };
-// 256 字节（动态偏移步长）
+// 256 bytes (dynamic offset stride)
 struct Obj {
   model: mat4x4f,
-  n0: vec4f, n1: vec4f, n2: vec4f,   // 法线矩阵（model 3×3 的逆转置）
-  color: vec4f,                      // rgb 线性（three 的 diffuse），a 不透明度
-  emissive: vec4f,                   // rgb 自发光，w aoMapIntensity
-  params: vec4f,                     // x 粗糙度，y 金属度，z 标志位，w alphaTest
-  uv0: vec4f,                        // 贴图 uv 变换第一行；w normalScale.x
-  uv1: vec4f,                        // 第二行；w normalScale.y
-  slWetP: vec4f,                     // decals uSlWetP：x 变暗，y 湿时粗糙度倍数，z 竖直流痕，w 水珠
-  slMacro: vec4f,                    // uSlMacro：x 反照率起伏，y 粗糙度起伏，z 频率，w 污渍
-  slMisc: vec4f,                     // x 三平面缩放（uSlUv.z），y 室内湿润系数（uSlX.x），z SL_TINT，w 补丁标志位
-  slWet: vec4f,                      // x 全局湿润（uSlWet）
+  n0: vec4f, n1: vec4f, n2: vec4f,   // normal matrix (transpose inverse of model 3×3)
+  color: vec4f,                      // rgb linear (three diffuse), a opacity
+  emissive: vec4f,                   // rgb emissive, w aoMapIntensity
+  params: vec4f,                     // x roughness, y metalness, z flags, w alphaTest
+  uv0: vec4f,                        // map uv transform row 0; w normalScale.x
+  uv1: vec4f,                        // row 1; w normalScale.y
+  slWetP: vec4f,                     // decals uSlWetP: x darken, y wet roughness mult, z vertical streaks, w droplets
+  slMacro: vec4f,                    // uSlMacro: x albedo variation, y roughness variation, z frequency, w grime
+  slMisc: vec4f,                     // x triplanar scale (uSlUv.z), y interior wetness (uSlX.x), z SL_TINT, w patch flags
+  slWet: vec4f,                      // x global wetness (uSlWet)
 };
 struct Skin { bind: mat4x4f, bindInv: mat4x4f, bones: array<mat4x4f> };
 
@@ -64,7 +64,7 @@ fn slBitsOf(o: Obj) -> u32 { return u32(o.slMisc.w); }
 fn normalMatOf(o: Obj) -> mat3x3f { return mat3x3f(o.n0.xyz, o.n1.xyz, o.n2.xyz); }
 fn model3Of(o: Obj) -> mat3x3f { return mat3x3f(o.model[0].xyz, o.model[1].xyz, o.model[2].xyz); }
 
-// three 蒙皮：bindMatrixInverse · Σ wᵢ·boneᵢ · bindMatrix
+// three skinning: bindMatrixInverse · Σ wᵢ·boneᵢ · bindMatrix
 fn skinMatrix(si: vec4f, sw: vec4f) -> mat4x4f {
   let m = skin.bones[u32(si.x)] * sw.x + skin.bones[u32(si.y)] * sw.y
         + skin.bones[u32(si.z)] * sw.z + skin.bones[u32(si.w)] * sw.w;

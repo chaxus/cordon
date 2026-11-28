@@ -1,91 +1,91 @@
 /**
- * 货轮的主尺度、船形和颜色（world/cargo-ship*.ts 共用）。
+ * The main dimensions, ship shape and color of the cargo ship (common to world/cargo-ship*.ts).
  *
- * 按一条 120 m 级的集装箱支线船定：总长 120 m，型宽 20 m，型深 10 m；靠泊时空载压载，吃水 3 m，主甲板离水面 7 m，
- * 设计吃水（约 6 m）以下的红色防污漆露出水面一大截。货舱在船中，五个 40 尺舱位和一个 20 尺舱位，上层建筑和机舱在船尾。
+ * Based on a 120 m class container feeder ship: total length 120 m, molded width 20 m, molded depth 10 m; no ballast when berthing, draft 3 m, main deck 7 m above the water,
+ * A large section of the red antifouling paint below the design draft (approximately 6 m) is exposed above the water surface. Cargo holds amidships, five 40' berths and one 20' berth, superstructure and engine room aft.
  *
- * 坐标：世界坐标，船头朝 +z（码头这一头），右舷靠码头（−x 那侧）。沿船长用 u 表示：船尾封板 u = 0，船头 u = 120，
- * 世界 z = SHIP.sternZ + u。船形是解析式，不是站位表：
- * - 横截面：平底，舭部半径 1.6 m 的圆角，往上直舷；
- * - 船头：平行中体到 u 84 为止，再往前按幂函数收进船首柱；上面的水线丰满（外飘），下面的瘦；首柱前倾；
- *   水下一个球鼻艏（单独的椭球）；
- * - 船尾：方尾，封板底在吃水线以上；封板以下的船底沿着一条往前收的线收进尾鳍，下面是舵和螺旋桨；
- * - 舷弧：船中平直，往船头翘 1.2 m、往船尾翘 0.4 m；甲板中间拱起 0.2 m。u 106 往前是艏楼（甲板高出 2.4 m，
- *   外圈 1.1 m 舷墙），u 8 往后是船尾系泊甲板（外圈 1 m 舷墙）。
+ * Coordinates: World coordinates, the ship's bow is facing +z (this side of the dock), and the starboard side is docked (the side of −x). The length of the ship is represented by u: stern sealing plate u = 0, bow u = 120,
+ * World z = SHIP.sternZ + u. The boat shape is an analytical expression, not a position table:
+ * - Cross-section: flat bottom, radius 1.6 m at the bilge, straight sides upward;
+ * - Bow: the parallel center body reaches u 84, and then retracts into the bow pillar according to the power function; the upper waterline is plump (floating outward), and the lower one is thin; the bow pillar tilts forward;
+ * A bulbous bow (a separate ellipsoid) underwater;
+ * - Stern: Square stern, the bottom of the sealing plate is above the waterline; the bottom of the ship below the sealing plate retracts into the skeg along a line that draws forward, and below is the rudder and propeller;
+ * - Sheer: straight amidships, 1.2 m upward toward the bow and 0.4 m toward the stern; arched 0.2 m in the middle of the deck. u 106 forward is the forecastle (the deck is 2.4 m higher,
+ * outer ring 1.1 m bulwark), u 8 aft is the stern mooring deck (outer ring 1 m bulwark).
  */
 import type { PropBuilder, RGB } from '../props/kit';
 import type { BufferGeometry } from '../three/binds';
 import { QUAY } from './quay';
 
-/** 主尺度。 */
+/** Main scale. */
 export const SHIP = {
-  /** 船中线的 x（码头的约定，岸桥小车也停在这里）。 */
+  /** x of the center line of the ship (according to the wharf, the quay crane trolley also stops here). */
   x: QUAY.shipX,
-  /** 船尾封板的 z；船长。 */
+  /** The z of the stern deck; the captain. */
   sternZ: -125,
   length: 120,
-  /** 半宽，型深，吃水（压载）。 */
+  /** Half width, molded depth, draft (ballast). */
   half: 10,
   depth: 10,
   draft: 3,
-  /** 舭部圆角半径。 */
+  /** Bilge fillet radius. */
   bilge: 1.6,
-  /** 平行中体的前后端（u）。 */
+  /** Parallel to the front and rear ends of the midbody (u). */
   parallel: [30, 84] as const,
-  /** 艏楼从哪里开始（u），比主甲板高多少，舷墙多高。 */
-  /** 甲板中线比舷边高多少（梁拱）。 */
+  /** Where does the forecastle begin (u), how high it is above the main deck, and how high the bulwarks are. */
+  /** How much higher is the centerline of the deck than the side of the ship (beam camber). */
   camber: 0.2,
   forecastle: { from: 106, rise: 2.4, bulwark: 1.1 },
-  /** 船尾系泊甲板的舷墙：到哪里为止（u，生活楼后壁），多高。 */
+  /** The bulwark of the aft mooring deck: where it ends (u, the rear wall of the accommodation building) and how high it is. */
   poop: { to: 8, bulwark: 1.0 },
-  /** 首柱：吃水线处、甲板处、龙骨处的 u。 */
+  /** Forepost: u at waterline, deck, keel. */
   stem: { water: 116.5, top: 120, keel: 114 },
-  /** 方尾封板底的高（世界 y）；封板以下船底收进尾鳍的那条线在龙骨处的 u。 */
+  /** The height of the bottom of the square stern cover (world y); the line below the cover where the bottom of the ship retracts into the skeg is at the keel u. */
   transomY: 1.2,
   runKeel: 26,
 } as const;
-/** 龙骨底、吃水线、主甲板（船中舷边）的世界 y。 */
+/** The world y of the keel bottom, waterline, main deck (midships). */
 export const WATERLINE = QUAY.sea;
 export const KEEL = WATERLINE - SHIP.draft;
 export const DECK = KEEL + SHIP.depth;
-/** 船底防污漆的上沿、黑色水线带的上沿（设计吃水上下）。 */
+/** The upper edge of the antifouling paint on the bottom of the boat and the upper edge of the black waterline strip (above and above the design draft). */
 export const PAINT = { antifoul: 1.5, bootTop: 2.2 };
 
-/** 世界 z ↔ 沿船长的 u。 */
+/** World z ↔ along the length of u. */
 export const zOf = (u: number) => SHIP.sternZ + u;
 
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
 
-/** 主甲板的舷弧（船中 0，往船头翘 1.2 m，往船尾翘 0.4 m）。 */
+/** The sheer of the main deck (0 amidships, 1.2 m towards the bow, 0.4 m towards the stern). */
 const sheer = (u: number) => 1.2 * clamp01((u - 70) / 50) ** 2 + 0.4 * clamp01((40 - u) / 40) ** 2;
-/** u 处甲板的高（艏楼那段是艏楼甲板）。 */
+/** The height of the deck at u (the forecastle section is the forecastle deck). */
 export const deckAt = (u: number) =>
   DECK + sheer(u) + (u >= SHIP.forecastle.from ? SHIP.forecastle.rise : 0);
-/** u 处船壳的上沿（艏楼、船尾系泊甲板那两段到舷墙顶）。 */
+/** The upper edge of the hull at u (the two sections from the forecastle and the stern mooring deck to the top of the bulwark). */
 export const shellTop = (u: number) =>
   deckAt(u) +
   (u >= SHIP.forecastle.from ? SHIP.forecastle.bulwark : u < SHIP.poop.to ? SHIP.poop.bulwark : 0);
 
-/** y 高处首柱前缘的 u：吃水线以上往前倾到甲板，以下往后收到龙骨。 */
+/** y The u on the front edge of the bow post at the height: above the waterline, it tilts forward to the deck, and below it, it reaches the keel aft. */
 export const stemU = (y: number) => {
   const { water, top, keel } = SHIP.stem;
   return y >= WATERLINE
     ? water + (top - water) * clamp01((y - WATERLINE) / (shellTop(top) - WATERLINE)) ** 1.3
     : water - (water - keel) * clamp01((WATERLINE - y) / (WATERLINE - KEEL)) ** 1.5;
 };
-/** 封板底以下的深度比例（封板底 0，龙骨 1）。 */
+/** Depth ratio below the bottom of the deck (bottom of deck 0, keel 1). */
 const belowTransom = (y: number) => clamp01((SHIP.transomY - y) / (SHIP.transomY - KEEL));
-/** y 高处船体最后面的 u：封板底以上是封板（u 0），以下的船底往前收，到龙骨是 runKeel；在封板底处连续。 */
+/** y is the rearmost u of the hull at the height: above the bottom of the sealing plate is the sealing plate (u 0), the bottom of the ship below is pulled forward, and it reaches the keel as runKeel; it is continuous at the bottom of the sealing plate. */
 export const sternU = (y: number) => SHIP.runKeel * belowTransom(y) ** 0.7;
 
-/** 船中横截面在 y 高处的半宽（平底、舭部圆角、直舷）。 */
+/** The half-breadth of the amidships cross-section at height y (flat bottom, bilge radius, straight side). */
 const midHalf = (y: number) => {
   const { half, bilge } = SHIP,
     d = y - KEEL;
   return d >= bilge ? half : half - bilge + Math.sqrt(Math.max(0, bilge ** 2 - (bilge - d) ** 2));
 };
 
-/** 船头的收缩系数：上面的水线丰满（外飘），下面的瘦。 */
+/** The shrinkage coefficient of the bow: the upper waterline is plump (outward), and the lower one is thin. */
 const foreFactor = (u: number, y: number) => {
   const from = SHIP.parallel[1],
     t = clamp01((u - from) / Math.max(1e-6, stemU(y) - from)),
@@ -94,35 +94,35 @@ const foreFactor = (u: number, y: number) => {
     q = 0.8 - 0.35 * hy;
   return (1 - t ** p) ** q;
 };
-/** 船尾的收缩系数：封板以上收到封板宽（甲板处 0.82、封板底 0.55），封板以下收进尾鳍。 */
+/** Shrinkage coefficient of the stern: the width of the sealing plate is received above the sealing plate (0.82 at the deck, 0.55 at the bottom of the sealing plate), and the skeg is retracted below the sealing plate. */
 const aftFactor = (u: number, y: number) => {
   const to = SHIP.parallel[0],
     r = 0.55 + 0.27 * clamp01((y - SHIP.transomY) / (DECK - SHIP.transomY)),
     above = r + (1 - r) * (1 - (1 - clamp01(u / to)) ** 2.2);
   if (y >= SHIP.transomY) return above;
-  // 封板底以下：按封板底那条水线往里收，越往下收得越早；刚到封板底下时指数趋于 0，和封板底那条水线接上
+  // Below the bottom of the sealing board: press the waterline at the bottom of the sealing board to retract inward, and the further down you go, the earlier you will do it; when you first reach the bottom of the sealing board, the index tends to 0, and connects with the waterline at the bottom of the sealing board.
   const k = belowTransom(y),
     s0 = sternU(y);
   return above * clamp01((u - s0) / Math.max(1e-6, to - s0)) ** (0.55 * Math.min(1, 4 * k));
 };
 
-/** 船壳在 (u, y) 处的半宽；u 先夹到船头、船尾的边界上（边界以外的点收在首柱、尾端上，三角形退化掉）。 */
+/** The half-width of the hull at (u, y); u is first clamped to the boundary of the bow and stern (points outside the boundary are collected on the bow post and stern end, and the triangle is degenerated). */
 export const halfBreadth = (u: number, y: number) => {
   const uu = Math.min(stemU(y), Math.max(sternU(y), u));
   return midHalf(y) * foreFactor(uu, y) * aftFactor(uu, y);
 };
-/** u 处、离中线 dx 的甲板面高（含梁拱）：甲板上的设备都坐在这上面。 */
+/** The deck surface height (including beam arch) at u and dx from the center line: the equipment on the deck is sitting on this. */
 export const deckTop = (u: number, dx: number) => {
   const y = deckAt(u),
     w = halfBreadth(u, y);
   return y + SHIP.camber * (1 - Math.min(1, (dx / Math.max(w, 1e-6)) ** 2));
 };
-/** 把 u 夹到 y 高处船体的前后边界里。 */
+/** Clamp u into the front and rear boundaries of the hull at height y. */
 export const clampU = (u: number, y: number) => Math.min(stemU(y), Math.max(sternU(y), u));
 
 /**
- * 货舱：每个舱位的中心 u 和长度（五个 40 尺、船头一个 20 尺）。舱位之间 1 m 是绑扎桥。
- * 第二个舱位的中心在 u 49（世界 z −76），正对 QC 08 的吊具。
+ * Cargo holds: center u and length of each hold (five 40', one 20' in the bow). 1 m between the cabins is the lashing bridge.
+ * The center of the second bay is at u 49 (world z −76), facing the spreader of QC 08.
  */
 export const BAYS = [
   { u: 35.8, len: 12.2, rows: 7 },
@@ -132,28 +132,28 @@ export const BAYS = [
   { u: 88.6, len: 12.2, rows: 7 },
   { u: 98.8, len: 6.1, rows: 5 },
 ] as const;
-/** 舱口：围板到甲板以上多高，舱盖多厚；每列箱占 2.5 m 宽（舱口半宽 = 列数 × 1.25）。 */
+/** Hatch: How high is the coaming above the deck, and how thick is the hatch cover; each row of boxes is 2.5 m wide (half width of hatch = number of rows × 1.25). */
 export const HATCH = { coaming: 1.3, cover: 0.45, pitch: 2.5 };
-/** 导缆孔：船头艏楼舷墙上两处、船尾系泊甲板舷墙上两处（u、离甲板多高）。缆绳从这里出去。 */
+/** Fairleads: two places on the forecastle bulwark and two places on the stern mooring deck bulwark (u, how high from the deck). The cable goes out from here. */
 export const FAIRLEADS = [
   { u: 117.6, dy: 0.6 },
   { u: 108.8, dy: 0.6 },
   { u: 6.9, dy: 0.5 },
   { u: 0.8, dy: 0.5 },
 ] as const;
-/** 上层建筑（生活楼）的前后（u）：后面接船尾的系泊甲板和自由降落救生艇，前面是第一个舱位前的通道。 */
+/** The front and rear (u) of the superstructure (living building): the rear is connected to the mooring deck and the free-fall lifeboat at the stern, and the front is the passage in front of the first cabin. */
 export const HOUSE = { u0: 8, u1: 22 };
 
-/** 颜色。船壳是深绿色，船底红色防污漆，中间一道黑色水线带；上层建筑白色，烟囱公司色（深绿底、白带、黑顶）。 */
+/** color. The hull is dark green, with red antifouling paint on the bottom, and a black waterline strip in the middle; the superstructure is white, and the chimney is company color (dark green bottom, white strip, and black top). */
 export const HULL_GREEN: RGB = [0.07, 0.15, 0.11];
 export const ANTIFOUL: RGB = [0.5, 0.13, 0.1];
 export const BOOT_TOP: RGB = [0.07, 0.07, 0.075];
 export const DECK_GREY: RGB = [0.2, 0.22, 0.21];
 export const HOUSE_WHITE: RGB = [0.93, 0.93, 0.91];
 export const UNTINTED: RGB = [1, 1, 1];
-/** 船上没有"贴地"的暗：吃水线不是地面。 */
+/** There is no darkness "close to the ground" on a ship: the waterline is not the ground. */
 export const CLEAN = { ground: 0, streaks: 0.3 };
-/** 船壳、舱盖的做旧：雨水冲下来的竖向锈迹，零星一点锈斑。 */
+/** The hull and hatch covers are aged: vertical rust stains washed down by rain and scattered rust spots. */
 export const WEATHERED = {
   ground: 0,
   streaks: 0.45,
@@ -161,14 +161,14 @@ export const WEATHERED = {
   blotchColor: [0.4, 0.27, 0.18] as RGB,
 };
 
-/** 船名、船籍港、IMO 号（虚构）。 */
+/** Ship name, port of registry, IMO number (fictitious). */
 export const NAME = { ship: 'HALDEN TRADER', port: 'MONROVIA', imo: 'IMO 9604418' };
 
-/** 船上喷的字（船名、吃水数字、编号）。 */
+/** The words sprayed on the ship (ship name, draft figure, serial number). */
 export const PAINTED_TEXT = { color: 'white', font: 'sans' };
-/** 甲板照明灯的颜色（HDR，偏暖的白）。 */
+/** Deck lighting color (HDR, warmer white). */
 export const DECK_LAMP = [5, 4.7, 4];
-/** 几个文件都用的零件材质：镀锌钢、深色钢。 */
+/** Part materials used in several files: galvanized steel, dark steel. */
 export const galv = (b: PropBuilder, geo: BufferGeometry) =>
   b.add('steel_galv', geo, [0.9, 0.9, 0.92], CLEAN);
 export const dark = (b: PropBuilder, geo: BufferGeometry) =>

@@ -1,7 +1,7 @@
 /**
- * 拾取物：弹药箱和医疗包，开局时从掩体点里挑位置摆好，走过去自动捡。
- * 用得上才捡：至少缺一个拾取物的四分之一（弹药 15 发、血 12.5）；弹药补到开局备弹为止。用不上就留在原地。
- * 每局重来（game.resetRun）时重新挑位置、全部放回去。
+ * Pick COUNCILS: Ammunition boxesCATE and medical kits, set from the bunkers at the start of the operation and walk to pick them up automatically.
+ * (b) Collections are useful: at least one quarter of a Other Pickup (ammunition 15, blood 12.5) is missing; ammunition is replaced until the start of the operation. Stay where you are.
+ * Each re-joining acted (game.resetRun) with the re-picking of the position and the return SIZO.
  */
 import type { Object3D } from 'three';
 import type { GameContext } from '../context';
@@ -12,19 +12,19 @@ import { choosePickupSpots, type PickupKind, type PickupSpot } from './pickup-sp
 import { createRng } from '../core/prelude';
 import { runVariations } from '../core/run-variations';
 
-/** 没在 LevelDef 里写 pickups 时的默认数量。 */
+/** The default number of pickups not written in LevelDef. */
 const DEFAULT_RULES = { ammo: 4, med: 3 } as const;
-/** 两个拾取物至少隔开的距离、离开局点和撤离点的距离，米。 */
+/** The distance between the two pickup items, at least, and the distance between the station and the extrac point, rice. */
 const SPACING_M = 10,
   AVOID_START_M = 12,
   AVOID_EXTRACT_M = 8;
-/** 走到多近会捡起来（水平距离、上下距离），米。 */
+/** How nomenclature can be picked up (horizontal distance, upper-down distance), rice. */
 const REACH_M = 1.3,
   REACH_Y_M = 1.6;
-/** 一个弹药箱补的备弹（两个弹匣）、一个医疗包回的血。 */
+/** Reserve ammo (two magazines) from one ammunition container, blood from a medical bag. */
 export const PICKUP_AMMO = 60,
   PICKUP_HEAL = 50;
-/** 至少缺一个拾取物的四分之一才捡，免得满血时为 1 点血用掉一个医疗包。 */
+/** At least one quarter of the pickup is missing before a medical kit is used for 1 point of blood. */
 const MIN_NEED = 0.25;
 
 type Vec = { x: number; y: number; z: number };
@@ -56,7 +56,7 @@ export const createPickups = function createPickups(raw: GameContext) {
   const ctx = raw as unknown as PickupHost,
     level = ctx.level,
     rules = level?.def?.pickups ?? DEFAULT_RULES,
-    // 自己的随机数，不从 ctx.rng 里取：那样会让同一个种子之后的刷怪、中继抖动都变样
+    // your own random number, not taken from ctx.rng: it changes the brushes and relays after the same seed.
     rand = createRng(runVariations.seed * 31 + 7),
     avoid = [
       level?.playerStart && { ...level.playerStart.pos, r: AVOID_START_M },
@@ -72,7 +72,7 @@ export const createPickups = function createPickups(raw: GameContext) {
         mesh =
           ctx.props?.build?.(kind === 'ammo' ? 'pickup_ammo' : 'pickup_med', { seed: i + 1 }) ??
           null;
-        // 关卡的 root 合并静态网格后不挂在场景里，直接挂到场景上
+        // Root Years of renders the level of a static grid without hanging in the scene. Let's go.
         if (mesh) ctx.scene?.add(mesh);
       } catch (error: unknown) {
         log.error('[pickups] build failed', error);
@@ -80,7 +80,7 @@ export const createPickups = function createPickups(raw: GameContext) {
       return { kind, mesh, x: 0, y: 0, z: 0, taken: true };
     });
 
-  /** 每局重新挑位置：同一页面里重来一局，拾取物也换地方。 */
+  /** Each bureau is re-selected: a re-matching of the same page, and the pickup is changed. */
   const place = (): void => {
     const spots: PickupSpot[] = choosePickupSpots(
       level?.coverPoints ?? [],
@@ -102,7 +102,7 @@ export const createPickups = function createPickups(raw: GameContext) {
   };
   place();
 
-  /** 捡得上就给，返回给了多少；用不上返回 0。变异卡"补给短缺"时给双倍。 */
+  /** You can pick it up, you can give it back as much as you want; you can't return 0. Twice when it comes to "scarces." */
   const give = (kind: PickupKind): number => {
     const boost = ctx.mutations?.ids.includes('scarce') ? 2 : 1;
     if (kind === 'ammo') {

@@ -41,7 +41,7 @@ test.describe('gameplay regressions', () => {
       });
     });
     await deploy(page);
-    // 开场过场里不读移动输入：等进入可操作状态
+    // Intro cutscene ignores movement input: wait until playable
     await expect
       .poll(
         () =>
@@ -76,7 +76,7 @@ test.describe('gameplay regressions', () => {
       }
       return { minX, maxX, minY, spanY: maxY - minY };
     });
-    // 平的、在海面高度上（浪在着色器里起伏），从码头岸线底下一直铺到远裁剪面附近
+    // Flat at sea level (waves are in the shader), from under the quay shore line to near the far clip plane
     expect(box.spanY).toBeLessThan(1e-3);
     expect(box.minY).toBeCloseTo(-1.6, 3);
     expect(box.minX).toBeLessThan(30);
@@ -105,7 +105,7 @@ test.describe('gameplay regressions', () => {
       bolt.active = true;
       bolt.life = 1.3;
       bolt.len = 0;
-      // 高空、朝上：两帧内碰不到任何东西
+      // High up, pointing up: nothing to hit within two frames
       bolt.pos.set(0, 40, 0);
       bolt.dir.set(0, 1, 0);
       bolt.from.copy(bolt.pos);
@@ -121,7 +121,7 @@ test.describe('gameplay regressions', () => {
     });
     expect(result).not.toBeNull();
     expect(result!.count).toBeGreaterThan(0);
-    // 实例 0 就是这发弹道（旧代码里实例 0 停在世界原点）
+    // Instance 0 is this bolt (legacy code parked instance 0 at world origin)
     expect(result!.x).toBeCloseTo(0, 3);
     expect(result!.y).toBeGreaterThan(39);
     expect(result!.z).toBeCloseTo(0, 3);
@@ -147,7 +147,7 @@ test('every shader compiles without errors', async ({ page }) => {
     )
     .then((h) => h.jsonValue() as Promise<{ modules: number; errors: string[] }>);
   expect(check.errors).toEqual([]);
-  // shader-sources.ts 列出的全部着色器都编译过
+  // Every shader listed in shader-sources.ts compiled
   expect(check.modules).toBeGreaterThanOrEqual(59);
 });
 
@@ -155,7 +155,7 @@ test('a lost GPU device shows the reload banner and freezes the game', async ({ 
   await page.goto('/?q=test&noaudio=1', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#boot')).toHaveClass(/done|is-done/, { timeout: 120_000 });
   await page.locator('[data-act="deploy"]').click();
-  // 等到真正进入对局：此时丢失设备应当暂停
+  // Wait until actually in a match: device loss should pause
   await page.waitForFunction(
     () =>
       (globalThis as typeof globalThis & { __G: { game: { state: string } } }).__G.game.state ===
@@ -170,7 +170,7 @@ test('a lost GPU device shows the reload banner and freezes the game', async ({ 
       render: { gpu: { device: GPUDevice } };
     };
   };
-  // 不经过 dispose() 直接销毁设备：对渲染器来说就是意外丢失（驱动重置、显卡掉线时同样走这条路）
+  // Destroy device without dispose(): renderer treats it as unexpected loss (same path as driver reset / GPU drop)
   await page.evaluate(() => (globalThis as typeof globalThis & G).__G.render.gpu.device.destroy());
   await expect(page.locator('#fatal')).toBeVisible();
   const frameAt = () => page.evaluate(() => (globalThis as typeof globalThis & G).__G.time.frame);
@@ -180,7 +180,7 @@ test('a lost GPU device shows the reload banner and freezes the game', async ({ 
   expect(await page.evaluate(() => (globalThis as typeof globalThis & G).__G.game.state)).toBe(
     'paused',
   );
-  // 横幅铺满画面、挡住暂停菜单：点画面中间（"继续"按钮所在）也不会恢复
+  // Banner covers the screen and blocks the pause menu: clicking center ("resume" area) must not unpause
   await page.mouse.click(640, 360);
   await page.keyboard.press('Escape');
   await page.waitForTimeout(500);

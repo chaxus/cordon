@@ -159,7 +159,7 @@ export interface GameContext {
   combat?: EngineModule;
   pickups?: EngineModule;
   chatter?: EngineModule;
-  /** 这一局的变异卡（game.ts 设置）。 */
+  /** Mutation cards for this run (set in game.ts). */
   mutations?: { ids: readonly string[] };
   input?: InputApi;
   game?: EngineModule;

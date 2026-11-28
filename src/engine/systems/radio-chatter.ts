@@ -1,15 +1,15 @@
 /**
- * 无线电闲聊：在任务台词之外，按战况补几句短的（挨打、犬机扑过来、连杀、快没子弹、捡到补给……）。
- * 只在无线电空着时说（hud.radio 的 ifIdle），不打断任务台词；冷却规则在 radio-gate.ts。
+ * Radio chatter: short situational lines outside mission script (hit, lurcher rush, streak, low ammo, pickups…).
+ * Only when the radio is idle (hud.radio ifIdle); does not interrupt mission lines; cooldowns in radio-gate.ts.
  */
 import type { GameContext } from '../context';
 import { GameEvents } from '../core/events';
 import { translate, type MessageKey } from '../../i18n';
 import { createChatterGate, type ChatterKey } from './radio-gate';
 
-/** 多久没有切断进度就提醒看罗盘，秒。 */
+/** Seconds without relay progress before nudging to check the compass. */
 const IDLE_SEC = 75;
-/** 几秒内击杀几个算连杀。 */
+/** Kill streak window and count. */
 const STREAK_WINDOW_SEC = 6,
   STREAK_COUNT = 3;
 
@@ -38,7 +38,7 @@ type ChatterHost = {
 export const createRadioChatter = function createRadioChatter(raw: GameContext) {
   const ctx = raw as unknown as ChatterHost,
     gate = createChatterGate();
-  // 自己的计时：只在 update 里（开场和游戏进行中）走，暂停、标题画面不算
+  // Local clock: only advances in update (intro and playing); pause and title do not count
   let playT = 0;
   const now = (): number => playT;
   let runStart = 0,
@@ -54,7 +54,7 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
     if (!gate.canSay(key, t)) return;
     const keys = LINES[key];
     const text = translate(keys[variant++ % keys.length] ?? keys[0] ?? 'ui.chat.idle');
-    // 死亡那句不等无线电空出来
+    // Death line does not wait for idle radio
     if (ctx.hud?.radio?.(text, secs, { ifIdle: key !== 'dead' })) gate.mark(key, t);
   };
 
@@ -73,7 +73,7 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
   });
   ctx.events.on(GameEvents.PlayerHit, (): void => {
     const player = ctx.player;
-    // 血少时由任务台词 ui.radioLow 提醒，这里只管还撑得住的时候
+    // Low HP uses mission line ui.radioLow; here only when still holding up
     if (player && player.health > player.maxHealth * 0.4) say('hit');
   });
   ctx.events.on(GameEvents.EnemyTelegraph, (payload): void => {
@@ -82,7 +82,7 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
   ctx.events.on(GameEvents.EnemySpawn, (payload): void => {
     const enemy = (payload as { enemy?: { type?: string } } | undefined)?.enemy;
     const t = now();
-    // 开局那一批不算；短时间里又来了两只才说
+    // Ignore the opening wave; speak only when two more arrive in a short window
     if (enemy?.type !== 'spotter' || t - runStart < 20) return;
     spotterSpawns = [...spotterSpawns.filter((s) => t - s < 6), t];
     if (spotterSpawns.length >= 2) say('spotters');
@@ -112,13 +112,13 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
     relaysLeft = false;
   });
   ctx.events.on(GameEvents.PlayerDead, (): void => {
-    // game 在同一个死亡事件里会清空无线电队列（它后订阅，后执行），所以等这一轮事件处理完再排；
-    // 死亡时 HUD 已经隐藏，这句只念出来
+    // game clears the radio queue on the same death event (subscribes later), so queue after this turn;
+    // HUD is hidden on death — line is voice-only
     setTimeout((): void => say('dead', 3), 0);
   });
 
   return {
-    /** 开场和游戏进行中每帧跑（boot 的游戏循环）。 */
+    /** Per-frame during intro and playing (boot game loop). */
     update(dt: number): void {
       playT += dt;
       const t = now(),

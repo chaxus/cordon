@@ -1,11 +1,10 @@
 /**
- * 水平面的平面反射（码头地面的积水、海面）。
+ * Planar reflections on horizontal surfaces (apron puddles, sea).
  *
- * 每帧主画面之前（render.addPrePass），把相机按反射面翻到面下面，用斜近裁剪面（Lengyel 2005）切掉面以下的东西，
- * 把世界画进一张贴图；材质按 uReflMatrix 把世界坐标投到这张图上取倒影。贴图和 uReflMatrix 总是一起更新，
- * 隔帧复用时取的是上次那台反射相机看到的样子，倒影的位置差的只是这几帧里视差的变化。
- * 渲染器一帧最多画两个反射（gpu/scene-draw.ts 的 MAX_REFLECTIONS），每个反射占一个槽位（slot）。
- * 不画的时候：画质关了反射、相机在室内或在面以下、这个面不在画面里。
+ * Before the main view each frame (render.addPrePass), mirror the camera below the plane and use an oblique near
+ * clip (Lengyel 2005) to render the world into a texture; materials sample it via uReflMatrix. Texture and matrix
+ * update together; when reusing every other frame, parallax drifts slightly. Up to MAX_REFLECTIONS (gpu/scene-draw.ts).
+ * Skipped when quality disables planar reflection, camera is indoors/below the plane, or the plane is off-screen.
  */
 import {
   HalfFloatType,
@@ -25,7 +24,7 @@ import type { Camera, Object3D, Texture } from 'three';
 import type { CanvasRenderer } from '../context';
 import type { RainBox } from './rain';
 
-/** 材质里取倒影要的 uniform（gpu/water-specs.ts 的 apron、sea 规格）。 */
+/** Reflection uniforms for materials (apron and sea specs in gpu/water-specs.ts). */
 export interface MirrorUniforms {
   uReflOn: { value: number };
   uReflLod: { value: number };
@@ -42,47 +41,47 @@ interface MirrorHost {
 }
 export interface MirrorOptions {
   name: string;
-  /** 渲染器的反射槽位（0 到 MAX_REFLECTIONS − 1），每个反射一个。 */
+  /** Renderer reflection slot (0 .. MAX_REFLECTIONS − 1), one per mirror. */
   slot: number;
-  /** 反射面的高（世界 y）。 */
+  /** Reflection plane height (world y). */
   planeY: number;
-  /** 反射图是主画面的几分之一大（再乘画质的 planar）。 */
+  /** Reflection texture scale vs main view (also multiplied by quality.planar). */
   scale: number;
-  /** 反射面铺在哪里（世界 xz）：不在画面里就不画。 */
+  /** World xz bounds for the plane; skip rendering when off-screen. */
   area: { x0: number; x1: number; z0: number; z1: number };
-  /** 画反射时藏起来的东西（反射面自己、贴着面的东西）。 */
+  /** Objects hidden while drawing the reflection (the plane itself, coplanar geometry). */
   hide: Object3D[];
   /**
-   * 只画哪些东西：传了就把场景（scene）里包围球不满足 keep 的网格藏起来再画（实例化网格的包围球只是一个实例的，不筛）。
-   * 海面用它只画水边和水那边的东西（陆地深处的东西翻到水面下以后还在陆地底下，海面上映不到）。
+   * Optional culling: hide meshes whose bounding sphere fails keep before rendering (instanced meshes are not culled).
+   * Sea uses this to draw only water-side content (inland geometry below the fold does not appear on the surface).
    */
   only?: {
     scene: { traverseVisible: (fn: (o: Object3D) => void) => void };
     keep: (center: Vector3, radius: number) => boolean;
   };
-  /** 相机朝向没怎么变时隔几帧才重画一次（1：每帧画）；转身时立刻重画，免得旧图盖不住新看到的那一块。 */
+  /** When heading is stable, redraw every N frames (1 = each frame); large turns force an immediate update. */
   every?: number;
 }
 
-/** 面以下多少开始切：比面低一点，船壳、岸壁贴着水面的那一截还在倒影里，倒影和实物接得上。 */
+/** Clip slightly below the plane so hull/quay geometry at the waterline stays in the reflection. */
 const CLIP_BELOW = 0.03;
 /**
- * 相机几乎没动时最多复用几帧：两帧，走动的人和车在倒影里最多晚两帧（约 33 ms）。
- * 码头地面和海面两个反射都看得到的机位，这样帧率才和只有一个反射时持平（见 docs/design-notes.md）。
+ * Reuse up to two frames when the camera is nearly still (~33 ms latency for moving actors in the reflection).
+ * Keeps frame rate when both apron and sea mirrors are visible (see docs/design-notes.md).
  */
 const REUSE_FRAMES = 2;
-/** 相机几乎没动：位置差不到 4 cm、朝向差不到约 0.1°。 */
+/** Camera considered still: within ~4 cm translation or ~0.1° heading. */
 const STILL = { move: 0.04, turn: 0.002 };
-/** 转身多少就算"转了"（弧度，约 1°），隔帧复用的反射要立刻重画。 */
+/** Heading change (rad, ~1°) that counts as a turn and forces an immediate redraw. */
 const TURNED = 0.017;
-/** 反射图宽高按 32 像素对齐（rgba16float 一行 256 字节，和 WebGPU 拷贝的行对齐一致），最小 128。 */
+/** Reflection size aligned to 32 px (rgba16float row bytes match WebGPU copy alignment); minimum 128. */
 const ALIGN = 32;
-/** 反射图 mip 的基准高度（像素），见 sizeTarget。 */
+/** Base reflection height in pixels for mip LOD; see sizeTarget. */
 const REFL_LOD_BASE = 256;
-/** 世界坐标 → 反射图 uv（GL 约定：裁剪空间 −1..1 → 0..1）。 */
+/** World space → reflection UV (GL clip −1..1 → 0..1). */
 const TO_UV = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-/** 点投到 viewProj（列主序）下是否在画面里（留一点边）。 */
+/** Whether (x,y,z) projects inside the view frustum (small margin). */
 const onScreen = (m: ArrayLike<number>, x: number, y: number, z: number) => {
   const w = m[3]! * x + m[7]! * y + m[11]! * z + m[15]!;
   if (w <= 0.01) return false;
@@ -94,7 +93,7 @@ const onScreen = (m: ArrayLike<number>, x: number, y: number, z: number) => {
 const inArea = (a: MirrorOptions['area'], x: number, z: number) =>
   x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1;
 
-/** 画面中心和四个角的视线打到反射面上的点在不在 area 里（相机在水面上往下看时，面上的采样点可能全在画面外）。 */
+/** Whether center/corner rays hit the reflection plane inside area (grazing views can miss the grid). */
 const raysHit = (inv: ArrayLike<number>, eye: Vector3, opts: MirrorOptions) => {
   for (const [nx, ny] of [
     [0, 0],
@@ -103,7 +102,7 @@ const raysHit = (inv: ArrayLike<number>, eye: Vector3, opts: MirrorOptions) => {
     [-1, 1],
     [1, 1],
   ] as const) {
-    // 远裁剪面上的点：viewProj 的逆乘 (nx, ny, 1, 1)
+    // Far-plane point: inverse viewProj × (nx, ny, 1, 1)
     const w = inv[3]! * nx + inv[7]! * ny + inv[11]! + inv[15]!,
       px = (inv[0]! * nx + inv[4]! * ny + inv[8]! + inv[12]!) / w,
       py = (inv[1]! * nx + inv[5]! * ny + inv[9]! + inv[13]!) / w,
@@ -115,7 +114,7 @@ const raysHit = (inv: ArrayLike<number>, eye: Vector3, opts: MirrorOptions) => {
   return false;
 };
 
-/** 反射面在不在画面里：面上 7×7 个点、面上离相机最近的那一点、画面中心和四角的视线，有一个打中就算。 */
+/** Plane visibility: 7×7 grid on the plane, nearest point, center/corner rays—any hit counts. */
 const areaVisible = (
   camera: Camera,
   eye: Vector3,
@@ -135,7 +134,7 @@ const areaVisible = (
   return raysHit(inv.copy(vp).invert().elements, eye, opts);
 };
 
-/** 相机在不在哪个室内范围里。 */
+/** Whether the camera lies inside an interior volume. */
 const indoors = (boxes: ReadonlyArray<RainBox>, p: Vector3) =>
   boxes.some(({ min, max }) => {
     if (!min || !max) return false;
@@ -143,7 +142,7 @@ const indoors = (boxes: ReadonlyArray<RainBox>, p: Vector3) =>
     return inY && p.x > min.x && p.x < max.x && p.z > min.z && p.z < max.z;
   });
 
-/** 矩阵三个轴里最大的缩放（包围球半径要乘它）。 */
+/** Largest axis scale from a matrix (multiply bounding-sphere radius). */
 const maxScale = (e: ArrayLike<number>) =>
   Math.sqrt(
     Math.max(
@@ -154,15 +153,15 @@ const maxScale = (e: ArrayLike<number>) =>
   );
 
 /**
- * 斜近裁剪面（Lengyel, "Oblique View Frustum Depth Projection and Clipping", 2005）：把投影矩阵的近平面换成
- * plane（相机空间，(n, d)），面以下的东西不进反射图。proj 是 GL 约定的列主序矩阵，原地改；inv 是借来的临时矩阵。
+ * Oblique near clip (Lengyel 2005): replace the projection near plane with plane (n, d) in camera space.
+ * Geometry below the reflection plane is excluded. proj is column-major GL layout, modified in place; inv is scratch.
  */
 const obliqueNear = (proj: Matrix4, plane: Vector4, inv: Matrix4) => {
   const e = proj.elements,
     m = inv.copy(proj).invert().elements,
     sx = Math.sign(plane.x),
     sy = Math.sign(plane.y),
-    // 裁剪空间里离面最远的那个角 (±1, ±1, 1, 1) 换回相机空间，和面的点积
+    // Clip-space corner farthest from the plane, back to camera space, dotted with the plane
     qx = m[0]! * sx + m[4]! * sy + m[8]! + m[12]!,
     qy = m[1]! * sx + m[5]! * sy + m[9]! + m[13]!,
     qz = m[2]! * sx + m[6]! * sy + m[10]! + m[14]!,
@@ -174,7 +173,7 @@ const obliqueNear = (proj: Matrix4, plane: Vector4, inv: Matrix4) => {
   e[14] = plane.w * k - e[15]!;
 };
 
-/** 建一个反射。pass 交给 render.addPrePass；enabled 关掉就不画（材质退回环境反射）。 */
+/** Create a mirror. pass goes to render.addPrePass; when disabled, materials fall back to env reflection. */
 export const createMirror = (ctx: MirrorHost, uniforms: MirrorUniforms, opts: MirrorOptions) => {
   const camera = new PerspectiveCamera(),
     target = new WebGLRenderTarget(16, 16, {
@@ -212,11 +211,11 @@ export const createMirror = (ctx: MirrorHost, uniforms: MirrorUniforms, opts: Mi
     uniforms.uReflOn.value = 0;
     state.active = false;
   };
-  /** 相机比上次画反射时动了多少：0 几乎没动，1 平移或小转，2 转身。 */
+  /** Camera motion since last reflection draw: 0 still, 1 translate/small turn, 2 large turn. */
   const motion = (world: Matrix4) => {
     const a = world.elements,
       b = tmp.last.elements;
-    // 朝前方向（矩阵第三列）的夹角
+    // Angle between forward vectors (matrix third column)
     const turn = Math.acos(Math.min(1, a[8]! * b[8]! + a[9]! * b[9]! + a[10]! * b[10]!));
     if (turn > TURNED) return 2;
     for (let i = 0; i < 16; i += 1)
@@ -230,11 +229,11 @@ export const createMirror = (ctx: MirrorHost, uniforms: MirrorUniforms, opts: Mi
       w = fit(size.x),
       h = fit(size.y);
     if (target.width !== w || target.height !== h) target.setSize(w, h);
-    // 材质按粗糙度往上加的 mip 级数以 256 像素高为基准：反射图一个像素对着的视角是视场 / h，
-    // 加上 log2(h / 256) 以后，同样的粗糙度在任何分辨率、任何反射图大小下糊成同样大的视角
+    // uReflLod mip bias uses 256 px reference height: pixel angle ≈ FOV/h;
+    // log2(h/256) keeps blur consistent across resolutions and reflection sizes
     uniforms.uReflLod.value = Math.log2(h / REFL_LOD_BASE);
   };
-  /** 相机按反射面翻下去：位置、朝前、朝上三个都翻 y。 */
+  /** Mirror the camera below the plane: position, forward, and up flip in y. */
   const mirrorCamera = (from: PerspectiveCamera) => {
     const { eye, fwd, up, plane, clip } = tmp,
       y = opts.planeY;
@@ -259,7 +258,7 @@ export const createMirror = (ctx: MirrorHost, uniforms: MirrorUniforms, opts: Mi
       .multiplyMatrices(TO_UV, camera.projectionMatrix)
       .multiply(camera.matrixWorldInverse);
   };
-  /** 这一次要藏起来的东西：hide 加上 only 筛掉的网格。 */
+  /** Meshes to hide this pass: hide list plus only-filtered meshes. */
   const collectHidden = () => {
     hidden.length = 0;
     hidden.push(...opts.hide);

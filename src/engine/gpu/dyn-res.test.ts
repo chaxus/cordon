@@ -91,7 +91,7 @@ describe('createRefreshEstimate', () => {
     const r = createRefreshEstimate();
     feed(r, 16.7, 5000);
     feed(r, 33.3, 20000);
-    // 很久以前的 16.7 ms 已经淡出；现在只看到 33 ms 的间隔
+    // Stale 16.7 ms samples have decayed; only 33 ms intervals remain
     expect(r.ms()).toBeCloseTo(1000 / 30);
   });
 

@@ -1,16 +1,16 @@
 /**
- * 港口关卡的远景（LevelDef.base 'berth4' / 'quay'）。
+ * View of the port level (LevelDef.base 'berth4' / 'quay' ).
  *
- * 按一个真实的集装箱港口排：码头沿 x 30 南北走向，海在东边。
- * - 陆地：码头后面一大片场地（关卡地面以外的地方），临海一面就是岸壁；
- * - 邻近泊位：北边 z 250 以外一个集装箱码头（四台岸桥、靠着一条集装箱船、后面的堆场和轮胎吊、高杆灯），
- *   南边 z −250 以外一个小一些的泊位（三台岸桥仰着臂架停着，堆场）；西南边码头后面是城区，楼上亮着窗；
- * - 防波堤：离岸约 350 m，和码头平行，正对场地留一个 200 m 的口门，两个堤头各一座灯塔（进港左手红、右手绿，4 s 一闪）；
- * - 锚地：防波堤外四条不同的船（大集装箱船、散货船、油轮、杂货船），船头船尾各一盏锚灯；
- * - 对岸：东南方向隔着水的工业区（油罐、炼油塔、火炬、两根高烟囱）；
- * - 风场：锚地外一排三台风机，叶片在转，机舱顶红灯同步闪。
- * 所有东西都在场地的远裁剪面（render/index.ts 的 MAIN_FAR，900 m）以内，harbour-skyline.test.ts 核对。
- * 远景不投影、不受影（一个材质并成的网格横跨一千多米，投影会落进每一级阴影）。
+ * Arrange a real container port: terminals run north-south along x 30, with the sea to the east.
+ * - Land: a large area behind the pier (aside from the level ground), with the shore wall on the seaside;
+ * - Adjacent berth: a container terminal beyond z 250 to the north (four quay cranes, a container ship, a yard behind, tire cranes, and high pole lights),
+ * There is a smaller berth beyond z −250 in the south (three quay cranes are parked with their arms tilted upward, and the storage yard); behind the pier in the southwest is the urban area, with bright windows upstairs;
+ * - Breakwater: about 350 m offshore, parallel to the pier, with a 200 m entrance facing the site, and a lighthouse on each of the two embankment heads (left hand red, right hand green when entering the port, flashing at 4 seconds);
+ * - Anchorage: four different ships (large container ships, bulk carriers, oil tankers, general cargo ships) outside the breakwater, with one anchor light on each bow and stern;
+ * - Opposite bank: industrial area separated by water to the southeast (oil tanks, refinery towers, flares, two tall chimneys);
+ * - Wind farm: There are three wind turbines in a row outside the anchorage. The blades are rotating and the red lights on the cabin roof flash simultaneously.
+ * Everything is within the far clipping plane of the site (MAIN_FAR in render/index.ts, 900 m), checked by harbor-skyline.test.ts.
+ * There is no projection or shadow in the distant view (a grid of materials spans more than a thousand meters, and the projection will fall into each level of shadow).
  */
 import type { GameContext } from '../context';
 import { PropBuilder, box, pose } from '../props/kit';
@@ -39,11 +39,11 @@ import type { Lamps } from './lamps';
 import { QUAY } from './quay';
 
 const SEA = QUAY.sea;
-/** 陆地顶面的高：比关卡地面（y 0）低 10 cm，关卡地面盖着的地方看不见它。 */
+/** The height of the top surface of the land: 10 cm lower than the level floor (y 0), it is not visible where the level floor is covered. */
 const LAND_Y = -0.1;
-/** 远景的摆放（世界 x、z）：测试按这些核对离场地多远。 */
+/** Placement of vistas (world x, z): Test how far away from the field these are to check. */
 export const SKYLINE = {
-  /** 码头后面的陆地：西边到 x −320，南北各 560 m。 */
+  /** Land behind the pier: west to x −320, 560 m north and south. */
   land: { x0: -320, z0: -560, z1: 560 },
   breakwater: { x: 360, gap: [-5, 195] as const, z0: -560, z1: 600 },
   anchorage: {
@@ -52,7 +52,7 @@ export const SKYLINE = {
     oil: { p: [470, SEA, -420], heading: 0.32, len: 180, beam: 32 },
     small: { p: [560, SEA, 140], heading: 0.28, len: 110, beam: 18 },
   },
-  /** 对岸那块地（x0..x1，z0..z1）和地面高；上面的油罐（x、z、半径、高）、炼油装置、火炬、烟囱（x、z、高）。 */
+  /** The land on the other side (x0..x1, z0..z1) and the height of the ground; the oil tanks above (x, z, radius, height), refining equipment, torches, and chimneys (x, z, height). */
   farShore: {
     x0: 70,
     x1: 300,
@@ -74,13 +74,13 @@ export const SKYLINE = {
       [245, -630, 85],
     ],
   },
-  /** 风机：一排三台，间距 300 m（2.5 倍叶轮直径）。 */
+  /** Fans: three in a row, spaced 300 m apart (2.5 times impeller diameter). */
   turbines: { x: 640, zs: [-230, 70, 370] },
-  /** 城区：码头后面西南边的一片楼（x0..x1，z0..z1）。 */
+  /** Urban area: a building (x0..x1, z0..z1) on the southwest side behind the dock. */
   city: { x0: -300, x1: -180, z0: -540, z1: -340 },
 } as const;
 
-/** 码头后面的陆地：一块大平台，临海的一面是岸壁（到码头的岸线为止）。 */
+/** The land behind the pier: a large platform, with the seaside side being the shore wall (until the shoreline of the pier). */
 const land = (b: PropBuilder) => {
   const { x0, z0, z1 } = SKYLINE.land,
     x1 = QUAY.x - 0.02,
@@ -102,7 +102,7 @@ const crane = (z: number, paint: TerminalCrane['paint'], boomUp: boolean): Termi
   boomUp,
 });
 
-/** 北边的集装箱码头：四台橙色岸桥（两台放下臂架在作业），一条靠泊的集装箱船，堆场、轮胎吊、高杆灯。 */
+/** The container terminal in the north: four orange quay cranes (two are operating with their booms lowered), a berthed container ship, storage yard, tire crane, and high pole lights. */
 const northTerminal = (b: PropBuilder, lamps: Lamps) => {
   const orange = { mat: 'paint_red', color: [1.1, 0.75, 0.55] as const };
   for (const [z, up] of [
@@ -132,7 +132,7 @@ const northTerminal = (b: PropBuilder, lamps: Lamps) => {
     lightMast(b, lamps, x, z, LAND_Y);
 };
 
-/** 南边的泊位：三台灰蓝色岸桥仰着臂架停着，堆场，高杆灯（一根在两个箱区中间的通道上，一根在箱区北头外面）。 */
+/** South berth: three gray-blue quay cranes parked with their arms raised, yard, high pole lights (one is on the channel in the middle of the two container areas, and one is outside the north end of the container area). */
 const southTerminal = (b: PropBuilder, lamps: Lamps) => {
   const grey = { mat: 'paint_blue', color: [0.75, 0.8, 0.9] as const };
   for (const z of [-300, -362, -430]) terminalCrane(b, lamps, crane(z, grey, true), LAND_Y);
@@ -143,7 +143,7 @@ const southTerminal = (b: PropBuilder, lamps: Lamps) => {
   for (const z of [-280, -412]) lightMast(b, lamps, -30, z, LAND_Y);
 };
 
-/** 防波堤（口门两边两段）和两个堤头灯塔（立在堤顶上，离堤头 4 m）。北堤头在入港船的左手边，红灯。 */
+/** Breakwater (two sections on either side of the entrance) and two jetty head lighthouses (standing on the top of the jetty, 4 m from the jetty head). The North Causeway is on the left hand side of the incoming ship, with a red light. */
 const harbourMouth = (b: PropBuilder, lamps: Lamps) => {
   const { x, gap, z0, z1 } = SKYLINE.breakwater;
   breakwater(b, x, z0, gap[0], SEA, gap[0]);
@@ -152,7 +152,7 @@ const harbourMouth = (b: PropBuilder, lamps: Lamps) => {
   lighthouse(b, lamps, x, gap[0] - 4, SEA, false);
 };
 
-/** 锚地：防波堤外四条船，船头都迎着同一个方向的风流，各自亮着锚灯。 */
+/** Anchorage: There are four boats outside the breakwater, their bows are facing the wind current in the same direction, and their anchor lights are on. */
 const anchorage = (b: PropBuilder, lamps: Lamps) => {
   const { big, bulk, oil, small } = SKYLINE.anchorage,
     at = (s: { p: readonly number[]; heading: number }): ShipPose => ({
@@ -166,7 +166,7 @@ const anchorage = (b: PropBuilder, lamps: Lamps) => {
   generalCargo(b, lamps, at(small), size(small));
 };
 
-/** 对岸：一块地，上面的工业区（两组油罐、炼油装置、火炬、两根烟囱）。 */
+/** Opposite bank: a piece of land with an industrial area above (two sets of oil tanks, refinery unit, torches, two chimneys). */
 const farShore = (b: PropBuilder, lamps: Lamps) => {
   const { x0, x1, z0, z1, ground } = SKYLINE.farShore;
   b.add(
@@ -177,14 +177,14 @@ const farShore = (b: PropBuilder, lamps: Lamps) => {
     [0.45, 0.45, 0.45],
     { ground: 0 },
   );
-  // 两组油罐：西边三个小罐一组，东边三个大罐一组
+  // Two groups of oil tanks: a group of three small tanks in the west and a group of three large tanks in the east
   for (const [x, z, r, h] of SKYLINE.farShore.tanks) tank(b, x, z, r, h, ground);
   refinery(b, SKYLINE.farShore.refinery[0], SKYLINE.farShore.refinery[1], ground);
   flareStack(b, lamps, SKYLINE.farShore.flare[0], SKYLINE.farShore.flare[1], ground);
   for (const [x, z, h] of SKYLINE.farShore.chimneys) chimney(b, lamps, x, z, ground, h);
 };
 
-/** 城区：码头后面西南边，一格一格的楼（不会互相插进去），楼上亮着零星的窗。 */
+/** Urban area: To the southwest behind the pier, there are buildings one after another (they won’t get into each other), with scattered windows on the upper floors. */
 const city = (b: PropBuilder, lamps: Lamps) => {
   const { x0, x1, z0, z1 } = SKYLINE.city;
   for (let x = x0 + 12; x < x1; x += 30)
@@ -196,7 +196,7 @@ const city = (b: PropBuilder, lamps: Lamps) => {
     }
 };
 
-/** 风场：塔筒和机舱并进远景的批次，转子每台一组（几台共用一份几何），返回转子。 */
+/** Wind farm: The towers and nacelles go into batches at the same time. Each rotor is in a group (several machines share the same geometry), and the rotor is returned. */
 const windFarm = (ctx: GameContext, b: PropBuilder, lamps: Lamps, root: Group) => {
   const rb = new PropBuilder(ctx, 6_311);
   turbineRotor(rb);
@@ -210,7 +210,7 @@ const windFarm = (ctx: GameContext, b: PropBuilder, lamps: Lamps, root: Group) =
   });
 };
 
-/** 远景的网格都不投影、不受影。 */
+/** The grid of the distant view is not projected or shadowed. */
 const noShadows = (root: Object3D) =>
   root.traverse((obj) => {
     const mesh = obj as Mesh;
@@ -219,7 +219,7 @@ const noShadows = (root: Object3D) =>
     mesh.receiveShadow = false;
   });
 
-/** 建港口远景。update 每帧传远景的时间（秒），转风机。 */
+/** The prospect of building a port. update The time (seconds) for transmitting the vision in each frame, and then convert it to the fan. */
 export const buildHarbourSkyline = (ctx: GameContext, lamps: Lamps) => {
   const b = new PropBuilder(ctx, 6_301),
     root = new Group();
@@ -234,7 +234,7 @@ export const buildHarbourSkyline = (ctx: GameContext, lamps: Lamps) => {
   const rotors = windFarm(ctx, b, lamps, root);
   root.add(b.build([1100, 200, 1300], []));
   noShadows(root);
-  // 风机约 12 转/分，几台错开一点
+  // The fan speed is about 12 rpm, and several units are staggered a little
   const update = (time: number) =>
     rotors.forEach((r, i) => {
       r.rotation.x = time * 1.25 + i * 0.9;

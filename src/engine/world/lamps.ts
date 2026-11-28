@@ -1,10 +1,10 @@
 /**
- * 远景里的灯（吊机、货轮、天际线、接应艇上的航行灯和障碍灯）：都并成一个网格，一个材质，
- * 亮暗在着色器里按时间算（gpu/wgsl/custom/lamps.wgsl）。
+ * Distant lamps (cranes, cargo ship, skyline, rescue boat nav/obstruction lights): one merged mesh, one material;
+ * brightness over time in gpu/wgsl/custom/lamps.wgsl.
  */
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial } from '../three/binds';
 
-/** 一盏灯的闪法：周期（秒，0 = 常亮）、相位（0..1，错开同周期的灯）、每个周期里亮着的比例。 */
+/** Blink pattern per lamp: period (seconds; 0 = steady), phase (0..1), and lit fraction each cycle. */
 interface Blink {
   period: number;
   phase: number;
@@ -13,7 +13,7 @@ interface Blink {
 
 type Part = { pos: ArrayLike<number>; color: ArrayLike<number>; blink: Blink };
 
-/** 把加过的灯拼成一份几何：位置照抄，每个顶点写上灯的颜色和闪法。 */
+/** Pack added lamps into one geometry: copy positions; per-vertex color and blink data. */
 const packLamps = (parts: readonly Part[]) => {
   const total = parts.reduce((n, p) => n + p.pos.length, 0),
     pos = new Float32Array(total),
@@ -41,18 +41,18 @@ const packLamps = (parts: readonly Part[]) => {
 };
 
 /**
- * 新建一个灯批次。add 收几何（任意形状，常用小八面体）、颜色（线性 RGB，可以大于 1）和闪法；build 合成一个网格。
- * uTime 可以和别的批次共用（同一个时钟）。
+ * Create a lamp batch. add takes geometry (any shape, often a small octahedron), color (linear RGB, may exceed 1), and blink;
+ * build merges into one mesh. uTime may be shared across batches.
  */
 export const createLamps = (uTime: { value: number } = { value: 0 }) => {
   const mat = new MeshBasicMaterial({ vertexColors: true, fog: false }),
     parts: Part[] = [];
-  // 渲染器按这个标记选 WGSL、按名字读 uniform（render/extract.ts、gpu/custom-specs.ts）
+  // Renderer uses this tag for WGSL and named uniforms (render/extract.ts, gpu/custom-specs.ts)
   mat.userData['gpuSpec'] = 'lamps';
   mat.userData['shaderUniforms'] = { uTime };
   return {
     uTime,
-    /** 加一盏灯；period 0 常亮。参数顺序：几何、颜色、周期、相位、亮着的比例。 */
+    /** Add a lamp; period 0 = steady-on. Args: geometry, color, period, phase, lit fraction. */
     add(
       geom: BufferGeometry | null | undefined,
       color: ArrayLike<number>,
@@ -64,7 +64,7 @@ export const createLamps = (uTime: { value: number } = { value: 0 }) => {
         pos = flat?.getAttribute('position');
       if (pos) parts.push({ pos: pos.array, color, blink: { period, phase, lit } });
     },
-    /** 把加过的灯合成一个网格（没有灯时返回 null），之后可以接着加下一批。 */
+    /** Build mesh from added lamps (null if empty); more lamps can be added in a new batch. */
     build(): Mesh | null {
       if (!parts.length) return null;
       const geo = packLamps(parts.splice(0));

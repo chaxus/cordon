@@ -6,13 +6,13 @@ import { readDefined, createRng } from '../core/prelude';
 import { runVariations } from '../core/run-variations';
 
 /**
- * A* 最多展开的格子数。地图扩到 140 × 170 m 后实测（2026-11-23）：横穿全图的路径 5.6–11 ms，
- * 敌人视距内（45 m）的路径约 1 ms。3 万能覆盖现有全部路线，最坏一次约 12 ms。
+ * Max A* nodes expanded. Measured after the map grew to 140 × 170 m (2026-11-23): full-width paths 5.6–11 ms,
+ * paths within enemy sight (45 m) ~1 ms. 30k covers all existing routes; worst case ~12 ms.
  */
 const NAV_MAX_EXPANDED = 30_000;
-/** 寻路网格的格子边长（m）。 */
+/** Nav grid cell size (m). */
 const NAV_CELL = 0.5;
-/** 障碍物在寻路网格上外扩的距离，也是码头边留出的不可走宽度（m）。 */
+/** Obstacle expansion on the nav grid; also the non-walkable margin along the quay edge (m). */
 const NAV_CLEARANCE = 0.5;
 
 interface PhysBox {
@@ -36,8 +36,8 @@ interface LevelSurface {
   groundSurfaceAt?: (x: number, z: number) => string;
 }
 function createPhysics(raw: GameContext) {
-  // 导航取随机点（敌人巡逻、找位置）用自己的随机数，跟着这一局的种子：同一个种子每次走得一样（评测台按种子配对比较）。
-  // 不从 ctx.rng 里取：那样会让同一个种子之后的刷怪都变样
+  // Nav random points (enemy patrol, repositioning) use a dedicated RNG tied to this run's seed so the same seed walks the same way (eval bench pairs by seed).
+  // Do not take from ctx.rng: that would change spawns after the same seed.
   const navRand = createRng(runVariations.seed * 53 + 11);
   const ctx = { level: raw.level as LevelSurface | undefined };
   const terrain = resolveLevelDef(raw.params).terrain;

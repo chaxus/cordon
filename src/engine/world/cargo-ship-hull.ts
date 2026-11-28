@@ -1,6 +1,6 @@
 /**
- * 货轮的船体：三道漆（红色防污漆、黑色水线带、深绿船壳）的外壳，平底，方尾封板，主甲板和艏楼甲板，艏楼舷墙，
- * 水下的球鼻艏、尾鳍、舵和露出水面一截的螺旋桨。船形见 cargo-ship-kit.ts。
+ * Cargo ship's hull: three-coat paint (red antifouling paint, black waterline strip, dark green hull), flat bottom, square stern sealing plate, main deck and forecastle deck, forecastle bulwarks,
+ * The underwater bulbous bow, tail fin, rudder and a propeller that is exposed above the water. See cargo-ship-kit.ts for ship shape.
  */
 import { box, lathe, pose, slab, smooth, type PropBuilder, type RGB, type V3 } from '../props/kit';
 import { BufferAttribute, BufferGeometry, Vector3 } from '../three/binds';
@@ -26,7 +26,7 @@ import {
   zOf,
 } from './cargo-ship-kit';
 
-/** 沿船长取的截面（u）：两头密；艏楼后壁（u 106）、船尾舷墙前端（u 8）两边各一个，舷墙在这里断开。 */
+/** Section (u) taken along the length of the ship: dense at both ends; one on each side of the rear wall of the forecastle (u 106) and the front end of the stern bulwark (u 8), where the bulwarks are broken. */
 const STATIONS = [
   0,
   0.5,
@@ -78,19 +78,19 @@ const STATIONS = [
   120,
 ];
 
-/** 一行（沿船长）的高：可以随 u 变（甲板以上那几行跟着舷弧、艏楼走）。 */
+/** The height of a row (along the length of the ship): can vary with u (the rows above the deck follow the sheer and forecastle). */
 type Row = (u: number) => number;
 const at =
   (y: number): Row =>
   () =>
     y;
-/** 甲板以上：从主甲板高（船中舷边）到船壳上沿，按比例取。 */
+/** Above deck: from the height of the main deck (midship side) to the upper edge of the hull, taken in proportion. */
 const above =
   (k: number): Row =>
   (u) =>
     DECK + (shellTop(u) - DECK) * k;
 
-/** 三道漆各自的行：每道漆单独一条带，带与带之间的点重合（smooth 把法线接上）。 */
+/** Separate rows of three coats of paint: a separate strip for each coat, and the points between the strips coincide (smooth connects the normals). */
 const BANDS: ReadonlyArray<{ color: RGB; rows: Row[] }> = [
   {
     color: ANTIFOUL,
@@ -119,8 +119,8 @@ const BANDS: ReadonlyArray<{ color: RGB; rows: Row[] }> = [
 ];
 
 /**
- * 一张网格面：rows[i][j]（i 沿截面、j 沿截面里的点）。三角形的朝向按 out（朝外的大致方向）自动定，
- * 贴图坐标按米（u 沿 z，v 沿 y + x）。
+ * A grid surface: rows[i][j] (i is along the section, j is along the point in the section). The orientation of the triangle is automatically determined by out (the general direction outward).
+ * Map coordinates are in meters (u along z, v along y + x).
  */
 const sheet = (rows: V3[][], out: V3): BufferGeometry => {
   const n = rows.length,
@@ -139,7 +139,7 @@ const sheet = (rows: V3[][], out: V3): BufferGeometry => {
         b = a + m;
       index.push(a, b, a + 1, a + 1, b, b + 1);
     }
-  // 找一个不退化的三角形，看它的法线和 out 是不是同向，不是就整张翻过来
+  // Find a non-degenerate triangle and see if its normal and out are in the same direction. If not, just turn the whole triangle over.
   const v = (k: number) => new Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
   for (let t = 0; t < index.length; t += 3) {
     const a = v(index[t]!),
@@ -165,13 +165,13 @@ const sheet = (rows: V3[][], out: V3): BufferGeometry => {
 const hullPaint = (b: PropBuilder, geo: BufferGeometry, color: RGB, wear: object = WEATHERED) =>
   b.add('hull_plate', geo, color, wear);
 
-/** 船壳在 (u, y) 处、s 舷（−1 右舷、+1 左舷）的点（u 夹到船体前后边界里）。 */
+/** The point of the hull at (u, y), s side (−1 starboard, +1 port) (u is sandwiched into the fore and aft boundaries of the hull). */
 export const shellPoint = (u: number, y: number, s: number): V3 => {
   const uu = clampU(u, y);
   return [SHIP.x + s * halfBreadth(uu, y), y, zOf(uu)];
 };
 
-/** 船壳上 (u, y) 处、s 舷往外 off 的点，和让贴在那里的平面朝外的转角。 */
+/** The point at (u, y) on the hull, the point where the s side is turned outward, and the angle where the plane attached there faces outward. */
 export const onHull = (u: number, y: number, s: number, off = 0.03) => {
   const a = shellPoint(u - 0.3, y, s),
     c = shellPoint(u + 0.3, y, s),
@@ -184,7 +184,7 @@ export const onHull = (u: number, y: number, s: number, off = 0.03) => {
   return { p: [p[0] + nx * off, y, p[2] + nz * off] as V3, ry: Math.atan2(nx, nz) };
 };
 
-/** 外壳：两舷各三道漆。 */
+/** Shell: three coats of paint on each side. */
 const shell = (b: PropBuilder) => {
   for (const s of [-1, 1])
     for (const { color, rows } of BANDS)
@@ -198,7 +198,7 @@ const shell = (b: PropBuilder) => {
       );
 };
 
-/** 船底：龙骨高的平底，从右舷舭部到左舷舭部。 */
+/** Bottom: The flat bottom with a high keel, from starboard bilge to port bilge. */
 const bottom = (b: PropBuilder) => {
   const xs = STATIONS.filter((u) => u > sternU(KEEL) && u < stemU(KEEL)),
     us = [sternU(KEEL), ...xs, stemU(KEEL)];
@@ -212,7 +212,7 @@ const bottom = (b: PropBuilder) => {
   );
 };
 
-/** 一块横向的板（在 u 处）的外形 (x 离中线, y)：两边跟着船壳，从 lo 到 hi；顶边按甲板拱起 camber。 */
+/** Outline (x from centerline, y) of a transverse plate (at u): sides following the hull, from lo to hi; top edge cambered against the deck. */
 const crossPlate = (u: number, lo: number, hi: number, camber = 0) => {
   const ys = Array.from({ length: 6 }, (_, i) => lo + ((hi - lo) * i) / 5),
     w = halfBreadth(u, hi),
@@ -227,8 +227,8 @@ const crossPlate = (u: number, lo: number, hi: number, camber = 0) => {
 };
 
 /**
- * 方尾封板：封板底到舷墙顶，两边跟着船壳，和舷侧一样三道漆。
- * 封板底下的船底往前收进尾鳍，两舷的船壳在中线上收到一点，中间留下的那块三角（封板底边两角和这一点）单独补上。
+ * Square stern sealing plate: from the bottom of the sealing plate to the top of the bulwark, followed by the hull on both sides, with the same three coats of paint as the sides.
+ * The bottom of the boat under the sealing plate is retracted forward into the skeg, the hulls on both sides are brought together to a point on the center line, and the triangle left in the middle (the two corners of the bottom edge of the sealing plate and this point) is made up separately.
  */
 const transom = (b: PropBuilder) => {
   const z = zOf(0) + 0.03,
@@ -251,7 +251,7 @@ const transom = (b: PropBuilder) => {
   );
 };
 
-/** 一块甲板：u0 到 u1 的截面上，舷边到舷边，中间按梁拱拱起。 */
+/** A deck: on the section from u0 to u1, from side to side, the middle is arched according to the beam. */
 const deckSheet = (us: readonly number[], y: (u: number) => number) =>
   sheet(
     us.map((u) => {
@@ -265,7 +265,7 @@ const deckSheet = (us: readonly number[], y: (u: number) => number) =>
     [0, 1, 0],
   );
 
-/** 甲板：主甲板（船尾到艏楼前沿），艏楼甲板，艏楼后壁。 */
+/** Deck: main deck (stern to forecastle front), forecastle deck, forecastle rear wall. */
 const decks = (b: PropBuilder) => {
   const fc = SHIP.forecastle.from,
     main = STATIONS.filter((u) => u < fc),
@@ -283,8 +283,8 @@ const decks = (b: PropBuilder) => {
 };
 
 /**
- * 舷墙（艏楼一段、船尾系泊甲板一段）：外面就是船壳，里面一层白色内板（离船壳 0.14 m，到首柱处收在中线上），
- * 顶上一道压条，靠船中那头封口。end 是封口的那个截面。
+ * Bulwarks (a section of the forecastle and a section of the stern mooring deck): The outside is the hull, and the inside is a layer of white inner plate (0.14 m away from the hull, and converges to the center line at the bow post),
+ * There is a strip on the top, which is sealed at the middle end of the boat. end is the section of the seal.
  */
 const bulwark = (b: PropBuilder, us: readonly number[], end: number) => {
   const t = 0.14;
@@ -323,7 +323,7 @@ const bulwark = (b: PropBuilder, us: readonly number[], end: number) => {
   }
 };
 
-/** 球鼻艏：一个往前伸出首柱的椭球，顶部刚好碰到水面（压载时球鼻艏的顶露出一点）。 */
+/** Bulb bow: An ellipsoid extending forward from the bow column, with the top just touching the water surface (the top of the bulbous bow is exposed a little when ballasted). */
 const bulb = (b: PropBuilder) => {
   const len = 3.8,
     r = 1.55,
@@ -342,13 +342,13 @@ const bulb = (b: PropBuilder) => {
   );
 };
 
-/** 船尾往前收的船底在中线上的高（sternU 的反函数）。 */
+/** The height of the hull above the centerline with the stern tucked forward (the inverse function of sternU). */
 const runY = (u: number) => {
   const t = Math.min(1, Math.max(0, u / SHIP.runKeel));
   return SHIP.transomY - (SHIP.transomY - KEEL) * t ** (1 / 0.7);
 };
 
-/** 尾鳍（中线上一块竖板，填在龙骨线和往上收的船底之间）和舵。 */
+/** The skeg (a vertical plate on the center line that fills the space between the keel line and the upwardly retracted bottom) and rudder. */
 const stern = (b: PropBuilder) => {
   const along = { r: [0, -Math.PI / 2, 0] as V3 },
     skeg = [7, 10, 14, 18, 22, SHIP.runKeel + 0.5].map((u) => [u, runY(u) + 0.3] as const);
@@ -369,10 +369,10 @@ const stern = (b: PropBuilder) => {
   hullPaint(b, pose(slab(rudder, 0.45), { p: [SHIP.x, 0, SHIP.sternZ], ...along }), ANTIFOUL);
 };
 
-/** 螺旋桨的轴心高、桨毂的 z。 */
+/** The shaft center height of the propeller and the z of the propeller hub. */
 const PROP = { y: -2.7, z: zOf(5.2) };
 
-/** 桨毂（往后收尖的导流帽）和尾轴架（接到尾鳍上）。 */
+/** The propeller hub (the deflector cap that tapers back) and the tail shaft bracket (connected to the tail fin). */
 const hub = (b: PropBuilder) => {
   const hubY = PROP.y,
     hubZ = PROP.z;
@@ -411,7 +411,7 @@ const hub = (b: PropBuilder) => {
   );
 };
 
-/** 螺旋桨：四片桨叶，每片按螺距斜着装在桨毂上；压载时上面的桨叶露出水面。 */
+/** Propeller: four blades, each blade is mounted diagonally on the propeller hub according to the pitch; the upper blade is exposed to the water when ballasted. */
 const propeller = (b: PropBuilder) => {
   const blade = [
     [0, 0.3],
@@ -434,7 +434,7 @@ const propeller = (b: PropBuilder) => {
   }
 };
 
-/** 船体（不含甲板上的东西）。 */
+/** Hull (excluding deck stuff). */
 export const buildHull = (b: PropBuilder) => {
   shell(b);
   bottom(b);

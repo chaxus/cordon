@@ -1,11 +1,11 @@
 /**
- * 精通挑战：一局打完（撤离成功）时按这一局的情况检查，完成的记进 localStorage。
- * 完成的数量到 3 / 5 / 8 / 10 / 12 / 15 个时解锁开局装备和步枪改装，在挑战面板里装上（每日一局里不生效）。
- * 规则和解锁都是纯函数，方便单测；这一局的情况由 run-facts.ts 收集。
+ * Advant Funding Challenge: Checking a single game (extract success) against this bureau and recording localStorage.
+ * The number of completed cases reached 3 / 5 / 8 / 10 / 12 / 12 / 15 times unlocking equipment and rifle modifications and loaded into challenge panels (not effective in one station per day).
+ * The rules/47 and induce locks are pure functions, which facilitate the task test; the situation in this instance is collected by run-facts.ts.
  */
 import type { RunGrades } from './grading';
 
-/** 一局打完时的情况。 */
+/** The situation at the end of the first round. */
 export type RunFacts = {
   level: string;
   pressure: string;
@@ -17,7 +17,7 @@ export type RunFacts = {
   mutations: readonly string[];
   shots: number;
   hits: number;
-  /** 全自动模式下打出的子弹数。 */
+  /** Number of bullets fired in full-automatic mode. */
   autoShots: number;
   kills: number;
   meleeKills: number;
@@ -25,7 +25,7 @@ export type RunFacts = {
   quietRelays: number;
   relays: number;
   pickups: number;
-  /** 这一局里有没有 5 s 内连杀 3 只鸥机。 */
+  /** There's no 5s inside this station to kill three Spotters alone. */
   spotterTriple: boolean;
 };
 
@@ -92,19 +92,19 @@ export type LoadoutId =
   | 'launcher'
   | 'steady_grip';
 
-/** 开局装备和解锁它要完成的挑战数。 */
+/** The start-up equipment and reconciliation locks in the number of challenges it has to complete. */
 export const LOADOUT: ReadonlyArray<{ id: LoadoutId; need: number }> = [
-  // 消音器：枪声不再把远处的敌人引过来，伤害 −10%
+  // Suppressor: Gunshots no longer draw far-off enemies.
   { id: 'suppressor', need: 3 },
-  // 多带一个弹匣：开局备弹 +30
+  // Additional cartridge: start up
   { id: 'extra_mag', need: 5 },
-  // 穿甲弹：装甲精英受全额伤害
+  // AP round: Armoured elite fully injured
   { id: 'ap_rounds', need: 8 },
-  // 急救包：生命上限 +20
+  // First aid kit: life cap +20
   { id: 'med_pouch', need: 10 },
-  // 下挂榴弹：G 键发射，每局 3 发
+  // Moratorium: G key launch, 3 rounds per round
   { id: 'launcher', need: 12 },
-  // 稳定握把：子弹散布 −15%
+  // Stable grips: bullets spread - 15%
   { id: 'steady_grip', need: 15 },
 ];
 
@@ -112,7 +112,7 @@ export type ChallengeState = { done: ChallengeId[]; equipped: LoadoutId[] };
 
 export const CHALLENGES_KEY = 'cordon.challenges.v1';
 
-/** 这一局新完成的挑战（以前完成过的不算）。 */
+/** New challenges (not counting in terms of previous ones). */
 export const evaluateChallenges = (facts: RunFacts, done: readonly ChallengeId[]): ChallengeId[] =>
   CHALLENGES.filter((c) => !done.includes(c.id) && c.check(facts)).map((c) => c.id);
 
@@ -122,7 +122,7 @@ export const unlockedLoadout = (doneCount: number): LoadoutId[] =>
 const challengeIds = new Set<string>(CHALLENGES.map((c) => c.id));
 const loadoutIds = new Set<string>(LOADOUT.map((l) => l.id));
 
-/** 读存档：认不得的 id 丢掉；装备了却没解锁的也去掉。 */
+/** Crimes against humanity and humanity */
 export const parseChallengeState = (raw: string | null): ChallengeState => {
   try {
     const parsed = raw ? (JSON.parse(raw) as Partial<Record<keyof ChallengeState, unknown>>) : null;
@@ -164,6 +164,6 @@ export const saveChallengeState = (state: ChallengeState): void => {
   try {
     localStorage.setItem(CHALLENGES_KEY, JSON.stringify(state));
   } catch {
-    // 存不了只影响下次
+    // I can't save it.
   }
 };

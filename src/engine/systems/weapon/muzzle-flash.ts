@@ -1,13 +1,13 @@
 /**
- * 枪口焰的几何：几组交叉的方片，aType 告诉着色器每片画什么（gpu/wgsl/custom/muzzle.wgsl）。
- * 按 TR-4 的制退器设计：火主要从两侧排气孔横着喷出去，上排两个斜孔喷出两股小的，
- * 往前只有一个短锥。
- * - 0 前锥：沿枪管往前的两片交叉方片；
- * - 1 / 1.2 两侧主火舌（左 / 右），每股两片交叉；
- * - 2 / 2.2 斜上方的小火舌（左 / 右）；
- * - 3 核心：枪口一团白热的光，三片互相垂直；
- * - 4 余热：枪管热了以后，开火时枪口外多一圈暗红的环（亮度由 uHeat 决定）。
- * 原点在枪口，−z 朝前。uniform 由 create.ts 设置：uSeed（每发的噪声）、uInt（亮度）、uJet（火舌长短）、uHeat。
+ * Geometry of muzzle flash: several cross-sections of squares, aType tells colorers what to draw for each piece (gpu/wgsl/custom/muzle.wgsl).
+ * Designed as a retort of TR-4: The fire is mainly sprayed across the vents on both sides, with two small units of upper slopes.
+ * We'll have one short plate in front.
+ * - 0 Front cone: two cross-sections along the barrel;
+ * - 1 / 1.2 Main flame (left / right) on both sides, two crosses per share;
+ * - 2 / 2.2 Small flames above the slope (left / right);
+ * - 3 Core: white-hot light at gunpoint, three vertically;
+ * - 4 After-heat: When the barrel heats up, there will be an extra round of dark red rings outside the barrel of the gun when fired (the brightness is determined by uHeat).
+ * The original was at gunpoint, -z forward. Uniform is set by creating.ts: uSeed (each noise), uInt (bright), uJet (long of fire), uHeat.
  */
 import {
   AdditiveBlending,
@@ -33,7 +33,7 @@ export function buildMuzzleFlash(): Mesh {
     uv: number[] = [],
     kind: number[] = [],
     idx: number[] = [];
-  /** 一片方片：中心 c，两条半边 a、b（uv 的 x 沿 a，y 沿 b，0..1）。 */
+  /** One piece of diamonds: centre c, two half sides a, b (uv x a, y b, 0.1). */
   const quad = (c: V3, a: V3, b: V3, type: number): void => {
     const base = pos.length / 3;
     for (const [sa, sb] of [
@@ -52,7 +52,7 @@ export function buildMuzzleFlash(): Mesh {
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
-  /** 一股火：从 from 沿 dir 伸出 len，两片交叉（一片在含 dir 和水平横向的面里，一片转 90°），根部半宽 w。 */
+  /** A fire: from the point along the dir, two crosses (one on the horizontal side, one on the horizontal side, 90°) and the root half wide w. */
   const jet = (from: V3, dir: V3, len: number, w: number, type: number): void => {
     const d = unit(dir),
       side = unit(Math.abs(d[1]) > 0.95 ? cross(d, [1, 0, 0]) : cross(d, [0, 1, 0])),
@@ -62,9 +62,9 @@ export function buildMuzzleFlash(): Mesh {
     quad(c, scale(side, w), half, type);
     quad(c, scale(up, w), half, type);
   };
-  // 前锥
+  // Front cone
   jet([0, 0, 0], [0, 0, -1], 0.17, 0.042, 0);
-  // 制退器侧孔在枪口后约 1 厘米：主火舌横着出去、稍往后；斜孔朝上 40°
+  // The side Contemporary is about Sierra Leone's 1 cm behind the gun: the main blazing tongue goes out, slightly back; the slope is up 40° 6,000°
   const back = 0.22,
     tilt = 0.7;
   for (const [s, t] of [
@@ -80,12 +80,12 @@ export function buildMuzzleFlash(): Mesh {
       2 + t,
     );
   }
-  // 核心：三片互相垂直
+  // Core: 3 pieces vertically
   const r = 0.04;
   quad([0, 0, -0.006], [r, 0, 0], [0, r, 0], 3);
   quad([0, 0, -0.006], [r, 0, 0], [0, 0, r], 3);
   quad([0, 0, -0.006], [0, r, 0], [0, 0, r], 3);
-  // 余热
+  // Heat
   quad([0, 0, 0.004], [0.022, 0, 0], [0, 0.022, 0], 4);
   const geo = new BufferGeometry();
   geo.setAttribute('position', new Float32BufferAttribute(pos, 3));
@@ -99,7 +99,7 @@ export function buildMuzzleFlash(): Mesh {
     side: DoubleSide,
     uniforms: { uSeed: { value: 0 }, uInt: { value: 0 }, uHeat: { value: 0 }, uJet: { value: 1 } },
   });
-  // 渲染器按这个标记选自定义 WGSL（render/extract.ts、gpu/custom-specs.ts）
+  // Renderer selects the custom WGSL by this mark(render/extract.ts, gpu/custom-specs.ts)
   mat.userData['gpuSpec'] = 'muzzle';
   const mesh = new Mesh(geo, mat);
   mesh.renderOrder = 10;

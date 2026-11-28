@@ -1,10 +1,10 @@
 /**
- * Berth 4 堆场的地面：积水坑和车辙的高度、地面标线贴图。
- * 车辙、积水、车道线、箱位、警示区、胎印和油污从堆场数据（levels/berth4-yard.ts 的车道、积水坑、箱位、道具）、
- * 库棚的门（berth4-shed-kit.ts）和码头（quay.ts）算出来，堆场改了布局地面跟着变；只有几处喷字的位置是手定的。
+ * Berth 4 yard floor: heights of puddles and ruts, ground markings map.
+ * Ruts, puddles, lane lines, bins, warning areas, tire marks and oil stains are obtained from the yard data (lanes, puddles, bins, props in levels/berth4-yard.ts),
+ * The door of the warehouse (berth4-shed-kit.ts) and the quay (quay.ts) were calculated, and the layout of the yard was changed. The ground also changed; only a few locations of the fonts were determined by hand.
  *
- * 高度给 world/apron-field.ts 的高度场（负数往下凹，越低越容易积水）；标线画在 world/apron.ts 的标线贴图里，
- * 贴图通道：R 黄漆、G 白漆、B 轮胎印和油污（gpu/wgsl/water/apron.wgsl）。
+ * The height is given to the height field of world/apron-field.ts (negative numbers are concave downwards, the lower it is, the easier it is to accumulate water); the reticle is drawn in the reticle map of world/apron.ts,
+ * Texture channels: R yellow paint, G white paint, B tire tracks and oil stains (gpu/wgsl/water/apron.wgsl).
  */
 import { createRng } from '../core/prelude';
 import { DOOR_E, DOOR_N, SHED } from './berth4-shed-kit';
@@ -25,7 +25,7 @@ import {
 const YELLOW = '#ff0000';
 const WHITE = '#00ff00';
 const grime = (a: number) => `rgba(0,0,255,${a.toFixed(3)})`;
-/** 车辙：两道轮迹离中线各 0.9 m（集卡、叉车的轮距一半上下），一道宽约 0.7 m。 */
+/** Ruts: Two wheel tracks are each 0.9 m from the center line (about half the wheel track of trucks and forklifts), and one wheel track is about 0.7 m wide. */
 const WHEEL = 0.9;
 const RUT = 0.3;
 
@@ -34,7 +34,7 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** 点在车道上的位置：沿车道的比例 t（0..1）和离中线的横向距离 s。 */
+/** Position of the point on the lane: scale t (0..1) along the lane and lateral distance s from the center line. */
 const onLane = (lane: YardLane, x: number, z: number) => {
   const [ax, az] = lane.from,
     dx = lane.to[0] - ax,
@@ -46,9 +46,9 @@ const onLane = (lane: YardLane, x: number, z: number) => {
 };
 
 /**
- * 堆场造成的高度变化（负数是往下凹）：积水坑是椭圆的浅坑，边缘用噪声扰一下；
- * 车辙沿车道中线两侧各一道，深浅按噪声断续，离车道两头 3 m 内渐浅。
- * noise(x, z) 返回 0..1 的平滑噪声。
+ * The height change caused by the stockyard (negative numbers are concave downwards): the puddle is an elliptical shallow pit, and the edges are disturbed with noise;
+ * The ruts are along each side of the lane center line, the depth is intermittent according to the noise, and gradually becomes shallower within 3 m from both ends of the lane.
+ * noise(x, z) returns smooth noise of 0..1.
  */
 export const yardHeight = (x: number, z: number, noise: (x: number, z: number) => number) => {
   let h = 0;
@@ -56,7 +56,7 @@ export const yardHeight = (x: number, z: number, noise: (x: number, z: number) =
     const dx = (x - px) / rx,
       dz = (z - pz) / rz,
       d2 = dx * dx + dz * dz;
-    // 先粗筛：坑在 r = 1.45 处见底，扰动最多再往外推 0.25，1.7² 以外不用算噪声（高度图每个像素都要算，噪声贵）
+    // First, rough screen: the pit bottoms out at r = 1.45, and the maximum disturbance is extrapolated to 0.25. There is no need to count noise beyond 1.7² (every pixel of the height map must be counted, and noise is expensive)
     if (d2 > 2.9) continue;
     const r = Math.sqrt(d2) + (noise(x / 1.6, z / 1.6) - 0.5) * 0.5;
     h -= depth * (1 - smooth(0.35, 1.45, r));
@@ -98,7 +98,7 @@ const line = (
 };
 
 /**
- * 地上喷的字。画布 x 向右、z 向下：angle 0 的字从北往南看是正的，π/2 从西往东看，π 从南往北看。
+ * Words sprayed on the ground. The canvas is x-right and z-down: angle 0 is positive when viewed from north to south, π/2 is positive when viewed from west to east, and π is positive when viewed from south to north.
  */
 const text = (
   { g, font }: Painter,
@@ -121,7 +121,7 @@ const text = (
   g.restore();
 };
 
-/** 斜纹警示区：45° 斜线，外加一圈边框。 */
+/** Diagonal warning area: 45° diagonal line, plus a border. */
 const hatch = (p: Painter, x0: number, z0: number, x1: number, z1: number, step: number) => {
   const { g } = p,
     h = z1 - z0;
@@ -136,7 +136,7 @@ const hatch = (p: Painter, x0: number, z0: number, x1: number, z1: number, step:
   g.strokeRect(x0, z0, x1 - x0, h);
 };
 
-/** 库棚北门门外的斜纹区，再往北 1.4 m 是"KEEP CLEAR"的字；门前那段车道的标线从字的北边开始画。 */
+/** In the twill area outside the north gate of the warehouse, 1.4 m further north is the word "KEEP CLEAR"; the markings of the lane in front of the door start from the north of the word. */
 const NORTH_HATCH = {
   x0: DOOR_N.x0 - 0.5,
   x1: DOOR_N.x1 + 0.5,
@@ -144,7 +144,7 @@ const NORTH_HATCH = {
   z1: SHED.z1 + 2.6,
 } as const;
 
-/** 沿 z 的车道（北门车道、库棚门前）：两条白边线、黄虚中线。 */
+/** Lanes along z (north gate lane, in front of the warehouse gate): two white edges, yellow dotted center line. */
 const laneAlongZ = (p: Painter, lane: YardLane, z0: number, z1: number) => {
   const x = lane.from[0],
     h = lane.width / 2 - 0.15;
@@ -152,7 +152,7 @@ const laneAlongZ = (p: Painter, lane: YardLane, z0: number, z1: number) => {
   line(p, [x, z0 + 0.8], [x, z1 - 0.8], 0.12, YELLOW, [2.4, 3.6]);
 };
 
-/** 车道标线：边线、虚中线（十字路口断开）、进主车道前的让行虚线、西门进来的字。 */
+/** Lane markings: edge line, dotted center line (broken at the intersection), dotted yield line before entering the main lane, and the words "West Gate Come In". */
 const paintLanes = (p: Painter) => {
   const { main, north, spur } = YARD_LANES,
     mz = main.from[1],
@@ -161,7 +161,7 @@ const paintLanes = (p: Painter) => {
     n1 = north.from[0] + north.width / 2,
     s0 = spur.from[0] - spur.width / 2,
     s1 = spur.from[0] + spur.width / 2;
-  // 主车道北边线在北门车道接进来的地方断开，南边线在库棚门前那段接进来的地方断开；中线按两者的并集断开
+  // The north line of the main lane is disconnected where the north gate lane comes in, and the south line is disconnected where it comes in in front of the warehouse door; the center line is disconnected by the union of the two.
   for (const [z, g0, g1] of [
     [mz + mh - 0.15, n0, n1],
     [mz - mh + 0.15, s0, s1],
@@ -171,7 +171,7 @@ const paintLanes = (p: Painter) => {
   }
   const c0 = Math.min(n0, s0) - 0.5,
     c1 = Math.max(n1, s1) + 0.5;
-  // 西门里那段地上有字，中线从字后面开始
+  // There are words on the ground in Ximen Lane, and the center line starts from behind the words.
   line(p, [main.from[0] + 14, mz], [c0, mz], 0.12, YELLOW, [2.4, 3.6]);
   line(p, [c1, mz], [main.to[0] - 1, mz], 0.12, YELLOW, [2.4, 3.6]);
   laneAlongZ(p, north, mz + mh, north.from[1] - 0.6);
@@ -182,7 +182,7 @@ const paintLanes = (p: Painter) => {
   text(p, 'NO PARKING', [main.from[0] + 11, mz], 0.9, Math.PI / 2, WHITE, main.width - 1);
 };
 
-/** 楼梯在地上占的矩形 [x0, z0, x1, z1]（YARD_STAIRS 朝北爬，3 m 长、1 m 宽）。 */
+/** The stairs occupy a rectangle [x0, z0, x1, z1] on the ground (YARD_STAIRS climbs north, 3 m long, 1 m wide). */
 const STAIRS_RECT = [
   YARD_STAIRS[0] - 0.5,
   YARD_STAIRS[1] - 1.5,
@@ -196,7 +196,7 @@ const blocked = (x: number, z: number) =>
     z > STAIRS_RECT[1] - 0.6 &&
     z < STAIRS_RECT[3] + 0.6);
 
-/** 箱位号的候选位置 [x, z, 字的转角]：南北向的箱位先南头再北头，东西向的先北边再南边。 */
+/** The candidate position of the box number [x, z, corner of the word]: the north-south box first starts from the south and then the north, and the east-west box starts from the north and then the south. */
 const bayLabelSpots = (s: YardStack, [, z0, , z1]: readonly number[]) =>
   Math.abs(Math.sin(s.yaw)) > 0.5
     ? ([
@@ -209,8 +209,8 @@ const bayLabelSpots = (s: YardStack, [, z0, , z1]: readonly number[]) =>
       ] as const);
 
 /**
- * 箱位：轴对齐的箱位画白框，号码喷在空着的一头或一边（被别的箱子、楼梯占了就换一处，都占了就不喷），
- * 朝向让站在那一侧的人看是正的。
+ * Box location: Draw a white frame on the axis-aligned box location, and spray the number on the empty end or side (if it is occupied by other boxes or stairs, change it; if it is occupied by other boxes or stairs, do not spray it).
+ * The direction is correct to the person standing on that side.
  */
 const paintBays = (p: Painter) => {
   const count = new Map<string, number>();
@@ -231,26 +231,26 @@ const paintBays = (p: Painter) => {
   }
 };
 
-/** 警示区：库棚北门、东门门外，楼梯脚前，码头梯子口；码头前沿的泊位名。 */
+/** Warning area: outside the north and east doors of the warehouse, in front of the stairs, at the ladder entrance of the pier; the name of the berth at the front of the pier. */
 const paintHazards = (p: Painter) => {
   const n = NORTH_HATCH;
   hatch(p, n.x0, n.z0, n.x1, n.z1, 0.7);
   text(p, 'KEEP CLEAR', [(n.x0 + n.x1) / 2, n.z1 + 0.7], 0.6, 0, WHITE, n.x1 - n.x0);
   hatch(p, SHED.x1 + 0.4, DOOR_E.z0 - 0.5, SHED.x1 + 3.4, DOOR_E.z1 + 0.5, 0.75);
-  // 楼梯脚前：从主车道北边线往北到楼梯脚，不压边线
+  // In front of the foot of the stairs: from the north edge of the main lane to the foot of the stairs, without touching the edge.
   const laneEdge = YARD_LANES.main.from[1] + YARD_LANES.main.width / 2 + 0.1;
   hatch(p, STAIRS_RECT[0] - 0.2, laneEdge, STAIRS_RECT[2] + 0.2, STAIRS_RECT[1] - 0.1, 0.6);
-  // 码头梯子口：梯子两边各 1.6 m，从里面那条起重机轨道往里 2 m
+  // Dock ladder entrance: 1.6 m on each side of the ladder, 2 m inward from the crane track inside
   const ladderX0 = QUAY.rails[1] - 2.3;
   hatch(p, ladderX0, QUAY.ladderZ - 1.6, QUAY.rails[1] - 0.3, QUAY.ladderZ + 1.6, 0.65);
   text(p, 'LADDER', [ladderX0 - 0.8, QUAY.ladderZ], 0.7, Math.PI / 2, WHITE);
-  // 泊位名：码头前沿 Q1 北边、积水坑之间的空地上
+  // Berth name: Pier front Q1 North, open space between water pits
   text(p, 'BERTH 4', [21.4, 0.8], 2.1, Math.PI / 2, WHITE, 6.4);
 };
 
 /**
- * 一辆车开过留下的两道胎印：沿 a→b 分成约 1.5 m 的小段，横向随机游走一点（车不会开得笔直），
- * 每段深浅略有不同；前后两头淡出。
+ * Two tire marks left by a car passing by: divided into small sections of about 1.5 m along a→b, and a random walk laterally (the car will not drive straight),
+ * Each section has a slightly different shade; the front and back ends fade out.
  */
 const tyreRun = (p: Painter, a: readonly number[], b: readonly number[], alpha: number) => {
   const { g, rand } = p,
@@ -281,8 +281,8 @@ const tyreRun = (p: Painter, a: readonly number[], b: readonly number[], alpha: 
 };
 
 /**
- * 一辆车从主车道拐进南北向的车道：内外两道同心的四分之一圆弧，和主车道中线、那条车道中线都相切。
- * fromWest 是车从西边来，north 是往北拐（否则往南拐进库棚门前）。
+ * A car turns from the main lane into the north-south lane: two concentric quarter arcs inside and outside are tangent to the center line of the main lane and the center line of that lane.
+ * fromWest means the car is coming from the west, and north means turning north (otherwise, turn south and enter in front of the shed door).
  */
 const tyreTurn = (
   p: Painter,
@@ -296,7 +296,7 @@ const tyreTurn = (
     mz = YARD_LANES.main.from[1],
     cx = laneX + (fromWest ? -r : r),
     cz = mz + (north ? r : -r),
-    // 起点在主车道中线上（相对圆心正北或正南），终点在那条车道中线上（相对圆心正东或正西）
+    // The starting point is on the center line of the main lane (due north or south relative to the center of the circle), and the end point is on the center line of that lane (due east or west relative to the center of the circle)
     a0 = north ? -Math.PI / 2 : Math.PI / 2,
     a1 = fromWest ? 0 : Math.PI,
     ccw = (a1 - a0 + 2 * Math.PI) % (2 * Math.PI) > Math.PI;
@@ -310,7 +310,7 @@ const tyreTurn = (
   }
 };
 
-/** 胎印：每条车道按长度分配几趟车，十字路口几道拐弯的弧。 */
+/** Tire prints: Each lane is assigned several vehicles according to its length, and several turning arcs at intersections. */
 const paintTyres = (p: Painter) => {
   const { rand } = p;
   for (const lane of Object.values(YARD_LANES)) {
@@ -338,7 +338,7 @@ const paintTyres = (p: Painter) => {
   }
 };
 
-/** 油污、刮痕：叉车、发电机停的地方和冷藏机组底下的污渍，车道里零碎的刮痕。 */
+/** Oil stains and scratches: stains on forklifts, where generators are parked, and under refrigeration units, and scattered scratches in driveways. */
 const paintGrime = (p: Painter) => {
   const { g, rand } = p,
     stain = (x: number, z: number, r: number, a: number) => {
@@ -353,7 +353,7 @@ const paintGrime = (p: Painter) => {
     };
   for (const s of YARD_STACKS) {
     if (!s.items.some(([, , o]) => o?.['reefer'])) continue;
-    // 冷藏机组挂在箱子局部 −x 那头、伸出 0.25 m（world/stage.ts 的 stack）
+    // The refrigeration unit is hung at the end of the box part −x and extends 0.25 m (the stack of world/stage.ts)
     const d = stackLen(s) / 2 + 0.25;
     stain(s.at[0] - d * Math.cos(s.yaw), s.at[1] + d * Math.sin(s.yaw), 0.9, 0.32);
   }
@@ -384,8 +384,8 @@ const paintGrime = (p: Painter) => {
 };
 
 /**
- * 在标线贴图上画堆场的标线、箱位、警示区、胎印和油污。g 已经换成世界坐标（x 向右、z 向下），
- * 混合模式是 'lighter'（各通道相加）。随机数每次从同一个种子开始，贴图每局一样。
+ * Draw yard markings, box positions, warning areas, tire marks and oil stains on the marking map. g has been changed to world coordinates (x to the right, z to the downward),
+ * The blending mode is 'lighter' (channels are additive). The random number starts from the same seed every time, and the texture is the same every game.
  */
 export const paintYard = (g: CanvasRenderingContext2D, font: string) => {
   const p: Painter = { g, font, rand: createRng(4417) };

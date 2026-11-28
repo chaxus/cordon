@@ -1,22 +1,22 @@
-// 海面（world/sea.ts、world/sea-waves.ts）。
-// 浪表 uWaveA[i] = (方向 x, 方向 z, 振幅, 波数 k)，uWaveB[i] = (此刻的相位, —, Gerstner 系数 q, 组)。
-// 三组浪按位置各有权重（groupWeights，和 world/sea-waves.ts 的同名函数一个式子，常数经 uGate、uBreakwater 传进来）。
-// 光：水是电介质（折射率 1.33，F0 0.02）；反射取平面反射图（world/mirror.ts，画在海面高度上），被浪的法线打碎，
-// 图外和远处退回环境图；透射的部分是港口浑水往上散出来的光，浪尖迎着太阳时透出绿色；泡沫贴着岸壁、货轮吃水线，堤外浪尖有白头浪。
+// Sea surface (world/sea.ts, world/sea-waves.ts).
+// uWaveA[i] = (dir x, dir z, amplitude, wavenumber k); uWaveB[i] = (phase now, —, Gerstner q, group).
+// Three wave groups weighted by position (groupWeights, same formula as world/sea-waves.ts; constants via uGate, uBreakwater).
+// Lighting: dielectric water (n=1.33, F0 0.02); reflection from planar map (world/mirror.ts at sea level), broken by wave normals,
+// outside/far falls back to env; transmitted is port turbid upwelling; sun-facing crests green; foam at quay walls, hull waterline, breaking crests outside breakwater.
 
 const WAVES = 14;
 /**
- * 港口浑水往上散出来的光占入射的比例：近岸二类水体（浑浊、偏绿）的遥感反射率 Rrs 约 0.0025 / 0.006 / 0.002 sr⁻¹
- * （443 / 555 / 670 nm，IOCCG Report 3 的近岸水体量级），辐照度反射率 R = π·Rrs，按 RGB 取 670 / 555 / 443。
+ * Port turbid upwelling fraction of incident: nearshore Case-2 Rrs ~0.0025 / 0.006 / 0.002 sr⁻¹
+ * (443/555/670 nm, IOCCG Report 3 coastal), irradiance reflectance R = π·Rrs, RGB from 670/555/443.
  */
 const WATER_ALBEDO = vec3f(0.0063, 0.0188, 0.0079);
-/** 浪尖透光的颜色：薄水层透过来的光，按上面的水色取偏绿的那部分。 */
+/** Crest transmission color: thin layer transmit, green-biased part of water color above. */
 const CREST_TINT = vec3f(0.08, 0.2, 0.12);
-/** 雨里的消光系数（1/m）：能见度约 3 km（Koschmieder，3.9 / 能见度；远景的东西不加雾，海面再浓就和它们对不上）。 */
+/** Rain extinction (1/m): ~3 km visibility (Koschmieder 3.9/visibility; distant props have no extra fog — sea must match). */
 const HAZE = 0.0012;
-/** 雨雾的前向散射（Henyey–Greenstein，g 0.7）：朝着太阳看，地平线的天色偏暖。 */
+/** Rain haze forward scatter (HG g 0.7): toward sun, horizon tint warms. */
 const HAZE_G = 0.7;
-/** 静水面本身的微观粗糙度（GGX 的 alpha）：看得见的波纹以外，水面还有更细的抖动。 */
+/** Calm water micro-roughness (GGX alpha): finer jitter beyond resolved ripples. */
 const CALM_ALPHA = 0.02;
 
 struct SeaOut {
@@ -42,7 +42,7 @@ fn theta(i: i32, xz: vec2f) -> f32 {
   let a = cu.uWaveA[i];
   return a.w * dot(a.xy, xz) + cu.uWaveB[i].x;
 }
-/** 网格在 xz 处的格子边长（world/sea-waves.ts 的 cellAt）。 */
+/** Grid cell size at xz (world/sea-waves.ts cellAt). */
 fn cellAt(xz: vec2f) -> f32 {
   let g0 = cu.uGrid[0];
   let g1 = cu.uGrid[1];
@@ -63,7 +63,7 @@ fn cellAt(xz: vec2f) -> f32 {
   for (var i = 0; i < WAVES; i++) {
     let a = cu.uWaveA[i];
     if (a.z <= 0.0) { continue; }
-    // 短于四格的浪不做位移（锯齿），八格以上全做（world/sea-waves.ts 的 shownOnGrid）
+    // Waves shorter than 4 cells: no displacement (alias); ≥8 cells full (world/sea-waves.ts shownOnGrid)
     let k = weightOf(w, cu.uWaveB[i].w) * smoothstep(4.0 * cell, 8.0 * cell, 6.2832 / a.w);
     let t = theta(i, p.xz);
     let h = cu.uWaveB[i].z * a.z * cos(t) * k;
@@ -76,7 +76,7 @@ fn cellAt(xz: vec2f) -> f32 {
   return o;
 }
 
-/** 到货轮吃水线的水平距离（m，船外为正）：uHull = (中线 x, 船尾 z, 船头 z, 有没有船)，uHullW 是 16 个站的半宽。 */
+/** Horizontal distance to cargo ship waterline (m, positive outside hull): uHull = (centerline x, stern z, bow z, has ship); uHullW 16 station half-widths. */
 fn hullDistance(xz: vec2f) -> f32 {
   let h = cu.uHull;
   if (h.w < 0.5) { return 1e4; }
@@ -91,8 +91,8 @@ fn hullDistance(xz: vec2f) -> f32 {
 
 struct Surface { n: vec3f, alpha2: f32, crest: f32 };
 /**
- * 浪的法线：每道浪的斜率按权重叠加。比几个像素还短的浪画不出来，它的斜率方差 (a·k)²/2 加进 GGX 的 alpha²
- * （alpha² 约是两倍的斜率方差）：远处的海面变"毛"，太阳的亮带拉宽。
+ * Wave normals: weighted slope sum. Unresolvable short waves: slope variance (a·k)²/2 added to GGX alpha²
+ * (alpha² ≈ twice slope variance): distant sea "fuzzy", sun glint broadens.
  */
 fn waveSurface(xz: vec2f, w: vec3f, footprint: f32) -> Surface {
   var s: Surface;
@@ -116,7 +116,7 @@ fn waveSurface(xz: vec2f, w: vec3f, footprint: f32) -> Surface {
   return s;
 }
 
-/** 细节贴图第 i 层（world/sea.ts 的 LAYERS）在 xz 处的 uv：缩放、（粗波纹）旋转、此刻的漂移。 */
+/** Detail layer i (world/sea.ts LAYERS) uv at xz: scale, (coarse) rotation, current scroll. */
 fn layerUv(i: i32, xz: vec2f) -> vec2f {
   let l0 = cu.uLayers[0];
   let l1 = cu.uLayers[1];
@@ -126,24 +126,24 @@ fn layerUv(i: i32, xz: vec2f) -> vec2f {
   return p * scale + select(s.zw, s.xy, i % 2 == 0);
 }
 
-/** 泡沫的覆盖率（0–1）。 */
+/** Foam coverage (0–1). */
 fn foamCover(xz: vec2f, s: Surface, w: vec3f, lift: f32) -> f32 {
-  // 岸壁（有墙的那段）和船壳：浪打上去卷起的一条泡沫，离边越远越稀，浪抬得越高打得越远
+  // Quay wall and hull: foam stripe where waves hit; sparser with distance; higher waves reach farther
   let shore = select(1e4, xz.x - cu.uLevel.x, xz.x > cu.uLevel.x - 1.0 && abs(xz.y) < cu.uLevel.z);
   let edge = max(min(shore, hullDistance(xz)), 0.0);
   let band = exp(-edge / (0.8 + 3.0 * max(lift, 0.0)));
-  // 堤外的白头浪：浪尖抬到三四十厘米以上开始破
+  // Breaking crests outside breakwater: break when crest ~30–40 cm
   let caps = w.y * smoothstep(0.3, 0.6, s.crest);
   let amount = max(band, caps);
-  // 泡沫团：两层噪声，泡沫越多，越多的地方越过门槛
+  // Foam patches: two noise layers; more foam where density crosses threshold
   let cover = textureSample(uDetail, uDetailSamp, layerUv(3, xz)).g * 0.55
     + textureSample(uDetail, uDetailSamp, layerUv(4, xz)).a * 0.45;
   return clamp((cover - (1.0 - amount)) * 5.0, 0.0, 1.0);
 }
 
 /**
- * 反射的光：平面反射图，图外和远处退回环境图。水面斜了，倒影里离水面 L 远的东西挪开约 L·斜率：
- * 取样点在世界里沿法线的水平分量挪开（倒影里的东西多在几十米内，L 取离相机的距离、最多 60 m）。
+ * Reflection: planar map, outside/far → env. Tilted water shifts reflection by ~L·slope for objects L from surface:
+ * Sample point shifted along horizontal normal component (most reflection within tens of m; L = camera distance, max 60 m).
  */
 fn reflected(world: vec3f, N: vec3f, V: vec3f, rough: f32, dist: f32) -> vec3f {
   let R = reflect(-V, N);
@@ -159,7 +159,7 @@ fn reflected(world: vec3f, N: vec3f, V: vec3f, rough: f32, dist: f32) -> vec3f {
   return col;
 }
 
-/** 雨里的大气透视：越远越接近地平线的天色，朝太阳那边按 HG 相函数偏向太阳那侧的地平线色。 */
+/** Rain aerial perspective: farther → horizon color; toward sun biased by HG phase to sun-side horizon. */
 fn haze(col: vec3f, V: vec3f, dist: f32) -> vec3f {
   let c = dot(-V, frame.sunDir.xyz);
   let k = 1.0 + HAZE_G * HAZE_G - 2.0 * HAZE_G * c;
@@ -175,7 +175,7 @@ fn haze(col: vec3f, V: vec3f, dist: f32) -> vec3f {
   let V = toCam / max(dist, 1e-3);
   let s = waveSurface(xz, in.weight, max(length(dpdx(xz)), length(dpdy(xz))));
 
-  // 细波纹（风、雨点打出来的）、粗波纹、远处阵风扫过的风纹；近处看不清的细波纹进粗糙度
+  // Fine ripples (wind, rain), coarse, distant wind streaks; unresolved fine ripples → roughness
   let near = 1.0 - smoothstep(15.0, 120.0, dist);
   let far = smoothstep(40.0, 200.0, dist) * (1.0 - smoothstep(500.0, 800.0, dist));
   let fine = textureSample(uDetailN, uDetailNSamp, layerUv(0, xz)).ba - 0.5;
@@ -183,7 +183,7 @@ fn haze(col: vec3f, V: vec3f, dist: f32) -> vec3f {
   let gusts = textureSample(uDetailN, uDetailNSamp, layerUv(2, xz)).ba - 0.5;
   let ripple = (fine * (0.15 + 0.35 * cu.uRain) + coarse * 0.35) * near + gusts * 0.5 * far;
   let N = normalize(s.n + vec3f(-ripple.x, 0.0, -ripple.y));
-  // GGX 的 alpha² 按方差相加：静水面、看不清的浪、雨点打的小坑、远处看不清的细波纹
+  // GGX alpha² variance sum: calm water, unresolved waves, rain pits, distant fine ripples
   let alpha2 = CALM_ALPHA * CALM_ALPHA + s.alpha2 + 0.002 * cu.uRain + 0.002 * (1.0 - near);
   let rough = clamp(sqrt(sqrt(alpha2)), 0.05, 0.7);
 
@@ -192,19 +192,19 @@ fn haze(col: vec3f, V: vec3f, dist: f32) -> vec3f {
   let shadow = sunShadow(in.world, vec3f(0.0, 1.0, 0.0), in.clip.xy);
   let refl = reflected(in.world, N, V, rough, dist);
 
-  // 透射：浑水往上散出来的光（天光 + 太阳），浪尖迎着太阳时薄的那一层透出绿光
+  // Transmission: turbid upwelling (sky + sun); sun-facing thin crest transmits green
   let sun = frame.sunColor.rgb * frame.sunDir.w * shadow;
   let sky = PI * envSample(N, 1.0, false) * envI();
   let L = frame.sunDir.xyz;
   let lit = sky + sun * max(dot(N, L), 0.0);
   let thin = smoothstep(0.0, 0.25, s.crest) * pow(clamp(dot(-V, L) * 0.5 + 0.5, 0.0, 1.0), 4.0);
-  // R 是辐照度之比，往上的辐亮度 = R / π × 入射辐照度
+  // R is irradiance ratio; upwelling radiance = R/π × incident irradiance
   let body = (WATER_ALBEDO * lit + CREST_TINT * sun * thin * 0.15) / PI;
 
-  // 太阳的高光（GGX，粗糙度含了看不清的小浪）
+  // Sun specular (GGX, roughness includes unresolved ripples)
   let d = directAll(in.world, N, V, vec3f(0.0), vec3f(0.02), rough, shadow);
   var col = body * (1.0 - F) + refl * F + d.spec;
-  // 泡沫是一层白色的漫反射面（反照率约 0.7）
+  // Foam as white diffuse layer (albedo ~0.7)
   col = mix(col, vec3f(0.7) * lit / PI, foam * 0.85);
   return vec4f(haze(col, V, dist), 1.0);
 }

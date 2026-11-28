@@ -51,9 +51,9 @@ export type MoodFeel = {
   rainScale: number;
   wetnessOutdoor: number;
   wetnessIndoor: number;
-  /** 天空的云量偏移（正数云更多），见 gpu/sky.ts SkyParams.weather。 */
+  /** Sky cloud-cover offset (positive = more clouds); see gpu/sky.ts SkyParams.weather. */
   cloudCover: number;
-  /** 阴天程度 0..1：天空压成一层灰云、日盘被遮住，太阳光和环境光也跟着变暗（render/index.ts）。 */
+  /** Overcast 0..1: flat gray sky, sun disk hidden, dimmer sun and ambient (render/index.ts). */
   overcast: number;
 };
 
@@ -125,7 +125,7 @@ const PRESSURE_PRESETS: Record<PressureProfile, Omit<PressureFeel, 'profile'>> =
 };
 
 const MOOD_PRESETS: Record<MoodProfile, Omit<MoodFeel, 'profile'>> = {
-  // wet 是原来的天空（云量 0、不阴）；clear 云散开些；storm 压成阴天
+  // wet = legacy sky (cloudCover 0, not overcast); clear = fewer clouds; storm = heavy overcast
   clear: {
     rainScale: 0.55,
     wetnessOutdoor: 0.72,

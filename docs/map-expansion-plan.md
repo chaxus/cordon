@@ -1,51 +1,51 @@
-# 地图扩展计划：把 Berth 4 扩成完整码头
+# Map expansion plan: grow Berth 4 into a full port
 
-过程与工程结论见 [design-notes.md](design-notes.md)。
+Process and engineering conclusions in [design-notes.md](design-notes.md).
 
-用户的判断："地图很小也很单调"。俯视图上，能玩的部分约 45 × 45 m：一个库棚、十几排单层集装箱、一台吊机、一条船，四周是空的水泥地，几乎没有高低变化。决定是：先把这张图扩成完整的码头，再另做新地图（见 [content-gap-and-roadmap.md](content-gap-and-roadmap.md)）。
+User feedback: “the map feels small and flat.” On a top-down view, playable space is roughly 45 × 45 m: one shed, a dozen rows of single-stack containers, one crane, one ship, empty concrete around the edges, almost no vertical variation. Plan: expand this map into a full port first, then build new maps (see [content-gap-and-roadmap.md](content-gap-and-roadmap.md)).
 
-## 目标
+## Goals
 
-- 范围：约 200 × 150 m，沿码头线南北展开，并向内陆延伸。
-- 新增几个片区，每个片区看起来、打起来都不一样：
-  - 集装箱堆场：堆三到四层，形成迷宫和高处路线；
-  - 可以进去的仓库：有室内战斗；
-  - 多层控制楼：可以从高处看全图；
-  - 卡车闸口；
-  - 铁路货场和油罐区；
-  - 能登上的船甲板和吊机走道：把战斗拉到垂直方向。
-- 新片区用"零件 + 位置"的数据来写。现有那块手工摆放的区域整体当作一个片区，不重写。
-- 约束不变：内容全部在浏览器里生成；M3 上 60 fps；首局加载不变慢。
+- Footprint: ~200 × 150 m along the quay, extending inland.
+- Several districts, each distinct visually and in combat:
+  - Container stacks: three to four high, maze-like routes and vertical play;
+  - Enterable warehouses: indoor fights;
+  - Multi-story control building: overview of the map;
+  - Truck gate;
+  - Rail yard and tank farm;
+  - Boardable ship decks and crane walkways: vertical combat.
+- New districts authored as “parts + positions” data. Keep the existing hand-placed block as one district; do not rewrite it.
+- Constraints unchanged: all content generated in the browser; 60 fps on M3; first-load time must not regress.
 
-## 现状里挡路的东西
+## Blockers in the current codebase
 
-1. **碰撞是暴力遍历**：所有碰撞体都是一个数组里的 AABB（`physics/index.ts:42`）。移动、射线、视线检查每帧都要遍历整个数组；箱子多 4 倍，就必须先改成空间哈希。
-2. **范围写死在十几处**：
-   - `core/prelude.ts` 的 `worldBounds`；
-   - 导航网格范围（`materials/index.ts:589`）；
-   - 陆地和海的分界 `quayX`：物理、导航边界、玩家安全点都用到它；
-   - 出生点的兜底范围（`systems/game.ts:790`）；
-   - 地面高度贴图和标线贴图的范围（`world/ground-setup.ts` 的 `fieldRect`、`world/apron.ts` 的 `paintedArea`，按关卡场地和堆场数据算）；
-   - 海面网格；
-   - 吊机、船、围栏、撤离点的绝对坐标。
-3. **合并后的网格盖住整张图**：`setCastReceiveShadow` 把整个静态场景按材质合成一个网格，包围盒等于整张图，视锥剔除不起作用。远处那级阴影只覆盖 ±60 m。
-4. **只支持一个室内**：探针、湿度、后处理都只读 `interiorBoxes[0]`。仓库和控制楼需要多个室内区域。
-5. **导航是单层网格**：A* 最多展开 9000 个节点，地图变大后长路径会失败；猎犬也上不了高处。
-6. **地面贴图密度**：遮罩约 0.08 m 一个像素，标线约 0.034 m 一个像素。在 200 m 的范围上铺开会糊，所以标线要按片区分开画。
+1. **Collision is brute force**: all colliders are AABBs in one array (`physics/index.ts:42`). Movement, rays, and LOS scan the whole array each frame; 4× more boxes means spatial hash first.
+2. **Bounds hard-coded in many places**:
+   - `worldBounds` in `core/prelude.ts`;
+   - nav grid extent (`materials/index.ts:589`);
+   - land/sea split `quayX`: physics, nav bounds, player safety;
+   - spawn fallback bounds (`systems/game.ts:790`);
+   - ground height and line mask rects (`world/ground-setup.ts` `fieldRect`, `world/apron.ts` `paintedArea`, from level field and yard data);
+   - sea mesh;
+   - Absolute coords for crane, ship, fences, extraction points.
+3. **Merged mesh covers the whole map**: `setCastReceiveShadow` merges static scene per material; bounds equal full map, frustum culling ineffective. Distant shadow cascade only covers ±60 m.
+4. **Single interior only**: probes, wetness, post read `interiorBoxes[0]`. Warehouses and control building need multiple interiors.
+5. **Single-layer navigation**: A* expands at most 9000 nodes; long paths fail on a bigger map; lurchers cannot use height.
+6. **Ground texture density**: mask ~0.08 m/pixel, lines ~0.034 m/pixel. At 200 m scale it blurs—author lines per district.
 
-## 步骤
+## Steps
 
-每步单独提 PR。每一步先做到行为不变并验证，再做下一步。
+One PR per step. Each step: behavior unchanged and verified before the next.
 
-| 步      | 内容                                                                                                                                                                                                                                                            | 验收                               |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| F1      | ~~碰撞查询改用空间哈希~~：**先不做**。实测 552 个碰撞盒，射线每次约 4 µs、取地面高度约 2 µs，整帧模拟约 0.2 ms；箱子多 4 倍也只约 0.8 ms，而瓶颈在 GPU。等模拟超过 2 ms 再做                                                                                    | —                                  |
-| F2      | 范围、`quayX`、导航范围、出生点兜底改为从 LevelDef 读，数值先保持原样                                                                                                                                                                                           | 截图和绘制数不变                   |
-| F3      | 静态场景按网格分块合并：**已随 D1 完成**，用 24 m 分块（north-stacks-district）。小地图上分块反而更慢；扩图后不分块时老区域掉了 16–22%，分块后回升，有的机位超过扩图前                                     | 已完成                             |
-| F4      | 支持多个室内；地面标线按片区画                                                                                                                                                                                                                                  | 库棚的室内效果不变                 |
-| D1…     | 片区系统，然后逐个加片区：先做集装箱堆场（复用 `place` / `stack`，加楼梯和走道），再做仓库、控制楼、闸口、货场                                                                                                                                                  | 每个片区：截图、试玩探针、帧率对比 |
-| D1 进度 | 片区系统和北侧集装箱堆场：**已完成**。西侧进港道路（检查站、冷藏箱区、堆放场）也已完成。北端作业区（能进去的仓库和四层控制楼，建筑零件 + F4 多个室内）也已完成（works-district-buildings）              | —                                  |
-| 遗留    | 地面标线（新片区改用 `line` 零件）、海浪声位置、建筑里的灯：**已处理**（map-polish）。积水的高度贴图现在按关卡场地算、盖住整个场地（apron），老中继 A 位置的 KEEP CLEAR 标线还在 | —                                  |
-| P       | 远处 LOD、阴影级联范围、导航上限或分区导航                                                                                                                                                                                                                      | 全场景在 M3 上 60 fps              |
+| Step | Content                                                                                                                                                                                                                         | Acceptance                         |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| F1   | ~~Spatial hash for collision~~: **deferred**. Measured 552 boxes: ray ~4 µs, ground height ~2 µs, full sim ~0.2 ms; 4× boxes ~0.8 ms; GPU is the bottleneck. Revisit when sim exceeds 2 ms                                      | —                                  |
+| F2   | Bounds, `quayX`, nav extent, spawn fallback from LevelDef; keep current numbers                                                                                                                                                | Screenshots and draw counts unchanged |
+| F3   | Static scene merged by grid chunks: **done with D1**, 24 m chunks (north-stacks-district). Chunks slower on small map; without chunks after expansion old area lost 16–22%; with chunks recovered, some views beat pre-expansion | Done                               |
+| F4   | Multiple interiors; ground lines per district                                                                                                                                                                                   | Shed interior unchanged            |
+| D1…  | District system, then districts one by one: container stacks first (reuse `place` / `stack`, add stairs/walkways), then warehouse, control tower, gate, yard                                                                   | Per district: screenshot, probes, FPS |
+| D1 progress | District system + north container stacks: **done**. West gate road (checkpoint, reefer zone, laydown): **done**. North works area (enterable warehouse + four-story control, building parts + F4 interiors): **done** (works-district-buildings) | — |
+| Leftovers | Ground lines (new districts use `line` parts), wave audio position, lights in buildings: **done** (map-polish). Puddle height map from level field covers full apron; KEEP CLEAR at old relay A remains | — |
+| P    | Distant LOD, cascade range, nav cap or partitioned nav                                                                                                                                                                          | Full scene 60 fps on M3            |
 
-方向 2（另做新地图）放在 D 步之后，复用片区系统和零件库。第一张新图"港务办公区"已完成（office-map），在设置里切换。
+Direction 2 (new map) after D steps, reusing district system and part library. First new map “port office district” **done** (office-map), selectable in settings.

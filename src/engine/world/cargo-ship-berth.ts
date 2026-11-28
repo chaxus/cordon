@@ -1,8 +1,8 @@
 /**
- * 货轮靠泊和组装：右舷靠码头，船头船尾各四根缆（头缆、横缆、倒缆、尾缆，缆上套锥形防鼠板）拉到码头的系缆桩
- * （码头的系缆桩只铺到 z −30，再往后那几根这里自己摆），船中和码头之间漂着四个充气护舷，右舷一副舷梯放到码头上。
- * buildCargoShip 把船体、甲板、上层建筑、标记合进一个建模批次，返回船、每帧的更新（两台雷达转）、碰撞盒；
- * 船上的灯（桅顶的甲板照明）点在远景共用的灯批次里。
+ * Berthing and assembly of the cargo ship: dock on the starboard side, pull four cables at the bow and stern (head cable, transverse cable, reverse cable, stern cable, with tapered anti-rat plates on the cables) to the biting piles at the pier.
+ * (The bollards on the pier are only laid to z −30, and the next few are placed here by yourself). There are four inflatable fenders floating between the ship and the pier, and a gangway on the starboard side is placed on the pier.
+ * buildCargoShip combines the hull, deck, superstructure, and markings into one modeling batch, and returns the ship, each frame update (two radars transfer), and collision box;
+ * The ship's lights (masthead deck lighting) were lit in a common light batch for the distant view.
  */
 import type { GameContext } from '../context';
 import { PropBuilder, box, lathe, pose, rod, type V3 } from '../props/kit';
@@ -33,14 +33,14 @@ import type { Lamps } from './lamps';
 import { createMooring, quayEnds, spanPoint, type MooringLine } from './mooring';
 import { QUAY } from './quay';
 
-/** 缆绳半径（直径 64 mm 的合成纤维缆）。 */
+/** Cable radius (64 mm diameter synthetic fiber cable). */
 const ROPE_R = 0.032;
-/** 码头铺到 z −30（world/quay.ts）；再往后船尾那几根缆用的系缆桩。 */
+/** The quay is paved to z −30 (world/quay.ts); then there are bollards for the cables at the stern of the ship. */
 const EXTRA_BOLLARDS = [-100, -116, -136, -142];
 const [, , , , bow2, bow1] = QUAY.bollardZ;
 const [aftSpring, aftBreast, stern1, stern2] = EXTRA_BOLLARDS;
 
-/** 八根缆：从哪个导缆孔（FAIRLEADS 的序号）出去，拉到哪根系缆桩（z）。船头两根头缆往前，横缆、倒缆往后；船尾两根往前（倒缆、横缆），两根尾缆往后。 */
+/** Eight cables: from which fairlead (FAIRLEADS serial number) to go out and to which bitt pile (z). The two head cables at the bow of the ship go forward, and the transverse cable and the inverted cable go aft; the two stern cables go forward (the inverted cable and the transverse cable), and the two stern cables go aft. */
 const LINES: ReadonlyArray<{ lead: number; bollard: number }> = [
   { lead: 0, bollard: bow1! },
   { lead: 0, bollard: bow2! },
@@ -51,10 +51,10 @@ const LINES: ReadonlyArray<{ lead: number; bollard: number }> = [
   { lead: 3, bollard: stern1! },
   { lead: 3, bollard: stern2! },
 ];
-/** 雷达转速（弧度/秒）：X 波段约 24 转/分，S 波段慢一些（和 buildHouse 返回的顺序一样）。 */
+/** Radar speed (rad/second): About 24 rpm for X-band, slower for S-band (same order as returned by buildHouse). */
 const RADAR_SPIN = [2.5, 1.4];
 
-/** 缆绳的中心线：导缆孔 → 导缆孔外 0.4 m → 下垂到码头边 → 系缆桩。 */
+/** The center line of the cable: fairlead → 0.4 m outside the fairlead → hanging down to the edge of the pier → bollard. */
 const mooringLines = (): MooringLine[] =>
   LINES.map(({ lead, bollard }) => {
     const { u, dy } = FAIRLEADS[lead]!,
@@ -63,7 +63,7 @@ const mooringLines = (): MooringLine[] =>
     return { boat: [p, out], ...quayEnds(new Vector3(...out), bollard) };
   });
 
-/** 每根缆离码头三分之一处一块锥形防鼠板（锥口朝岸），套在缆上、跟着缆的垂线和走向。 */
+/** Each cable is placed one-third away from the dock with a tapered anti-rat board (the cone mouth faces the shore), which is placed on the cable and follows the vertical line and direction of the cable. */
 const ratGuards = (b: PropBuilder, lines: readonly MooringLine[]) => {
   const cone = [
     [0.04, -0.12],
@@ -79,7 +79,7 @@ const ratGuards = (b: PropBuilder, lines: readonly MooringLine[]) => {
   }
 };
 
-/** 漂浮的充气护舷：船中和码头之间四个，两头半球的黑色胶囊，一根缆拴到岸上。 */
+/** Floating inflatable fenders: four black capsules with two hemispheres between the ship and the dock, tied to the shore by a cable. */
 const fenders = (b: PropBuilder) => {
   const r = 0.45,
     len = 2.6,
@@ -103,7 +103,7 @@ const fenders = (b: PropBuilder) => {
     );
   }
 };
-/** 胶囊的回转轮廓：中段圆柱，两头半球。 */
+/** The capsule's rotational outline: a cylinder in the middle and hemispheres at both ends. */
 const capsule = (r: number, len: number) => [
   ...Array.from({ length: 5 }, (_, i) => {
     const a = (i / 4) * (Math.PI / 2);
@@ -115,7 +115,7 @@ const capsule = (r: number, len: number) => [
   }),
 ];
 
-/** 舷梯顶上的转台、梯脚（码头上）的位置。 */
+/** The position of the turntable at the top of the gangway and the foot of the ladder (on the dock). */
 const gangwayEnds = () => {
   const u0 = (GANGWAY_U[0] + GANGWAY_U[1]) / 2,
     y0 = deckAt(u0),
@@ -128,7 +128,7 @@ const gangwayEnds = () => {
   };
 };
 
-/** 舷梯：右舷生活楼前，顶上一块转台平台，梯身顺着船壳往后斜下到码头；两侧梯梁、扶手、每 1.2 m 一根立柱，踏板，梯脚滚轮，吊梯的钢丝。 */
+/** Gangway: In front of the living building on the starboard side, there is a turntable platform on the top. The ladder body slopes down along the hull to the dock; there are ladder beams on both sides, handrails, a column every 1.2 m, pedals, ladder foot rollers, and wires for the hanging ladder. */
 const gangway = (b: PropBuilder) => {
   const { u0, hull, top, foot } = gangwayEnds(),
     at = (t: number): V3 => [
@@ -173,8 +173,8 @@ const box3 = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: nu
 });
 
 /**
- * 碰撞盒（世界坐标，都是钢）：船中、船头、艏楼、船尾四段船壳和封板下面往前收的船底，生活楼和驾驶室，
- * 每个舱位上的箱堆（到这个舱位最多能堆的高度）。码头尽头以外的系缆桩、舷梯在玩家到不了的地方，不建碰撞。
+ * Collision box (world coordinates, all steel): four sections of hull at midship, bow, forecastle, and stern, and the bottom of the ship that is retracted forward under the sealing plate, the living building and the wheelhouse,
+ * Stacks of boxes on each cabin (to the maximum height that can be stacked in this cabin). The bollards and gangways beyond the end of the pier are out of reach of players and do not cause collision.
  */
 const colliders = () => {
   const x = SHIP.x,
@@ -205,16 +205,16 @@ const colliders = () => {
   ];
 };
 
-/** 一串点的轴对齐包围盒（往外放 pad），[x0, y0, z0, x1, y1, z1]。 */
+/** An axis-aligned bounding box of a string of points (with pads placed outside), [x0, y0, z0, x1, y1, z1]. */
 const around = (pts: readonly (readonly number[])[], pad: number) => [
   ...[0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k]!)) - pad),
   ...[0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k]!)) + pad),
 ];
 
 /**
- * 船占的范围（世界坐标的轴对齐盒，[x0, y0, z0, x1, y1, z1]）：船壳和箱堆（到最高的箱堆能到的高度）、
- * 上层建筑和雷达桅（含伸出船尾的救生艇滑架、伸到船舷的艇甲板），每根缆（导缆孔到系缆桩）、护舷和舷梯那一带。
- * 远景里的东西（比如海鸥）要绕开这些。
+ * The range occupied by the ship (axis-aligned box of world coordinates, [x0, y0, z0, x1, y1, z1]): hull and box stack (to the height of the highest box stack),
+ * The superstructure and radar mast (including the lifeboat slide extending from the stern and the boat deck extending to the side of the ship), each cable (from the fairlead to the biting pile), fenders and ramps.
+ * Things in the distant view (such as seagulls) should avoid these.
  */
 export const shipEnvelope = (): number[][] => {
   const top = Math.max(...BAYS.map((_, bay) => stackCeiling(bay))),
@@ -244,7 +244,7 @@ export const shipEnvelope = (): number[][] => {
   ];
 };
 
-/** 建货轮。update 每帧传远景的时间（秒）；colliders 交给物理。 */
+/** Build a freighter. update The time (seconds) for transmitting the perspective each frame; colliders leave it to physics. */
 export const buildCargoShip = (ctx: GameContext, lamps: Lamps) => {
   const b = new PropBuilder(ctx, 7_120),
     root = new Group();
@@ -270,7 +270,7 @@ export const buildCargoShip = (ctx: GameContext, lamps: Lamps) => {
   const mooring = createMooring(lines, matsOf(ctx).get('rope'), ROPE_R);
   mooring.update(new Object3D());
   root.add(mooring.mesh);
-  // 靠泊时的甲板照明：两根桅顶各一盏常亮的白灯
+  // Deck lighting when berthing: a steady white light on each of the two mastheads
   const lamp = (p: V3): BufferGeometry => pose(box(0.22, 0.22, 0.22, Infinity), { p });
   lamps.add(lamp(light), DECK_LAMP);
   lamps.add(lamp([SHIP.x, FOREMAST.top + 0.45, zOf(FOREMAST.u)]), DECK_LAMP);

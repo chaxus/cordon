@@ -2,7 +2,7 @@ import type { Material } from 'three';
 
 type ColorMaterial = Material & { color?: { setRGB(r: number, g: number, b: number): unknown } };
 
-/** 发光条：普通白色（顶点色原样），精英乘上紫色。 */
+/** Glow strip: white baseline (vertex color as-is); elites tint purple. */
 export function setGlowTint(mat: Material, elite: boolean): void {
   const color = (mat as ColorMaterial).color;
   if (elite) {
@@ -12,7 +12,7 @@ export function setGlowTint(mat: Material, elite: boolean): void {
   }
 }
 
-/** 眼睛的颜色：普通按状态色；精英保持亮度并换成紫色，远处一眼能认出来。 */
+/** Eye color: state color normally; elites keep brightness but shift purple for long-range ID. */
 export function setLensColor(
   mat: { color: { setRGB(r: number, g: number, b: number): unknown } },
   rgb: readonly number[],

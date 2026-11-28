@@ -9,7 +9,7 @@ const rand = (() => {
   let s = 7;
   return () => (s = (s * 16_807) % 2_147_483_647) / 2_147_483_647;
 })();
-/** 第 i 颗弹壳画在哪里、长轴朝哪里（画出来的实例矩阵）。 */
+/** Where shell i is drawn and its long axis (instance matrix). */
 const pose = (mesh: ReturnType<typeof createShells>['mesh'], i: number) => {
   const m = new Matrix4(),
     p = new Vector3(),
@@ -36,11 +36,11 @@ describe('shells', () => {
     expect(bounces.length).toBeGreaterThan(0);
     expect(bounces[0]).toBe('concrete');
     expect(shells.count).toBe(1);
-    // 侧躺：长轴差不多是水平的，离地一个壳体半径上下
+    // On side: long axis roughly horizontal, about one radius above ground
     expect(Math.abs(axis.y)).toBeLessThan(0.2);
     expect(p.y).toBeGreaterThan(0.002);
     expect(p.y).toBeLessThan(0.008);
-    // 落在抛出去的方向上
+    // Lands along the ejection direction
     expect(p.x).toBeGreaterThan(0.5);
   });
 

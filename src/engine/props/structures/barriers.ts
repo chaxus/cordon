@@ -1,6 +1,6 @@
 /**
- * 路边和场地边界的构件：混凝土隔离墩、铁丝网围栏、防撞柱、系缆桩、标志牌、道闸。
- * 尺寸按真实规格（新泽西护栏的截面、ASTM F1083 围栏管、6 英寸管柱、EN 12899 标志板）定。
+ * Components on the roadside and site boundaries: concrete isolation piers, barbed wire fences, anti-collision posts, bollards, signs, and gates.
+ * Dimensions are to true specifications (New Jersey guardrail sections, ASTM F1083 fence pipe, 6-inch pipe posts, EN 12899 sign board).
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -29,9 +29,9 @@ const IN = 0.0254;
 const seedOf = (opts: PropOpts, n: number) => Math.abs(opts.seed ?? 0) % n;
 
 /**
- * 新泽西护栏（F 形截面）：高 32 英寸、底宽 24 英寸、顶宽 6 英寸。截面从地面先竖直 3 英寸，
- * 再按 55° 斜到 13 英寸高，再按 84° 收到顶。沿 x 挤出 3 m；两头各一块钢制 J 形连接板，
- * 顶上两个吊装环，底下中间一道排水口。
+ * New Jersey Guardrail (F-Section): 32 inches high, 24 inches wide at base, 6 inches at top. The section is first 3 inches vertical from the ground,
+ * Then press 55° to 13 inches high, then press 84° to top. Extrude 3 m along x; a steel J-shaped connecting plate at each end,
+ * There are two lifting rings on the top and a drainage hole in the middle at the bottom.
  */
 const jerseyProfile = (): P2[] => {
   const half = 12 * IN,
@@ -70,7 +70,7 @@ const buildJersey = (ctx: GameContext, variant: number) => {
       blotchColor: [0.62, 0.6, 0.55] as RGB,
       grain: 0.1,
     };
-  // 主体：截面在 (z, y) 里，沿 x 挤出（slab 沿 z 挤，再绕 y 转 90°）
+  // Main body: The cross section is in (z, y), extruded along x (slab is extruded along z, and then rotated 90° around y)
   const bodyL = L - 0.02;
   b.add(
     'concrete',
@@ -78,13 +78,13 @@ const buildJersey = (ctx: GameContext, variant: number) => {
     [0.95, 0.94, 0.9],
     concrete,
   );
-  // 55° 斜面上，高 y 处的表面（+z 那侧）：z 和贴在面上的朝向
+  // On a 55° inclined surface, the surface at height y (+z side): z and the orientation of the surface
   const slope = (55 * Math.PI) / 180,
     onSlope = (x: number, y: number) => ({
       p: [x, y, half - (y - lip) / Math.tan(slope) + 0.003] as const,
       r: [-(Math.PI / 2 - slope), 0, 0] as const,
     });
-  // J 形连接板：两头各一块，贴着端面
+  // J-shaped connecting plate: one piece at each end, attached to the end face
   for (const s of [-1, 1]) {
     b.add(
       'steel_rust',
@@ -100,7 +100,7 @@ const buildJersey = (ctx: GameContext, variant: number) => {
       },
     );
   }
-  // 吊装环：顶上两个半圆的钢筋环
+  // Lifting rings: two semicircular steel rings on the top
   for (const x of [-0.8, 0.8]) {
     b.add(
       'steel_rust',
@@ -118,7 +118,7 @@ const buildJersey = (ctx: GameContext, variant: number) => {
   if (variant % 2 === 0) {
     b.decal('grime_streak', 0.18, onSlope(-0.7, 0.2));
   }
-  // 碰撞：下段整块到膝高，上段按顶宽和膝部宽度的平均
+  // Collision: The lower section is as whole as knee height, and the upper section is the average of top width and knee width.
   const upper = (half - (knee - lip) / Math.tan(slope) + 3 * IN) / 2;
   return b.build(
     [L, H, 0.61],
@@ -129,9 +129,9 @@ const buildJersey = (ctx: GameContext, variant: number) => {
   );
 };
 /**
- * 铁丝网围栏的一格（3 m）：ASTM F1083 的镀锌管 —— 立柱 2-3/8 英寸、顶管 1-5/8 英寸；网高 1.8 m，
- * 底下一根张紧钢丝；立柱顶上一个往外斜 45° 的刺丝支架，拉三道刺丝，到 2.4 m。
- * posts 为 'left' 时只立左边那根柱（相邻的一格共用），'both' 两根都立，'none' 不立（两头的柱子别处已有）。
+ * One bar (3 m) of wire mesh fencing: Galvanized pipe ASTM F1083 - 2-3/8 in. posts, 1-5/8 in. top tube; mesh height 1.8 m,
+ * There is a tensioning steel wire at the bottom; a barbed wire bracket inclined outward at 45° on the top of the column, and three barbed wires are pulled to 2.4 m.
+ * When posts is 'left', only the left post is erected (shared by the adjacent grid), 'both' means both posts are erected, and 'none' is not erected (the posts at both ends already exist elsewhere).
  */
 const buildFence = (ctx: GameContext, variant: number, posts: string) => {
   const b = new PropBuilder(ctx, variant * 89 + 7),
@@ -154,7 +154,7 @@ const buildFence = (ctx: GameContext, variant: number, posts: string) => {
       WHITE,
       galv,
     );
-    // 柱帽和刺丝支架：支架从柱顶往外（−z，围栏外侧）斜 45°
+    // Column cap and barbed wire bracket: The bracket is angled 45° from the top of the column outward (−z, outside the fence)
     b.add(
       'steel_galv',
       pose(cyl(postR + 0.006, postR + 0.006, 0.05, 10, false, 1), { p: [x, meshH + 0.06, 0] }),
@@ -173,7 +173,7 @@ const buildFence = (ctx: GameContext, variant: number, posts: string) => {
       WHITE,
       galv,
     );
-    // 张紧带：网边缘在柱上的三道抱箍
+    // Tension straps: three hoops on the poles at the edge of the net
     for (const y of [0.3, 0.9, 1.5]) {
       b.add(
         'steel_galv',
@@ -183,19 +183,19 @@ const buildFence = (ctx: GameContext, variant: number, posts: string) => {
       );
     }
   }
-  // 顶管和底丝
+  // Top tube and bottom wire
   b.add('steel_galv', rod([-L / 2, meshH, 0], [L / 2, meshH, 0], railR, 8), WHITE, galv);
   b.add('steel_galv', rod([-L / 2, 0.05, 0], [L / 2, 0.05, 0], 0.003, 4), [0.8, 0.8, 0.8], {
     ground: 0,
   });
-  // 网：铁丝网材质（双面、镂空），比框小一圈
+  // Mesh: wire mesh material (double-sided, hollow), one circle smaller than the frame
   b.add(
     'chainlink',
     pose(box(L - 0.02, meshH - 0.06, 0.002, 3), { p: [0, meshH / 2 + 0.02, 0.008] }),
     [1, 1, 1],
     { ground: 0.25, groundH: 0.3 },
   );
-  // 刺丝：三道，沿支架走，每道带一点下垂；刺用一串小短杆表示
+  // Barbed wire: three lines, running along the bracket, each with a little droop; the barbed wire is represented by a series of small short rods
   for (let k = 1; k <= 3; k += 1) {
     const t = k / 3,
       y = meshH + 0.08 + 0.6 * Math.SQRT1_2 * t,
@@ -231,8 +231,8 @@ const buildFence = (ctx: GameContext, variant: number, posts: string) => {
 };
 
 /**
- * 防撞柱：6 英寸钢管（外径 168 mm）灌混凝土，地面以上 1 m，顶上一个半球；黄漆，两道 3 英寸宽的黑色反光带。
- * 根部一圈混凝土包脚。
+ * Anti-collision column: 6-inch steel pipe (outer diameter 168 mm) filled with concrete, 1 m above the ground, with a hemisphere on top; yellow paint, two 3-inch-wide black reflective strips.
+ * A circle of concrete feet around the base.
  */
 const buildBollardPost = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 97 + 1),
@@ -285,10 +285,10 @@ const buildBollardPost = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 系缆桩（T 头桩，30 吨级）：方形底板四角四颗地脚螺栓，桩身是往上略收的圆柱，顶上一根横的 T 头，
- * 两头往上翘一点挡缆绳。铸钢，刷黑漆，T 头顶面磨亮露出钢色。
+ * Bottling pile (T-head pile, 30-ton level): There are four anchor bolts at the four corners of the square base plate. The pile body is a slightly tapered cylinder with a horizontal T-head on top.
+ * The two ends are tilted up a little to block the cable. Made of cast steel, painted black, and the top of the T-top is polished to reveal the steel color.
  */
-/** 缆绳套在系缆桩上的地方：桩身 T 头下面一段的高度和半径（下面 lathe 轮廓的 0.12..0.36 一段，往上略收）。 */
+/** The place where the cable is put on the bollard: the height and radius of the section below the T head of the pile body (the 0.12...0.36 section of the lathe profile below, slightly tapered upward). */
 export const BOLLARD_ROPE = { y: 0.3, r: 0.19 };
 
 const buildMooringBollard = (ctx: GameContext, variant: number) => {
@@ -311,7 +311,7 @@ const buildMooringBollard = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 桩身：底下喇叭形张开，往上略收，顶上封口（轮廓从下往上、最后收到轴心，面朝外）
+  // Pile body: flared at the bottom, slightly narrowed upward, and sealed at the top (the outline goes from bottom to top, and finally reaches the axis, facing outward)
   b.add(
     'steel_dark',
     lathe(
@@ -328,7 +328,7 @@ const buildMooringBollard = (ctx: GameContext, variant: number) => {
     WHITE,
     paint,
   );
-  // T 头：一根横着的铸钢粗圆柱压在桩顶，两头外翻成喇叭口挡住缆绳（回转轮廓绕 x 轴）
+  // T head: A horizontal thick cast steel cylinder is pressed on the top of the pile, and the two ends are turned into bell mouths to block the cable (the rotation profile is around the x-axis)
   const horn: P2[] = [
     [0.0, -0.3],
     [0.135, -0.3],
@@ -347,7 +347,7 @@ const buildMooringBollard = (ctx: GameContext, variant: number) => {
     WHITE,
     paint,
   );
-  // 横柱中段被缆绳磨亮的一圈
+  // A circle in the middle of the horizontal column polished by the cable
   b.add(
     'steel_worn',
     pose(cyl(0.112, 0.112, 0.26, 20, true, 1), { p: [0, 0.5, 0], r: [0, 0, Math.PI / 2] }),
@@ -364,7 +364,7 @@ const buildMooringBollard = (ctx: GameContext, variant: number) => {
   return b.build([0.7, 0.6, 0.7], [collider([-0.31, 0, -0.31], [0.31, 0.64, 0.31], 'metal')]);
 };
 
-/** 标志牌下面的附加牌文字（按主标志）。 */
+/** Additional text below the sign (according to the main sign). */
 const SUPPLEMENT: Record<string, string> = {
   no_entry: 'AUTHORISED VEHICLES ONLY',
   hazard_voltage: 'HIGH VOLTAGE · KEEP OUT',
@@ -373,8 +373,8 @@ const SUPPLEMENT: Record<string, string> = {
 };
 
 /**
- * 标志杆：50 mm 方管立柱（四面一排冲孔），600 × 600 的铝标志板，下面一块附加文字牌。
- * 板子用两个抱箍固定在柱上，背面看得到铝板的折边和抱箍。
+ * Sign pole: 50 mm square tube column (punched in one row on all sides), 600 × 600 aluminum sign board, with an additional text plate below.
+ * The board is fixed to the column with two hoops, and the folded edges and hoops of the aluminum plate can be seen on the back.
  */
 const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
   const b = new PropBuilder(ctx, variant * 103 + sign.length),
@@ -387,7 +387,7 @@ const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
       blotchColor: [0.6, 0.48, 0.36] as RGB,
     };
   b.add('steel_galv', pose(box(post, 2.4, post, 0.3), { p: [0, 1.2, -0.031] }), WHITE, galv);
-  // 冲孔：正面一列小方孔（暗色小方块贴在柱面上）
+  // Punching: a row of small square holes on the front (small dark squares are attached to the cylinder)
   for (let k = 0; k < 40; k += 1) {
     b.add(
       'steel_dark',
@@ -402,7 +402,7 @@ const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
     WHITE,
     galv,
   );
-  // 标志板：铝板（正面贴标志，背面铝色），板边折一圈
+  // Sign board: aluminum plate (logo on the front, aluminum color on the back), fold the edge of the board in one circle
   const panel = 0.6,
     py = 1.95;
   b.add('aluminium', pose(bevelBox(panel, panel, 0.012, 0.004), { p: [0, py, 0] }), WHITE, {
@@ -410,7 +410,7 @@ const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
     streaks: 0.3,
   });
   b.decal(sign, panel * 0.96, { p: [0, py, 0.007] });
-  // 附加牌
+  // additional cards
   const text = SUPPLEMENT[sign] ?? 'PORT SECURITY AREA';
   b.add(
     'paint_white',
@@ -424,7 +424,7 @@ const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
     { p: [0, py - panel / 2 - 0.13, 0.006] },
     { color: 'black', font: 'sans', distress: 0.1 },
   );
-  // 抱箍：背面两道 U 形箍绕过立柱
+  // Hoop: Two U-shaped hoops on the back go around the column
   for (const y of [py + 0.2, py - 0.2, py - panel / 2 - 0.13]) {
     b.add(
       'steel_bare',
@@ -447,9 +447,9 @@ const buildSignPost = (ctx: GameContext, sign: string, variant: number) => {
 };
 
 /**
- * 道闸：一端一个机箱（0.36 × 1.0 × 0.32，钢板、黄漆、正面检修门），转轴在 0.95 m 高；
- * 4.6 m 长的铝合金闸杆，红白相间（每段 0.5 m），每 1.5 m 一盏红色指示灯；另一端一个叉形托架接住闸杆。
- * open 0..1：闸杆从水平转到竖直。
+ * Barrier gate: a chassis at one end (0.36 × 1.0 × 0.32, steel plate, yellow paint, front access door), the rotating shaft is 0.95 m high;
+ * 4.6 m long aluminum alloy gate pole, red and white (each section is 0.5 m), with a red indicator light every 1.5 m; a fork bracket at the other end receives the gate pole.
+ * open 0..1: The gate rod moves from horizontal to vertical.
  */
 const buildGateArm = (ctx: GameContext, open: number, variant: number) => {
   const b = new PropBuilder(ctx, variant * 107 + 5),
@@ -466,14 +466,14 @@ const buildGateArm = (ctx: GameContext, open: number, variant: number) => {
       blotchColor: [0.5, 0.4, 0.3] as RGB,
     };
   const cx = x0 + 0.08 + cab.w / 2;
-  // 地脚：一块比机箱大一圈的混凝土墩
+  // Footing: a concrete pier larger than the chassis
   b.add(
     'concrete',
     pose(bevelBox(0.62, 0.08, 0.5, 0.01), { p: [cx, 0.04, 0] }),
     [0.9, 0.88, 0.84],
     { ground: 0.2 },
   );
-  // 机箱：顶盖略大，正面上半截一扇检修门（竖把手），门上方喷 STOP
+  // Chassis: The top cover is slightly larger, there is an access door (vertical handle) on the upper half of the front, and STOP is sprayed on the top of the door.
   b.add(
     'paint_yellow',
     pose(bevelBox(cab.w, cab.h, cab.d, 0.012), { p: [cx, 0.08 + cab.h / 2, 0] }),
@@ -499,7 +499,7 @@ const buildGateArm = (ctx: GameContext, open: number, variant: number) => {
     { ground: 0 },
   );
   b.label('STOP', 0.07, { p: [cx, 0.95, cab.d / 2 + 0.002] }, { color: 'red', distress: 0.25 });
-  // 转轴罩（机箱 +x 侧）
+  // Shaft cover (chassis +x side)
   const hubX = cx + cab.w / 2 + 0.03;
   b.add(
     'steel_dark',
@@ -507,7 +507,7 @@ const buildGateArm = (ctx: GameContext, open: number, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 闸杆：从转轴沿 (cos a, sin a) 伸出，红白段；指示灯沿闸杆的"上方"（垂直于闸杆）
+  // Gate pole: extends from the axis of rotation (cos a, sin a), red and white segments; the indicator light is along the "top" of the gate pole (perpendicular to the gate pole)
   const dir = [Math.cos(a), Math.sin(a)] as const,
     up = [-Math.sin(a), Math.cos(a)] as const,
     start = [hubX, pivotY] as const,
@@ -530,8 +530,8 @@ const buildGateArm = (ctx: GameContext, open: number, variant: number) => {
   for (const t of [1.2, 2.4, 3.6]) {
     b.glow(rod(at(t, 0.04), at(t, 0.065), 0.016, 8), 0xff3020, 4);
   }
-  // 托架：方管立柱，顶上 U 形托口
-  // 托架：圆管立柱，顶上 V 形托口（两块斜板），托口底正好接住闸杆底
+  // Bracket: square tube column, U-shaped bracket on top
+  // Bracket: round tube column, with a V-shaped bracket on top (two inclined plates), and the bottom of the bracket just touches the bottom of the gate rod
   const restX = start[0] + boomL - 0.25,
     cradle = pivotY - 0.04;
   b.add(

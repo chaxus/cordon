@@ -1,6 +1,6 @@
 /**
- * 远景的入口：按关卡建港口远景（world/level-kit.ts），展示场景（?show=backdrop）按名字只建一部分。
- * 地面、海面、雨在 world/ground-setup.ts。
+ * The entrance to the vision: build a port vision according to the level (world/level-kit.ts), and only a part of the display scene (?show=backdrop) according to the name.
+ * Ground, sea, rain in world/ground-setup.ts.
  */
 import type { GameContext } from '../context';
 import { atKey } from '../core/prelude';

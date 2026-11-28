@@ -45,7 +45,7 @@ export const requestWebGpuDevice = async (): Promise<GpuDeviceBundle> => {
   }
   let device: GPUDevice;
   try {
-    // 有就开：逐 pass 的 GPU 计时（gpu-timer.ts）要 timestamp-query；半精度后处理（post.ts）要 shader-f16
+    // Enable when available: per-pass GPU timing (gpu-timer.ts) needs timestamp-query; half-precision post (post.ts) needs shader-f16
     const requiredFeatures: GPUFeatureName[] = [];
     if (adapter.features.has('timestamp-query')) requiredFeatures.push('timestamp-query');
     if (adapter.features.has('shader-f16')) requiredFeatures.push('shader-f16');

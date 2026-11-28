@@ -1,10 +1,10 @@
-// 交替跑分：每轮依次跑每个变体，每个固定机位数 2 秒 rAF，取各轮中位数；同时读 __stats 的 CPU 拆分和命令数。
-// 方法见 docs/performance-roadmap.md。需要本机 Chrome（Playwright 的 channel: 'chrome'）和一个开着的服务器。
+// Alternating benchmarks: each round runs every variant at fixed poses for 2s rAF, median across rounds; also __stats CPU splits and command counts.
+// Method: docs/performance-roadmap.md. Needs local Chrome (Playwright channel: 'chrome') and a running server.
 //
-//   node scripts/bench.mjs                                    # 本地 dev（5174），3 轮，DPR 1
+//   node scripts/bench.mjs                                    # local dev (5174), 3 rounds, DPR 1
 //   node scripts/bench.mjs --uncapped --rounds 5 --dpr 2
 //   node scripts/bench.mjs --variant ours=http://127.0.0.1:5174/?dynres=0 --variant live=https://cordon.chaxus.com/
-//   node scripts/bench.mjs --variant nomsaa=http://127.0.0.1:5174/@0  # @n：进游戏后把 MSAA 设成 n
+//   node scripts/bench.mjs --variant nomsaa=http://127.0.0.1:5174/@0  # @n: set MSAA to n after deploy
 import { chromium } from '@playwright/test';
 
 const args = process.argv.slice(2);
@@ -32,10 +32,10 @@ const scenes = [
   ['shedW', [-2, 0, -19.5, Math.PI / 2]],
   ['shedE', [-2, 0, -19.5, -Math.PI / 2]],
   ['quay', [26, 0, 8, -Math.PI / 2]],
-  // 北侧集装箱堆场的通道里，朝东看（world/levels/berth4-north.ts）
+  // Container yard aisle on the north side, facing east (world/levels/berth4-north.ts)
   ['stacks', [-34, 0, 44, -Math.PI / 2]],
 ];
-// developer features：去掉 timestamp query 的 100 µs 量化（gpu/gpu-timer.ts）
+// developer features: disable 100 µs timestamp-query quantization (gpu/gpu-timer.ts)
 const launchArgs = ['--enable-unsafe-webgpu', '--enable-webgpu-developer-features'];
 if (opt.uncapped) launchArgs.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
 const viewport = opt.dpr > 1 ? { width: 1440, height: 900 } : { width: 1280, height: 720 };
@@ -104,8 +104,8 @@ for (let round = 0; round < opt.rounds; round += 1) {
           push(v.name, `${scene} pipeline changes`, s.pipelineChanges);
           push(v.name, `${scene} writeBuffers`, s.writeBuffers);
         }
-        // 一帧的 GPU 时间（timestamp query 的 span，最近 120 帧；gpu/gpu-timer.ts）。
-        // 逐 pass 的数字在 Apple GPU 上互相重叠、不可加，这里不打印
+        // Per-frame GPU span (timestamp queries, last 120 frames; gpu/gpu-timer.ts).
+        // Per-pass numbers overlap on Apple GPU and are not additive—omitted here
         if (s.gpuMs) {
           push(v.name, `${scene} gpu p50 ms`, s.gpuMs.span.p50);
           push(v.name, `${scene} gpu p95 ms`, s.gpuMs.span.p95);
@@ -125,7 +125,7 @@ const fmt = (x) => (Number.isFinite(x) ? (Math.abs(x) >= 100 ? x.toFixed(0) : x.
 console.log(
   `rounds ${opt.rounds} · DPR ${opt.dpr} · ${opt.uncapped ? 'uncapped' : 'vsync'} · median per variant [min–max of rounds]`,
 );
-// 各轮的最小–最大值一起打出来：两个变体的差小于自己的波动时，结论不成立
+// Print per-round min–max: if variant delta is smaller than its own spread, conclusions are unreliable
 for (const [name, rows] of Object.entries(results)) {
   console.log(`\n${name}`);
   for (const [key, xs] of Object.entries(rows)) {

@@ -4,7 +4,7 @@ import { BoxGeometry, MeshBasicMaterial, PlaneGeometry } from '../../three/binds
 import { attachRig, RigBuilder } from './rig';
 
 describe('RigBuilder', () => {
-  it('骨骼的世界位置是一路父骨骼的偏移加起来', () => {
+  it('bone world position sums parent chain offsets', () => {
     const rig = new RigBuilder();
     rig.bone('root', '', 0, 1, 0);
     rig.bone('arm', 'root', 0.5, 0, 0);
@@ -14,7 +14,7 @@ describe('RigBuilder', () => {
     expect(() => rig.bone('x', 'nope')).toThrow();
   });
 
-  it('零件挂到骨骼的位置上，只蒙那一根骨骼，朝上的面更亮', () => {
+  it('parts attach to bone transforms, single-bone skinning, upward faces brighter', () => {
     const rig = new RigBuilder();
     rig.bone('root', '');
     rig.bone('top', 'root', 0, 2, 0);
@@ -30,12 +30,12 @@ describe('RigBuilder', () => {
       expect(skin.getX(v)).toBe(1);
       expect(weight.getX(v)).toBe(1);
     }
-    // 第一块朝上：0.5 × 1；第二块朝下：0.5 × 0.74
+    // first patch up: 0.5 × 1; second down: 0.5 × 0.74
     expect(color.getX(0)).toBeCloseTo(0.5);
     expect(color.getX(pos.count - 1)).toBeCloseTo(0.5 * 0.74);
   });
 
-  it('按材质槽分组：每个槽一组，按要的次序，空槽不要', () => {
+  it('groups by material slot in requested order; empty slots omitted', () => {
     const rig = new RigBuilder();
     rig.bone('root', '');
     rig.add('metal', 'root', new BoxGeometry(1, 1, 1));
@@ -51,7 +51,7 @@ describe('RigBuilder', () => {
 });
 
 describe('attachRig', () => {
-  it('建出和骨骼定义一样的 Bone 树，网格绑上骨架，按名字找得到骨骼', () => {
+  it('builds matching Bone tree, binds mesh to skeleton, finds bones by name', () => {
     const rig = new RigBuilder();
     rig.bone('root', '');
     rig.bone('body', 'root', 0, 0.5, 0);
@@ -72,7 +72,7 @@ describe('attachRig', () => {
   });
 });
 
-/** 几何体的指纹：各属性数组的字节（FNV-1a）、分组、三角形数。 */
+/** Geometry fingerprint: attribute bytes (FNV-1a), groups, triangle count. */
 const fingerprint = (def: ReturnType<RigBuilder['build']>) => {
   let h = 0x811c9dc5;
   const g = def.geometry;
@@ -92,9 +92,9 @@ const fingerprint = (def: ReturnType<RigBuilder['build']>) => {
   };
 };
 
-describe('敌人模型', () => {
-  // 期望值来自先前的搭建器（9d-4a 换写法时逐字节比过）；模型或搭建器一改，这里就会变：确认是有意改的再更新
-  it('探照机、扑击机建出来的几何体和原来一样', async () => {
+describe('enemy models', () => {
+  // expectations from prior builder (9d-4a byte compare); update snapshot when model/builder changes intentionally
+  it('spotter and lurcher geometry matches baseline', async () => {
     const { buildLurcher, buildSpotter } = await import('../weapon/enemy-models');
     const spotter = buildSpotter(),
       lurcher = buildLurcher();

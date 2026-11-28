@@ -1,10 +1,10 @@
 /**
- * 开火的名额：同一时刻只让少数几个敌人打玩家，其余的在找位置、等机会。
- * 一群敌人同时开火，玩家来不及反应，难度就失控了；名额让火力一波一波地来，两种敌人轮流（tuning.ts 的 TOKENS）。
+ * Fire tokens: only a few enemies shoot at once; others reposition or wait.
+ * Simultaneous full-squad fire is unreadable; tokens stagger volleys and alternate types (TOKENS in tuning.ts).
  */
 import { TOKENS } from './tuning';
 
-/** 拿名额的敌人：种类、手里有没有名额。 */
+/** Token holder: enemy type and whether it holds a token. */
 export interface TokenHolder {
   type: string;
   hasToken: boolean;
@@ -14,18 +14,18 @@ export const createTokens = (living: () => number, now: () => number) => {
   let held = 0,
     lastGiven = -Infinity,
     lastType = '';
-  // 每种敌人最近一次想要名额（没拿到）是什么时候
+  // Last time each type wanted a token but did not get one
   const wanted: Record<string, number> = {};
 
   return {
-    /** 要一个名额：拿到了返回 true（已经拿着的也是 true）。 */
+    /** Request a token: true if granted (already holding counts as true). */
     request(e: TokenHolder): boolean {
       if (e.hasToken) return true;
       const t = now(),
         cap = living() > TOKENS.crowdAbove ? TOKENS.crowdMax : TOKENS.max,
         since = t - lastGiven,
         other = e.type === 'spotter' ? 'lurcher' : 'spotter',
-        // 同一种刚拿过，另一种也在等：让给另一种
+        // Same type just fired and the other type is waiting — yield
         yieldTurn =
           lastType === e.type &&
           t - (wanted[other] ?? -Infinity) < TOKENS.alternateWindow &&
@@ -40,7 +40,7 @@ export const createTokens = (living: () => number, now: () => number) => {
       e.hasToken = true;
       return true;
     },
-    /** 还回名额（打完一轮、看不见玩家、死了）。 */
+    /** Return token (burst done, lost sight, death). */
     release(e: TokenHolder) {
       if (!e.hasToken) return;
       e.hasToken = false;

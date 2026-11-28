@@ -1,5 +1,5 @@
 /**
- * 能开能推的设备：叉车、前装式垃圾箱、工具车。
+ * Equipment that can be driven and pushed: forklifts, front-loading garbage bins, tool carts.
  */
 import type { BufferGeometry } from '../../three/binds';
 import type { GameContext } from '../../context';
@@ -26,7 +26,7 @@ const WHITE: RGB = [1, 1, 1];
 const seedOf = (opts: PropOpts, n: number) => Math.abs(opts.seed ?? 0) % n;
 
 /**
- * 充气轮胎（中心在原点，轴沿 z）：外径 d、宽 w，胎面横纹，轮辋和轮毂螺母。
+ * Pneumatic tire (center at origin, axis along z): outer diameter d, width w, tread pattern, rim and hub nut.
  */
 const wheel = (
   b: PropBuilder,
@@ -54,7 +54,7 @@ const wheel = (
     blotch: 0.4,
     blotchColor: [0.7, 0.65, 0.58],
   });
-  // 胎面横纹：一圈短横条
+  // Tread stripes: a circle of short horizontal strips
   for (let k = 0; k < 18; k += 1) {
     const a = (k / 18) * Math.PI * 2;
     b.add(
@@ -69,7 +69,7 @@ const wheel = (
       },
     );
   }
-  // 轮辋：两面的盘
+  // Rim: a two-sided disc
   for (const s of [-1, 1]) {
     b.add(
       'paint_white',
@@ -90,10 +90,10 @@ const wheel = (
 };
 
 /**
- * 叉车（2.5 吨级平衡重式、液化气）：轴距 1.6 m，前轮 7.00-12（外径 0.67 m）、后轮 6.00-9（0.54 m），车宽 1.15 m。
- * 车身黄漆，后面一大块圆角配重（上面黄黑斜纹）、配重上横放一个液化气瓶；驾驶位一个座椅、方向盘、仪表；
- * 顶上护顶架（四根立柱、格栅顶棚、黄色警示灯）；前面门架（两根外槽钢立柱、内门架、链条），货叉架和挡货架、两根 L 形货叉。
- * 货叉朝 +x，最前端到 x = 1.7。forksUp 0..1：货叉架升起 0..1.8 m（内门架跟着升一半）。
+ * Forklift (2.5-ton counterweight type, liquefied gas): wheelbase 1.6 m, front wheel 7.00-12 (outer diameter 0.67 m), rear wheel 6.00-9 (0.54 m), vehicle width 1.15 m.
+ * The body is painted yellow, with a large rounded counterweight at the back (yellow and black diagonal stripes on the top), a liquefied gas bottle placed horizontally on the counterweight; a seat, steering wheel, and instruments for the driver's seat;
+ * Top roof guard frame (four columns, grille roof, yellow warning light); front mast (two outer channel steel columns, inner mast, chain), fork rack and rack, and two L-shaped forks.
+ * The forks are facing +x, with the front end to x = 1.7. forksUp 0..1: The forks are raised by 0..1.8 m (the inner mast is raised by half).
  */
 const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
   const b = new PropBuilder(ctx, variant * 139 + 5),
@@ -110,12 +110,12 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     rear = -1.27,
     lift = forksUp * 1.8,
     cols: Collider[] = [];
-  // 轮子
+  // wheel
   for (const s of [-1, 1]) {
     wheel(b, [front, 0.335, s * (W / 2 - 0.09)], 0.67, 0.17, [1.0, 0.85, 0.2]);
     wheel(b, [rear, 0.27, s * (W / 2 - 0.08)], 0.54, 0.14, [1.0, 0.85, 0.2]);
   }
-  // 车身：底盘和两侧护板（侧面轮廓挤出），中间驾驶舱地板
+  // Body: Chassis and side fenders (side profile extrusions), center cockpit floor
   const side: P2[] = [
     [-1.45, 0.25],
     [0.55, 0.25],
@@ -127,7 +127,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     [-1.45, 1.1],
   ];
   b.add('paint_yellow', pose(slab(side, W - 0.36, 0.02), {}), WHITE, yellow);
-  // 轮拱：两侧挡泥罩
+  // Wheel arches: mudguards on both sides
   for (const s of [-1, 1]) {
     b.add(
       'paint_yellow',
@@ -136,8 +136,8 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
       yellow,
     );
   }
-  // 配重：后部一大块圆角铸铁，上面喷黄黑斜纹
-  // 后轮顶在 y 0.54，配重在 y 0.6 以上整宽，下面只有车身宽，让出两侧轮拱
+  // Counterweight: A large piece of cast iron with rounded corners at the rear, sprayed with yellow and black twill
+  // The rear wheel top is at y 0.54, the counterweight is the entire width above y 0.6, and the bottom is only the width of the body, leaving room for the wheel arches on both sides
   const cw: P2[] = [];
   for (let k = 0; k <= 8; k += 1) {
     const a = Math.PI / 2 + (k / 8) * Math.PI;
@@ -162,7 +162,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     ground: 0,
     streaks: 0.4,
   });
-  // 液化气瓶：横放在配重上方的托架里，轴沿 z
+  // Liquefied gas cylinder: placed horizontally in the bracket above the counterweight, with the axis along the z
   b.add(
     'paint_white',
     pose(
@@ -191,11 +191,11 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 两个鞍座立在车身顶面（y 1.1），托着气瓶底（y 1.295）
+  // Two saddles stand on the top of the car body (y 1.1), supporting the bottom of the cylinder (y 1.295)
   for (const z of [-0.3, 0.3]) {
     b.add('steel_dark', pose(box(0.28, 0.195, 0.04, 1), { p: [-1.22, 1.1975, z] }), WHITE, steel);
   }
-  // 驾驶位：座椅、方向盘、仪表台
+  // Driving position: seat, steering wheel, instrument panel
   b.add('polymer_black', pose(bevelBox(0.48, 0.1, 0.5, 0.03), { p: [-0.75, 1.15, 0] }), WHITE, {
     ground: 0,
   });
@@ -212,7 +212,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     yellow,
   );
   b.add('steel_dark', rod([0.25, 1.3, 0], [0.08, 1.48, 0], 0.025, 8), WHITE, steel);
-  // 方向盘：盘面垂直于转向柱（柱子朝 −x 上方斜 0.76 rad），盘圈、轮毂、三根辐条
+  // Steering wheel: the disk surface is perpendicular to the steering column (the column is inclined 0.76 rad upward toward −x), disk rim, hub, and three spokes
   const tilt = 0.76,
     wc: [number, number, number] = [0.06, 1.5, 0],
     u: [number, number, number] = [Math.cos(tilt), Math.sin(tilt), 0];
@@ -233,8 +233,8 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     ];
     b.add('polymer_black', rod(wc, end, 0.008, 5), WHITE, { ground: 0 });
   }
-  // 护顶架：四根立柱、顶框和格栅
-  // 立柱立在车身两侧护板上（护板在 z ±0.395），往里收一点
+  // Overhead guard: four columns, top frame and grille
+  // The pillars stand on the fenders on both sides of the vehicle body (the fenders are at z ±0.395) and are retracted a little inward.
   const gTop = 2.12,
     postZ = 0.37,
     posts: [number, number][] = [
@@ -265,7 +265,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
       steel,
     );
   }
-  // 警示灯：护顶架左后角一个黑底座，上面琥珀色灯罩（发光），顶上一个黑盖
+  // Warning light: a black base at the rear left corner of the overhead guard, an amber lampshade (luminous), and a black cover on top
   const bx = -0.635,
     bz = -0.25;
   b.add(
@@ -281,7 +281,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 前大灯
+  // headlight
   for (const s of [-1, 1]) {
     b.add(
       'steel_dark',
@@ -291,7 +291,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     );
     b.glow(pose(box(0.004, 0.06, 0.08, 1), { p: [0.517, 1.95, s * postZ] }), 0xfff4e0, 3);
   }
-  // 门架：外门架两根槽钢（固定），内门架升一半，货叉架升全程
+  // Mast: Two channel steels on the outer mast (fixed), the inner mast is raised half way, and the fork frame is raised the whole way.
   const mastX = 0.62,
     mastH = 2.05;
   for (const s of [-1, 1]) {
@@ -309,7 +309,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
       [0.9, 0.9, 0.9],
       steel,
     );
-    // 链条：内门架顶上的链轮往下挂到货叉架
+    // Chains: sprockets atop inner mast down to fork carriage
     b.add(
       'steel_bare',
       rod(
@@ -325,7 +325,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
   for (const y of [0.3, 1.2, 2.25]) {
     b.add('steel_dark', pose(box(0.06, 0.07, 0.8, 1), { p: [mastX, y, 0] }), WHITE, steel);
   }
-  // 货叉架和挡货架
+  // Fork racks and racks
   const carX = mastX + 0.15,
     carY = 0.1 + lift;
   b.add(
@@ -348,7 +348,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     WHITE,
     steel,
   );
-  // 货叉：L 形（竖段贴货叉架，水平段 0.9 m 长、0.1 宽、0.045 厚）
+  // Fork: L-shaped (the vertical section is attached to the fork frame, the horizontal section is 0.9 m long, 0.1 wide, and 0.045 thick)
   const forkEnd = 1.7;
   for (const s of [-1, 1]) {
     const z = s * 0.28;
@@ -379,7 +379,7 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
     { p: [-0.5, 0.85, W / 2 - 0.17] },
     { color: 'black', distress: 0.35 },
   );
-  // 碰撞：车身和配重一块；气瓶；门架和货叉架；货叉；护顶架顶棚和四根立柱
+  // Collision: body and counterweight; gas cylinder; mast and fork frame; fork; overhead guard roof and four columns
   cols.push(collider([-1.7, 0, -W / 2], [0.6, 1.1, W / 2], 'metal'));
   cols.push(collider([-1.38, 1.1, -0.43], [-1.06, 1.61, 0.43], 'metal'));
   cols.push(
@@ -400,8 +400,8 @@ const buildForklift = (ctx: GameContext, forksUp: number, variant: number) => {
 };
 
 /**
- * 前装式垃圾箱（3 立方码，宽 1.85 m）：钢板箱体，前面往外斜、后面竖直，两侧各一道加强筋和一个叉车插套，
- * 上面两片塑料翻盖（有一片可能掀开搭在后面），四个万向脚轮；侧面喷编号和物业名。
+ * Front-loading garbage bin (3 cubic yards, 1.85 m wide): steel plate box, with the front sloping outward and the rear vertical, with a reinforcement rib and a forklift socket on each side.
+ * There are two plastic flaps on the top (one can be opened and placed on the back), four swivel casters; the serial number and property name are sprayed on the side.
  */
 const buildDumpster = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 149 + 2),
@@ -421,7 +421,7 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
       ['paint_grey', [0.95, 0.95, 0.95]],
     ],
     [paintMat, tint] = colors[variant % colors.length]!;
-  // 箱体侧面轮廓（z 是前后，前 +z 往外斜），沿 x 挤出
+  // Side profile of the cabinet (z is front and rear, front +z is slanted outward), extruded along x
   const profile: P2[] = [
     [-0.45, caster],
     [0.38, caster],
@@ -429,7 +429,7 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
     [-0.47, caster + H],
   ];
   b.add(paintMat, pose(slab(profile, L, 0.015), { r: [0, -Math.PI / 2, 0] }), tint, paint);
-  // 顶边一圈翻边、两侧加强筋和叉车插套
+  // A circle of flanging on the top edge, reinforcement ribs on both sides and forklift inserts
   b.add(
     paintMat,
     pose(bevelBox(L + 0.04, 0.05, 1.04, 0.008), { p: [0, caster + H, 0.03] }),
@@ -450,7 +450,7 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
       paint,
     );
   }
-  // 前后面三道横向加强筋（压在斜面 / 竖面上），四个角柱
+  // Three transverse reinforcing ribs at the front and rear (pressed on the slope/vertical surface), four corner posts
   for (const t of [0.18, 0.5, 0.82]) {
     const y = caster + H * t,
       zf = 0.38 + 0.15 * t;
@@ -480,8 +480,8 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 盖子：两片，后边一根通长铰链（y hy、z hz），盖子都绕铰链转。关着平放在翻边上；变体 1 的左片
-  // 掀过头 112°，靠在后面
+  // Lid: two pieces, with a full-length hinge at the back (y hy, z hz), and the lid rotates around the hinge. Closed and laid flat on flange; left piece of variation 1
+  // Turn your head 112° and lean back
   const hy = caster + H + 0.04,
     hz = -0.5,
     lidLen = 1.04,
@@ -506,7 +506,7 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 脚轮
+  // casters
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const x = sx * (L / 2 - 0.12),
@@ -535,7 +535,7 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
     { color: 'white', distress: 0.45 },
   );
   if (variant % 2 === 0) {
-    // 涂鸦在竖直的后面，下面两道加强筋之间
+    // The graffiti is behind the vertical one, between the two stiffeners below.
     b.decal('graffiti_tag', 0.28, {
       p: [0.25, caster + H * 0.34, -0.461],
       r: [0, Math.PI, 0],
@@ -545,15 +545,15 @@ const buildDumpster = (ctx: GameContext, variant: number) => {
     collider([-L / 2 - 0.13, 0, -0.5], [L / 2 + 0.13, caster + H + 0.06, 0.55], 'metal'),
   ];
   if (variant % 3 === 1) {
-    // 掀开的左片
+    // opened left piece
     cols.push(collider([-L / 2, hy, -0.72], [0, hy + 0.49, hz], 'metal'));
   }
   return b.build([L + 0.26, 1.35, 1.1], cols);
 };
 
 /**
- * 工具车（滚动工具柜，宽 0.68 m）：红色钢柜，七个抽屉（越往下越深），下沿一条铝拉手；顶上一块黑橡胶垫和一圈护边，
- * 侧面一根推把；四个 125 mm 脚轮（前两个带刹车）。左侧面一把锁（锁全部抽屉）和一张贴纸。
+ * Tool trolley (rolling tool cabinet, 0.68 m wide): red steel cabinet, seven drawers (the deeper they go down), an aluminum handle along the lower edge; a black rubber pad and a ring of edge protection on the top.
+ * One push handle on the side; four 125 mm casters (the first two have brakes). On the left side is a lock (to lock all drawers) and a sticker.
  */
 const buildToolboxCart = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 151 + 8),
@@ -574,7 +574,7 @@ const buildToolboxCart = (ctx: GameContext, variant: number) => {
     ],
     [mat, tint] = colors[variant % 2]!;
   b.add(mat, pose(bevelBox(W, bodyH, D, 0.01), { p: [0, caster + bodyH / 2, 0] }), tint, red);
-  // 抽屉：高度从上往下 0.06, 0.06, 0.08, 0.08, 0.12, 0.14, 0.16
+  // Drawer: height from top to bottom 0.06, 0.06, 0.08, 0.08, 0.12, 0.14, 0.16
   const heights = [0.06, 0.06, 0.08, 0.08, 0.12, 0.14, 0.16];
   let y = caster + bodyH - 0.02;
   for (const h of heights) {
@@ -587,13 +587,13 @@ const buildToolboxCart = (ctx: GameContext, variant: number) => {
     );
     b.add(
       'aluminium',
-      // 拉手是抽屉下沿一条铝型材
+      // The handle is an aluminum profile along the lower edge of the drawer
       pose(box(W - 0.12, 0.014, 0.018, 1), { p: [0, y + 0.012, D / 2 + 0.021] }),
       WHITE,
       { ground: 0 },
     );
   }
-  // 顶垫和护边
+  // Head pads and edge guards
   b.add(
     'rubber',
     pose(box(W - 0.02, 0.012, D - 0.02, 1), { p: [0, caster + bodyH + 0.006, 0] }),
@@ -608,7 +608,7 @@ const buildToolboxCart = (ctx: GameContext, variant: number) => {
       red,
     );
   }
-  // 推把：右侧两根短立杆加一根横杆
+  // Push handle: two short vertical poles on the right plus a horizontal pole
   for (const z of [-0.18, 0.18]) {
     b.add(
       'steel_bare',
@@ -628,7 +628,7 @@ const buildToolboxCart = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 脚轮
+  // casters
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const x = sx * (W / 2 - 0.07),

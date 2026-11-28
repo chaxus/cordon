@@ -1,8 +1,8 @@
 /**
- * 港口远景的零件（world/harbour-skyline.ts 摆放）：邻近泊位的岸桥、堆场的箱区和轮胎吊、高杆灯，
- * 停在泊位上和锚地里的几种船，防波堤和堤头灯塔，对岸的油罐、炼油塔、火炬、烟囱，城里的楼，海上的风机。
- * 都在一两百米以外，只做轮廓和灯：几十米外看得出的结构（腿、梁、拉杆、船楼、箱子的颜色）有，细小的零件没有。
- * ground 参数是零件立着的地面高。
+ * Parts of the port vision (displayed by world/harbour-skyline.ts): quay crane adjacent to the berth, container area and tire crane in the yard, high pole lights,
+ * There are several types of ships moored at berths and anchorages, breakwaters and lighthouses, oil tanks, refinery towers, torches, chimneys on the other side, buildings in the city, and wind turbines on the sea.
+ * They are all one or two hundred meters away, only the outlines and lights are made: there are structures that can be seen from dozens of meters away (the color of legs, beams, tie rods, ship buildings, boxes), but there are no small parts.
+ * The ground parameter is the height of the ground on which the part stands.
  */
 import {
   bevelBox,
@@ -18,14 +18,14 @@ import {
 import type { BufferGeometry } from '../three/binds';
 import type { Lamps } from './lamps';
 
-/** 远景不做贴地暗、少做旧：太远看不出来。 */
+/** The distant view should not be dark and aged: it will not be visible if it is too far away. */
 const FAR = { ground: 0, streaks: 0.15 };
 const WHITE: RGB = [0.9, 0.9, 0.88];
 const YELLOW: RGB = [1, 0.9, 0.7];
-/** 白漆（风机）、混凝土（防波堤、灯塔底座）的颜色。 */
+/** Color of white paint (fans), concrete (breakwater, lighthouse base). */
 const PAINT_WHITE: RGB = [0.92, 0.92, 0.92];
 const CONCRETE: RGB = [0.7, 0.68, 0.64];
-/** 航空障碍灯（红闪）、照明（暖白常亮）、锚灯（白常亮）。 */
+/** Aviation obstruction light (red flashing), lighting (warm white steady on), anchor light (white steady on). */
 const RED_FLASH = [8, 0.3, 0.15];
 const WARM = [5, 4.2, 3];
 const ANCHOR_LIGHT = [5, 5, 4.6];
@@ -33,8 +33,8 @@ const ANCHOR_LIGHT = [5, 5, 4.6];
 const add = (b: PropBuilder, mat: string, geo: BufferGeometry, color: RGB) =>
   b.add(mat, geo, color, FAR);
 /**
- * 一个灯（小方块，在灯批次里按时间亮灭）。远景的灯在几百米外：边长按 1–4 m 给（火炬的火最大），
- * 小于一个像素的灯会一闪一闪。
+ * A light (a small square that turns on and off according to time in a batch of lights). The light of the distant view is a few hundred meters away: the side length is given by 1–4 m (the fire of the torch is the largest),
+ * Lights smaller than one pixel will flash on and off.
  */
 const lamp = (
   lamps: Lamps,
@@ -45,7 +45,7 @@ const lamp = (
   phase = 0,
   lit = 0.5,
 ) => lamps.add(pose(box(size, size, size, Infinity), { p }), color, period, phase, lit);
-/** 一圈障碍灯：在 y 高处、半径 r 的筒身外面四盏（四个方向都看得到）。 */
+/** A circle of obstacle lights: four lights outside the barrel at height y and radius r (visible in all four directions). */
 const lampRing = (lamps: Lamps, x: number, y: number, z: number, r: number) => {
   for (let k = 0; k < 4; k += 1) {
     const a = (k * Math.PI) / 2;
@@ -61,7 +61,7 @@ const lampRing = (lamps: Lamps, x: number, y: number, z: number, r: number) => {
   }
 };
 
-/** 邻近泊位的一台岸桥：在哪（z），轨道（陆侧、海侧的 x），漆，臂架是不是仰着（停着）。 */
+/** A quay crane adjacent to the berth: where (z), track (x on land side, sea side), paint, whether the boom is tilted up (parked). */
 export interface TerminalCrane {
   z: number;
   rails: readonly [number, number];
@@ -70,7 +70,7 @@ export interface TerminalCrane {
 }
 const CRANE_TOP = 33;
 
-/** 岸桥的门架：四条腿（从地面起）、门架横梁、下横梁、主梁、机房、A 形架。返回 A 形架顶。 */
+/** The gantry of the quay crane: four legs (from the ground), gantry beam, lower beam, main beam, machine room, A-frame. Return to top of A-frame. */
 const craneFrame = (b: PropBuilder, c: TerminalCrane, ground: number): V3 => {
   const [land, sea] = c.rails,
     legZ = 9,
@@ -103,8 +103,8 @@ const craneFrame = (b: PropBuilder, c: TerminalCrane, ground: number): V3 => {
 };
 
 /**
- * 岸桥（远处的）：门架、臂架（放平作业，或者仰起停着）、前后拉杆；塔顶和臂架头红闪的障碍灯；
- * 作业的那几台臂架下一排照明灯、梁上停着小车。
+ * Quayside bridge (distant): mast, boom (flat operation, or raised and parked), front and rear pull rods; red flashing obstacle lights on the top of the tower and the boom head;
+ * There are rows of lights under the working jibs and small cars parked on the beams.
  */
 export const terminalCrane = (b: PropBuilder, lamps: Lamps, c: TerminalCrane, ground: number) => {
   const apex = craneFrame(b, c, ground),
@@ -145,7 +145,7 @@ export const terminalCrane = (b: PropBuilder, lamps: Lamps, c: TerminalCrane, gr
   lamp(lamps, [tip[0], tip[1] + 1, z], RED_FLASH, 1.2, 1.5, 0, 0.3);
 };
 
-/** 箱子的颜色：各家船公司常见的那几种，都偏旧（瓦楞钢板的贴图本身很亮，颜色要压暗）。 */
+/** The color of the box: the ones commonly seen by various shipping companies, all of which are older (the texture of the corrugated steel plate itself is very bright, and the color should be darkened). */
 const BOX_COLORS: RGB[] = [
   [0.22, 0.05, 0.035],
   [0.035, 0.09, 0.16],
@@ -158,9 +158,9 @@ const BOX_COLORS: RGB[] = [
 ];
 const boxColor = (b: PropBuilder) => BOX_COLORS[Math.floor(b.rand() * BOX_COLORS.length)]!;
 
-/** 船头收尖那一段占船长的比例。 */
+/** The portion of the bow that ends at the tip accounts for the proportion of the length of the ship. */
 const BOW = 0.18;
-/** 船的平面轮廓（船中线沿局部 +x，船头在 +x）：方尾、平行中体，船头一段收尖。 */
+/** Plane outline of the ship (partially +x along the centerline, bow at +x): square stern, parallel midbody, and a tapered bow section. */
 const hullPlan = (len: number, beam: number) => {
   const h = beam / 2,
     bow = len * BOW;
@@ -175,23 +175,23 @@ const hullPlan = (len: number, beam: number) => {
   ] as const;
 };
 
-/** 一条船在世界里的摆放：p 是船中在水线的位置，heading 是船头朝向（绕 y，0 时船头朝 +z）。 */
+/** The placement of a ship in the world: p is the position of the center of the ship on the waterline, and heading is the direction of the ship's bow (around y, when 0, the bow of the ship faces +z). */
 export interface ShipPose {
   p: V3;
   heading: number;
 }
-/** 船的局部坐标（x 沿船长，y 朝上，z 横向）到世界的转角：局部 +x 转到船头朝向。 */
+/** The ship's local coordinates (x along the length, y up, z crosswise) to the world's corner: local +x goes to the bow direction. */
 const turn = (at: ShipPose) => at.heading - Math.PI / 2;
-/** 把船的局部几何摆到世界里。 */
+/** Place the local geometry of the ship into the world. */
 const place = (geo: BufferGeometry, at: ShipPose) => pose(geo, { p: at.p, r: [0, turn(at), 0] });
-/** 船上一个局部点在世界里的位置（和 place 同一个转法：绕 y 转 turn(at)）。 */
+/** The position of a local point on the ship in the world (same rotation method as place: turn around y turn(at)). */
 const toWorld = (at: ShipPose, lx: number, ly: number, lz: number): V3 => {
   const c = Math.cos(turn(at)),
     s = Math.sin(turn(at));
   return [at.p[0] + lx * c + lz * s, at.p[1] + ly, at.p[2] - lx * s + lz * c];
 };
 
-/** 船体：水线以上露出来的一段红色船底（压载）和船壳。 */
+/** Hull: A section of the red bottom (ballast) and hull exposed above the waterline. */
 const hull = (
   b: PropBuilder,
   at: ShipPose,
@@ -208,8 +208,8 @@ const hull = (
 };
 
 /**
- * 船楼：几层白色的楼，顶上驾驶台两侧伸出桥楼翼，后面一根烟囱；前脸和后脸亮着几扇窗
- * （靠泊的船后脸朝着码头那头，也看得到）。x 是船楼中心沿船长的位置。
+ * Ship building: several floors of white building, with bridge wings protruding from both sides of the bridge on the top, and a chimney at the back; there are several windows on the front and back faces.
+ * (It can also be seen from the back of the docked ship facing towards the pier). x is the position of the center of the ship's building along the length of the ship's length.
  */
 const house = (
   b: PropBuilder,
@@ -247,7 +247,7 @@ const house = (
         if (b.rand() < 0.5) lamp(lamps, toWorld(at, x + fx, deck + 1.6 + k * 2.8, lz), WARM, 1);
 };
 
-/** 锚泊的船的两盏锚灯：船头一盏高的、船尾一盏低的（白色环照灯），各立在一根灯杆顶上。 */
+/** Two anchor lights for an anchored ship: a high one at the bow and a low one at the stern (white all-round light), each standing on top of a light pole. */
 const anchorLights = (b: PropBuilder, lamps: Lamps, at: ShipPose, len: number, deck: number) => {
   for (const [lx, h] of [
     [len / 2 - 4, 7],
@@ -258,7 +258,7 @@ const anchorLights = (b: PropBuilder, lamps: Lamps, at: ShipPose, len: number, d
   }
 };
 
-/** 甲板上的箱子：每个舱位（12.2 m 一个箱位，舱位之间 0.6 m）一排，横向分几段颜色、层数有高有低。 */
+/** Boxes on the deck: each cabin (12.2 m per box, 0.6 m between cabins) in a row, divided into several sections of color horizontally, and the number of layers may be high or low. */
 const deckStacks = (
   b: PropBuilder,
   at: ShipPose,
@@ -287,14 +287,14 @@ const deckStacks = (
     }
 };
 
-/** 船的尺寸，和是不是在锚地（锚地的船亮锚灯）。 */
+/** The size of the boat, and whether it is at the anchorage (the boat at the anchorage lights the anchor light). */
 export interface ShipSize {
   len: number;
   beam: number;
   anchored: boolean;
 }
 
-/** 集装箱船：长船身，满甲板的箱子（到船头收尖处为止），船楼在后部。 */
+/** Container ship: long hull, a deck full of boxes (to the tip of the bow), and the ship's building at the rear. */
 export const containerShip = (
   b: PropBuilder,
   lamps: Lamps,
@@ -309,7 +309,7 @@ export const containerShip = (
   if (s.anchored) anchorLights(b, lamps, at, s.len, deck);
 };
 
-/** 散货船：一排六个舱盖，舱盖之间三台甲板吊（立柱和斜吊臂），船楼在船尾。 */
+/** Bulk carrier: six hatch covers in a row, three deck cranes (uprights and inclined booms) between the hatch covers, and the ship building is at the stern. */
 export const bulkCarrier = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: ShipSize) => {
   const deck = 7,
     span = s.len * 0.66,
@@ -343,7 +343,7 @@ export const bulkCarrier = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: ShipS
   if (s.anchored) anchorLights(b, lamps, at, s.len, deck);
 };
 
-/** 油轮：低平的甲板，中线一条管廊，船中一组集管和软管吊，船楼在船尾。 */
+/** Oil tanker: low flat deck, a pipe corridor in the center line, a set of headers and hose cranes in the middle of the ship, and the ship building at the stern. */
 export const tanker = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: ShipSize) => {
   const deck = 6,
     pipe: RGB = [0.55, 0.6, 0.58];
@@ -365,7 +365,7 @@ export const tanker = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: ShipSize) 
   if (s.anchored) anchorLights(b, lamps, at, s.len, deck);
 };
 
-/** 杂货船：三个舱口，前后两根桅杆带吊杆，船楼在船中偏后。 */
+/** General cargo ship: three hatches, two masts at the front and rear with booms, and the building is in the middle and aft of the ship. */
 export const generalCargo = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: ShipSize) => {
   const deck = 5.5;
   hull(b, at, s.len, s.beam, deck, [0.16, 0.24, 0.18]);
@@ -385,7 +385,7 @@ export const generalCargo = (b: PropBuilder, lamps: Lamps, at: ShipPose, s: Ship
   if (s.anchored) anchorLights(b, lamps, at, s.len, deck);
 };
 
-/** 堆场的一个箱区：沿 z 的几列箱子，每列分几段（颜色、层数不同），坐在地面上；一台轮胎吊骑在箱区上。 */
+/** A box area in the yard: several rows of boxes along z, each column divided into several sections (different colors and number of layers), sitting on the ground; a tire crane rides on the box area. */
 export const yardBlock = (
   b: PropBuilder,
   x0: number,
@@ -421,7 +421,7 @@ export const yardBlock = (
   }
 };
 
-/** 高杆灯：一根 35 m 的杆，顶上一圈灯盘。 */
+/** High pole lamp: A 35 m pole with a light panel on top. */
 export const lightMast = (b: PropBuilder, lamps: Lamps, x: number, z: number, ground: number) => {
   add(b, 'steel_galv', pose(cyl(0.35, 0.6, 35, 8, false, 1), { p: [x, ground + 17.5, z] }), WHITE);
   add(b, 'steel_galv', pose(cyl(2.2, 2.2, 0.4, 10, false, 1), { p: [x, ground + 35, z] }), WHITE);
@@ -431,12 +431,12 @@ export const lightMast = (b: PropBuilder, lamps: Lamps, x: number, z: number, gr
   }
 };
 
-/** 防波堤的横断面：底宽 28 m、顶宽 8 m，堤顶比海面高 4.5 m，坡度 3:4。 */
+/** The cross-section of the breakwater is: bottom width 28 m, top width 8 m, the top of the breakwater is 4.5 m higher than the sea surface, and the slope is 3:4. */
 const MOLE = { foot: 14, crest: 4, top: 4.5, bottom: -3 };
 
 /**
- * 防波堤的一段（沿 z，从 z0 到 z1）：抛石斜坡的堤身，堤顶靠海（+x）那边的挡浪墙（离堤头 head 12 m 停住，
- * 给灯塔留地方），两侧斜坡上一堆堆消浪块（贴着坡面、露出水面的那一段摆）。
+ * A section of the breakwater (along z, from z0 to z1): the body of the riprap slope, the breakwater wall on the sea side (+x) of the top of the breakwater (stopped 12 m from the head of the breakwater,
+ * Leave room for the lighthouse), and there are piles of wave-absorbing blocks on the slopes on both sides (the section that is close to the slope and exposed to the water).
  */
 export const breakwater = (
   b: PropBuilder,
@@ -484,7 +484,7 @@ export const breakwater = (
     }
 };
 
-/** 堤头灯塔：坐在堤顶上的白色圆塔（上半截刷红或绿，入港左手红、右手绿），一圈走台，灯笼间，灯每 4 s 闪一下。 */
+/** Dike Head Lighthouse: A white round tower sitting on the top of the embankment (the upper half is painted red or green, the left hand is red when entering the harbor, the right hand is green), a circle of walkways, and between lanterns, the lights flash every 4 seconds. */
 export const lighthouse = (
   b: PropBuilder,
   lamps: Lamps,
@@ -508,7 +508,7 @@ export const lighthouse = (
   add(b, 'steel_dark', tower(1.9, 1.9, base + 1.4 + h, base + 1.6 + h), [1, 1, 1]);
   add(b, 'glass', tower(0.9, 0.9, base + 1.6 + h, base + 3.2 + h), [1, 1, 1]);
   add(b, 'steel_dark', tower(1.1, 0.1, base + 3.2 + h, base + 4.1 + h), [1, 1, 1]);
-  // 灯在灯笼间的玻璃里面（方块的半对角线 0.85 < 玻璃半径 0.9）
+  // The lamp is inside the glass of the lantern room (block half diagonal 0.85 < glass radius 0.9)
   lamp(
     lamps,
     [x, base + 2.4 + h, z],
@@ -520,7 +520,7 @@ export const lighthouse = (
   );
 };
 
-/** 油罐：圆柱罐身，顶上一个按 1:8 坡度收的锥顶。 */
+/** Oil tank: a cylindrical tank body with a conical top with a slope of 1:8. */
 export const tank = (
   b: PropBuilder,
   x: number,
@@ -544,7 +544,7 @@ export const tank = (
   );
 };
 
-/** 炼油装置：几根高低不一的塔，一条管廊。 */
+/** Refining unit: several towers of different heights and a pipe gallery. */
 export const refinery = (b: PropBuilder, x: number, z: number, ground: number) => {
   for (const [dx, dz, r, h] of [
     [0, 0, 2.2, 42],
@@ -566,7 +566,7 @@ export const refinery = (b: PropBuilder, x: number, z: number, ground: number) =
   );
 };
 
-/** 火炬塔：细高的塔，顶上一团火（灯批次里快速明灭，看着像在跳）；塔身半高处一圈红灯。 */
+/** Torch Tower: A thin and tall tower with a fire on the top (the lights turn on and off quickly in batches and look like they are dancing); a circle of red lights is halfway up the tower. */
 export const flareStack = (b: PropBuilder, lamps: Lamps, x: number, z: number, ground: number) => {
   const h = 85;
   add(
@@ -581,8 +581,8 @@ export const flareStack = (b: PropBuilder, lamps: Lamps, x: number, z: number, g
 };
 
 /**
- * 高烟囱：按高度分成每段约 15 m 的红白相间的漆带（单数段，上下两头是红的），往上收细。
- * 障碍灯：顶上一盏；往下按高度均分成每层不超过 45 m 的几层，每层筒身外面一圈四盏。
+ * High chimney: divided into red and white painted strips of about 15 m each according to height (odd numbered sections, the upper and lower ends are red), tapering upward.
+ * Obstacle lights: one on the top; divided downwards into several layers with each layer not exceeding 45 m according to height, with four lights in a circle around the outside of the barrel of each layer.
  */
 export const chimney = (
   b: PropBuilder,
@@ -611,7 +611,7 @@ export const chimney = (
     lampRing(lamps, x, ground + (h * k) / levels, z, radius((h * k) / levels));
 };
 
-/** 城里的一栋楼：深色的楼体，朝北（+z）、朝东（+x）两面零星亮着的窗（按楼层、开间随机亮）。 */
+/** A building in the city: a dark-colored building with sporadically lit windows facing north (+z) and east (+x) (randomly lit by floor and bay). */
 export const building = (
   b: PropBuilder,
   lamps: Lamps,
@@ -636,7 +636,7 @@ export const building = (
   }
 };
 
-/** 风机的塔筒和机舱（不转的部分）；机舱顶红色障碍灯（同一片风场同步闪）。返回轮毂的位置。 */
+/** The tower and nacelle of the wind turbine (the non-rotating part); the red obstruction light on the nacelle roof (synchronized flashing in the same wind field). Returns the position of the wheel hub. */
 export const turbineTower = (
   b: PropBuilder,
   lamps: Lamps,
@@ -667,7 +667,7 @@ export const turbineTower = (
   return [x - 4.2, sea + 3 + h + 2, z];
 };
 
-/** 风机的转子（轮毂罩尖头朝西对着码头、三片叶片；原点在轮毂中心，转轴沿 x）。叶片长 60 m。 */
+/** The rotor of the wind turbine (hub cap tip facing west towards the pier, three blades; origin at the center of the hub, axis of rotation along x). The blades are 60 m long. */
 export const turbineRotor = (b: PropBuilder) => {
   add(
     b,

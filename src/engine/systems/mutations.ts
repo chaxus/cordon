@@ -1,6 +1,6 @@
 /**
- * 任务变异卡（参照 Deep Rock Galactic 的"警告 / 异常"）：开了设置里的"变异"后，每局抽 1–2 张警告、0–1 张异常。
- * 每张都提高分数倍率。这里只有抽卡、倍率和分数这些纯逻辑；各卡的效果在 game.ts / pickups.ts / audio.ts 里按 id 生效。
+ * Mission mutation cards (cf. Deep Rock Galactic warnings / anomalies): with Mutations enabled in settings, each run draws 1–2 warnings and 0–1 anomaly.
+ * Each raises the score multiplier. Pure draw/multiplier/score logic lives here; per-card gameplay is applied in game.ts / pickups.ts / audio.ts by id.
  */
 
 export type MutationId = 'swarm' | 'patrol' | 'downpour' | 'glass' | 'scarce';
@@ -9,26 +9,26 @@ export type MutationKind = 'warning' | 'anomaly';
 export type MutationDef = {
   readonly id: MutationId;
   readonly kind: MutationKind;
-  /** 加到分数倍率上的值。 */
+  /** Added to the score multiplier. */
   readonly bonus: number;
 };
 
 export const MUTATIONS: readonly MutationDef[] = [
-  // 鸥机群：增援里的鸥机翻倍，每只血少四成
+  // Seagull swarm: double seagulls in reinforcements, each at −40% HP
   { id: 'swarm', kind: 'warning', bonus: 0.25 },
-  // 港务长巡逻：开局多一队两只精英犬机，血多六成
+  // Harbormaster patrol: extra elite hound pair at start, +60% HP
   { id: 'patrol', kind: 'warning', bonus: 0.3 },
-  // 暴雨：雨下到最大，敌人的脚步声只剩三分之一
+  // Downpour: max rain, enemy footsteps at one-third volume
   { id: 'downpour', kind: 'warning', bonus: 0.2 },
-  // 玻璃大炮：生命上限 60，枪的伤害 ×1.4
+  // Glass cannon: 60 HP cap, ×1.4 gun damage
   { id: 'glass', kind: 'anomaly', bonus: 0.35 },
-  // 补给短缺：开局备弹减半，拾取物给的翻倍
+  // Scarce supplies: half starting ammo, double pickup grants
   { id: 'scarce', kind: 'anomaly', bonus: 0.3 },
 ];
 
 const byId = new Map(MUTATIONS.map((m) => [m.id, m]));
 
-/** 抽卡：1–2 张警告、0–1 张异常，至少一张；同一个随机数序列结果相同。 */
+/** Draw 1–2 warnings and 0–1 anomaly (always at least one card); deterministic for a given RNG sequence. */
 export const drawMutations = (rand: () => number): MutationId[] => {
   const pick = (kind: MutationKind, count: number): MutationId[] => {
     const pool = MUTATIONS.filter((m) => m.kind === kind).map((m) => m.id);
@@ -42,7 +42,7 @@ export const drawMutations = (rand: () => number): MutationId[] => {
   return [...pick('warning', rand() < 0.4 ? 1 : 2), ...pick('anomaly', rand() < 0.5 ? 1 : 0)];
 };
 
-/** `?mutations=swarm,glass` 这种调试参数：认得的留下、去重，警告最多 2 张、异常最多 1 张。 */
+/** Debug `?mutations=swarm,glass`: keep known ids, dedupe, max 2 warnings and 1 anomaly. */
 export const parseMutations = (raw: string | undefined | null): MutationId[] => {
   if (!raw) return [];
   const out: MutationId[] = [];
@@ -64,8 +64,8 @@ export const mutationMultiplier = (ids: readonly MutationId[]): number =>
 export const mutationKind = (id: MutationId): MutationKind => byId.get(id)?.kind ?? 'warning';
 
 /**
- * 分数：四项评级（0–4）之和 ×150，加上 600 s 以内每快 1 s 记 1 分，再乘变异倍率。
- * 满分基础 3000（四项全 S、瞬间通关）。
+ * Score: sum of four grades (0–4) ×150, plus 1 point per second under 600 s, times mutation multiplier.
+ * Perfect base 3000 (all S tiers, instant clear).
  */
 export const runScore = (gradeSum: number, time: number, multiplier: number): number =>
   Math.round((gradeSum * 150 + Math.max(0, 600 - time)) * multiplier);

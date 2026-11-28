@@ -24,12 +24,12 @@ describe('run facts', () => {
     events.emit(GameEvents.WeaponFire);
     mode = 'semi';
     events.emit(GameEvents.WeaponFire);
-    // 按了近战但没打中，接着用枪打死：不算近战击杀
+    // Melee pressed but miss, then gun kill — not a melee kill
     events.emit(GameEvents.WeaponMelee);
     t = 0.3;
     events.emit(GameEvents.EnemyKilled, { enemy: { type: 'lurcher' } });
     events.emit(GameEvents.PlayerHitEnemy, { killed: true });
-    // 近战打中并打死
+    // Melee hit that killed
     events.emit(GameEvents.EnemyKilled, { enemy: { type: 'lurcher' } });
     events.emit(GameEvents.PlayerHitEnemy, { killed: true, melee: true });
     for (const at of [10, 12, 14.5]) {
