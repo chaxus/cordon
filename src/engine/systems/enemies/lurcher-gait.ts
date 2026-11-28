@@ -1,18 +1,18 @@
 /**
- * 扑击机的步态和腿 IK（敌人 AI 9d-1）。。
+ * Irk (enemy AI 9d-1).
  *
- * 步态：一个相位时钟带着四条腿走对角小跑（左前和右后一组、右前和左后一组，差半个周期）。
- * - 每条腿在一个周期里先撑地 duty、再摆动 1 − duty。走得慢撑地久，四条腿有一段时间同时着地；跑起来 duty 降到一半。
- * - 步频按速度和步长定。转身也算速度：原地转身也要倒腾脚。
- * - 落脚点用 Raibert 的办法：摆完那一刻髋的中立位置，再往前放半个撑地时长 × 速度。这样撑地的中间正好在髋下面，走得稳。
- *   摆动的前 70% 里，落点跟着身体的速度和转向一直更新，急转、急停时脚跟得上。
- * - 摆动的水平轨迹用最小加加速度曲线（10s³ − 15s⁴ + 6s⁵，起止的速度和加速度都是 0），高度是 16s²(1 − s)² 的鼓包。
- * - 停下来以后，脚还没回到中立位置就慢慢倒腾到位；到位了、又正好四条腿都撑地，时钟就停下。
+ * Step: A phase clock runs diagonally with four legs (front left and back right, front right and back left, half-cycle).
+ * - Every leg starts with a chuty, then swings 1-duty. Long walk, four legs on the ground for Pensioners; Also running down to half.
+ * - Step speed and step length delegate. Turning around is speed: Otherwise turning in the same direction.
+ * - Step-by-step with Raibert: take that moment's neutral position and put half a length x speed Besides. It's right under the hip.
+ *   70% of the front of the swing, the drop point follows the speed and turn of the body and keeps it up, turning and Norming.
+ * - The swinging horizontal trajectory uses a minimum acceleration curve (10s3 - 15s4 + 6s5, both velocity and acceleration 0), and the height is 16s2 (1 - s)2 drum pack.
+ * - After the stop, the foot was slowly 159 feet before returning to neutral position; the clock stopped when it was in place and on the right four legs.
  *
- * 机身姿态：用四只脚的高度在机身坐标里拟合一个平面（最小二乘），平面的坡度就是俯仰和横滚，跟着地形走。
+ * Body posture: A plane (minimum 2 times) is designed at four foot heights in the coordinates of the fuselage, and the slope of the plane is a tip and roll, following the terrain.
  *
- * 腿 IK：髋外展（绕前后轴）→ 大腿 → 小腿，三个关节，解析解，推导写在 solveLeg 里。
- * 伸到最直之前留一段软限位，膝盖不会在伸直的一瞬间"啪"地弹一下。
+ * Legs IK: hip outreach (back and forth) thighs, thighs, three joints, decomposition, extrapolation in Solveleg.
+ * Keep a soft limit until it's as straight as possible, and the knee won't snap in a straight flash.
  */
 
 interface Vec {
@@ -21,7 +21,7 @@ interface Vec {
   z: number;
 }
 
-/** 腿的尺寸（weapon/enemy-models.ts 的 LURCHER_DIMS 就是这个形状）。 */
+/** The size of the leg (LURCHER DIMS, the shape of the leg).*/
 export interface LegDims {
   hipX: number;
   hipY: number;
@@ -40,24 +40,24 @@ export interface LegAngles {
   abd: number;
   hip: number;
   knee: number;
-  /** 髋到脚的距离占两节腿长之和的比例（伸得多直）。 */
+  /** The distance between the hips and feet is the proportion of the sum of the legs (too straight).*/
   reach: number;
 }
 
-/** 软限位：伸到 SOFT_REACH 以上，按指数慢慢逼近最长，永远够不到完全伸直。 */
+/** Soft limit: Reached above SOFT REACH, slowly reaching the longest by index, and never reaching full straightness.*/
 const SOFT_REACH = 0.94,
   FULL_REACH = 0.999;
 
 /**
- * 三关节腿的解析 IK。(tx, ty, tz) 是脚相对外展关节的位置（机身坐标：x 向 side 那一侧为正、y 向上、z 向前），
- * side 是 ±1，l0 是外展关节到大腿根的横向距离，upper / lower 是两节腿长。
+ * Three joint leg resolution IK. (tx, ty, tz) is the position of the leg relative to the outreach joint (coordinate: x to side, positive, y up, z forward),
+ * Side is ±1, l0 is the horizontal distance between the outreach joint and the leg root 172/lower is two leg lengths.
  *
- * 推导（骨骼的变换：外展绕 z 转 abd，再沿 x 平移 side·l0，大腿绕 x 转 hip，小腿在大腿末端绕 x 转 knee）：
- * - 绕 x 的转动不改 x 分量，所以把目标绕 z 转回 −abd 以后，x 分量必须正好是 side·l0。设目标在 xy 平面里的
- *   长度是 r、方向角是 φ，则 r·cos(φ − abd) = side·l0，abd = φ ± acos(side·l0 / r)；取让腿朝下（转回后 y 为负）的那个，
- *   abd = φ + acos(side·l0 / r)，转回后 y = −√(r² − l0²)。
- * - 剩下 yz 平面里的两节连杆够 (y, z)：距离 d，余弦定理给 cos(knee) = (d² − upper² − lower²) / (2·upper·lower)，
- *   膝盖往后弯取负的那个角；大腿的角是"目标在 yz 里的方向角"减去"大腿 + 小腿在 knee 下的方向角"。
+ * Propulsion (bones transformation: outreach around z spin abd, then horizontally along x Measures l0, thighs around x turn hip, calve at end of thigh x turn knee):
+ * - The rotation around the x does not change the x-weight, so the x-size must be exactly the side-l-0 after the z-abd turn around. Set target in xy plane
+ *   The length is r, and the angle is y, so r cos (φ  introduces − abd) = side l0, abd Industry = side ± acos (side AND l0 / r); the one that takes the leg down (after turning y negative),
+ *   abd = φ acos (side l0/r), then y = √ (r2-l02).
+ * - The remaining yz plane is full of two bars (y, z): d, the cos (knee) = (d2 - upper2 - lower2) / (2upper lower),
+ *   The angle to which the knee bends back; the angle of the thigh is "the angle of the target in yz" minus/47 "the angle of the thigh + the calve below knee".
  */
 export const solveLeg = (
   out: LegAngles,
@@ -86,7 +86,7 @@ export const solveLeg = (
       Math.max(-1, (d * d - upper * upper - lower * lower) / (2 * upper * lower)),
     ),
     knee = -Math.acos(cosKnee),
-    // 大腿 + 小腿（knee 下）在 yz 里的向量：(−upper − lower·cos k, −lower·sin k)
+    // Vector in yz (-upper - lower cos k,-lower - sin k)
     chainY = -upper - lower * Math.cos(knee),
     chainZ = -lower * Math.sin(knee),
     hip = Math.atan2(z, y) - Math.atan2(chainZ, chainY);
@@ -97,7 +97,7 @@ export const solveLeg = (
   return out;
 };
 
-/** 正运动学：给定三个角，脚相对外展关节在哪（机身坐标）。solveLeg 的反函数，测试用。 */
+/** Habitology: Three angles are given, where are the relative outreach joints (coordinates). Inverse of SolveLeg, test.*/
 export const legFoot = (
   angles: LegAngles,
   side: number,
@@ -105,7 +105,7 @@ export const legFoot = (
   upper: number,
   lower: number,
 ): Vec => {
-  // 小腿末端在大腿坐标里，再转进外展坐标，再转进机身坐标
+  // The end of the leg is in the thigh coordinates, then the outreach coordinates, then the fuselage coordinates.
   const kc = Math.cos(angles.knee),
     ks = Math.sin(angles.knee),
     ly = -upper - lower * kc,
@@ -120,39 +120,39 @@ export const legFoot = (
   return { x: x * ac - y * as, y: x * as + y * ac, z };
 };
 
-/** 步态的数。时间是秒、长度是米、速度是米每秒。 */
+/** The number of Concerned steps. Time is seconds Concerned length is rice*/
 export const GAIT = {
-  /** 每条腿的相位偏移（FL、FR、RL、RR）：对角两条一组，两组差半个周期。 */
+  /** Diverse diagonal dichotomy (FL, FR, RL, RR): two pairs of diagonals, two half-cycles.*/
   offsets: [0, 0.5, 0.5, 0],
   /**
-   * 撑地占的比例：慢走 slow，速度到 fastAt 以上是 fast。fast 小于一半是带腾空的小跑：跑快时摆腿的时间长一些，
-   * 脚的速度不至于快到一帧甩出去半米（4.5 m/s 稳定跑时一帧约 0.24 m）。
+   * Slow, speed to pastAt above. #Fast less Every little run with empty legs #
+   * The foot is not as fast as half a metre (approximately 0.24 m at 4.5 m/s steady run).
    */
   duty: { slow: 0.7, fast: 0.4, fastAt: 4 },
-  /** 一步的长度：base + perSpeed × 速度，最长 max。 */
+  /** length of step: base + perspeed x speed, maximum max.*/
   stride: { base: 0.35, perSpeed: 0.13, max: 0.95 },
-  /** 步频（每秒几个周期）的上下限。腿短（两节约 0.7 m），跑到 4.5 m/s 要将近 5 Hz 才跟得上。 */
+  /** The upper and lower limits of step Utilities (number of cycles per second). Short legs (0.7 m) running to 4.5 m/s requires close to 5 Hz to keep up.*/
   freq: { min: 1.3, max: 6 },
-  /** 原地转身按多大的半径折算成速度。 */
+  /** The in situ turn is converted to speed by the large radius.*/
   turnRadius: 0.5,
-  /** 抬脚的高度：base + perSpeed × 速度，最高 max。 */
+  /** Lift height: base + perspeed x speed, maximum max.*/
   lift: { base: 0.05, perSpeed: 0.022, max: 0.14 },
-  /** 停下时脚离中立位置多近算站稳了。 */
+  /** When you stop, your feet are close to neutral positions.*/
   settle: 0.03,
-  /** 低于这个折算速度算停着。 */
+  /** Less than this rate of conversion stops.*/
   still: 0.1,
-  /** 摆动的前多少还在更新落点；落点每秒最多挪 retargetSpeed 米（速度突变时摆到一半的脚不跟着跳）。 */
+  /** The swing skipped up to the new drop point; the drop point moved up to a maximum of retargetSpeed rice per second (half feet do not jump at speed OCHA).*/
   retarget: 0.7,
   retargetSpeed: 8,
-  /** 小跑时机身每步上下颠多少（米，速度到 2 m/s 时到满）。 */
+  /** How many times do you have to go up and down every retains?*/
   bob: 0.012,
-  /** 跑起来机身压低多少（米每 m/s，最多 max）：膝盖保持弯着，看着是蓄着力在跑，不是踩高跷。 */
+  /** Run down the body (m/s, max at most): Keep your knees bent and look like you're running hard, not stepping high.*/
   crouch: { perSpeed: 0.016, max: 0.07 },
-  /** Raibert 往前放的那一截最多多长：步子大时不让脚伸到腿够不着的地方。 */
+  /** Raibert put up that line as long as he could: he kept his feet out of his leg when he was big.*/
   maxLead: 0.22,
 } as const;
 
-/** 机身这一帧在世界里的运动。 */
+/** The airframe is a worldwide movement.*/
 export interface BodyMotion {
   x: number;
   y: number;
@@ -164,7 +164,7 @@ export interface BodyMotion {
 }
 
 export interface GaitFoot {
-  /** 脚现在在世界里的位置（撑地时不动）。 */
+  /** The foot is now in the world.*/
   p: Vec;
   from: Vec;
   to: Vec;
@@ -173,7 +173,7 @@ export interface GaitFoot {
 export interface GaitState {
   phase: number;
   swinging: boolean[];
-  /** 摆动中的腿摆了多少（0..1）、这一步要摆多久（s，抬脚那一刻定下，之后速度怎么变都按它摆完）。 */
+  /** How many feet (0.1 in swing, how long does it take to move? (s, at the moment when the foot is lifted, the speed will be done with it).*/
   swingS: number[];
   swingDur: number[];
 }
@@ -185,7 +185,7 @@ export const createGait = (): GaitState => ({
   swingDur: [0.2, 0.2, 0.2, 0.2],
 });
 
-/** 第 leg 条腿的中立落脚点：机身在 (x, z)、朝向 yaw 时，脚该站的地方（只算水平）。 */
+/** The neutral foot point of the leg: the body is (x, z), the foot of the station is (almost horizontal) when heading towards yaw.*/
 export const neutralFoot = (
   out: Vec,
   leg: number,
@@ -207,7 +207,7 @@ const minimumJerk = (s: number) => s * s * s * (10 + s * (-15 + 6 * s));
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const scratch: Vec = { x: 0, y: 0, z: 0 };
 
-/** 这一刻的折算速度、撑地比例和步频（每帧调，写进同一个对象）。 */
+/** The rate of conversion, the ratio of support and the pace of the moment (per frame, in the same object).*/
 const pace = { eff: 0, duty: 0, freq: 0 };
 const cadence = (speed: number, yawRate: number) => {
   const eff = speed + Math.abs(yawRate) * GAIT.turnRadius,
@@ -218,13 +218,13 @@ const cadence = (speed: number, yawRate: number) => {
   return pace;
 };
 
-/** 相位从 from 走到 to（可能绕过 1）时有没有越过 mark。 */
+/** Has the phase crossed mark as it moves from to to.*/
 const crossed = (from: number, to: number, mark: number) =>
   to >= from ? from < mark && to >= mark : from < mark || to >= mark;
 
 /**
- * 推进一帧步态：移动摆动中的脚、在该抬脚的时候抬、该落的时候落。ground(x, z, 参考高度) 给地面高度。
- * 返回这一帧落地的腿（第 i 位是第 i 条腿）。
+ * (b) Propulsion of a frame of step: moving the moving feet, lifting the feet, falling when the feet are lifted. Ground (x, z, reference height) to ground height.
+ * returns the leg of this frame (i position is i leg).
  */
 export const stepGait = (
   gait: GaitState,
@@ -247,7 +247,7 @@ export const stepGait = (
       settled = Math.hypot(foot.p.x - scratch.x, foot.p.z - scratch.z) < GAIT.settle;
       allStance &&= (gait.phase + GAIT.offsets[leg]!) % 1 < duty;
     }
-    // 站稳了、而且四条腿都在撑地的那一段：不再倒腾
+    // The one where you stand and you have four legs on the ground: no more.
     if (settled && allStance) return 0;
   }
   const before = gait.phase;
@@ -258,7 +258,7 @@ export const stepGait = (
   for (let leg = 0; leg < 4; leg += 1) {
     const foot = feet[leg]!,
       offset = GAIT.offsets[leg]!;
-    // 相位刚越过撑地比例的那一帧抬脚；这一步摆多久此刻定下，之后按它摆完，速度突变也不会让脚瞬移
+    // The phase just passed the stretch of the stretch enacts; how long does this step AUTHORATE, and then it ends, and the mutation of the speed doesn't allow the foot to move.
     if (!gait.swinging[leg] && crossed((before + offset) % 1, (gait.phase + offset) % 1, duty)) {
       gait.swinging[leg] = true;
       gait.swingS[leg] = 0;
@@ -292,7 +292,7 @@ export const stepGait = (
         moveZ = wantZ - foot.to.z,
         move = Math.hypot(moveX, moveZ),
         step = GAIT.retargetSpeed * dt,
-        // 抬脚那一帧直接定落点（脚还在起点，不会跳）；之后的改动才限速
+        // The frame on which the foot is lifted establishes a direct landing point (the foot is still at the starting point and does not jump); later changes are limited in speed
         k = fresh || move <= step ? 1 : step / move;
       foot.to.x += moveX * k;
       foot.to.z += moveZ * k;
@@ -315,9 +315,9 @@ export const stepGait = (
 };
 
 /**
- * 机身该有的姿态：四只脚的高度在机身坐标（横向 side、前后 fore）里拟合平面 h = a + bs·side + bf·fore（最小二乘），
- * 前面高 → 抬头（俯仰为负），左边高 → 往右倒（横滚为正，和 rig 的转动方向一致）；height 是平面在机身中心的高度。
- * 坡度最多 maxSlope 弧度。写进 out（每帧每台都调，不新建对象）。
+ * The position of the fuselage: the four-legged height is proposed to be in the fuselage coordinates (horizontal side, fore) h = a + bs.side + bf fore (minimal two times)
+ * Up ahead high heads (overside negative), up left highs and down to the right; height is the height of the plane at the centre.
+ * A maximum of maxSlope radians. Write out (almost change per frame, no new object).
  */
 export interface Attitude {
   pitch: number;
@@ -334,7 +334,7 @@ export const supportAttitude = (
 ): Attitude => {
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
-  // 法方程：Σ[1 u v]ᵀ[1 u v]·[a bs bf] = Σ[1 u v]ᵀh
+  // French equation: th [1 u v] T[1 u v] [a bs bf] = th
   let n = 0,
     su = 0,
     sv = 0,
@@ -360,7 +360,7 @@ export const supportAttitude = (
     suh += u * h;
     svh += v * h;
   }
-  // 去掉均值以后解 2×2
+  // Remove average Policies 2x2
   const mu = su / n,
     mv = sv / n,
     mh = sh / n,

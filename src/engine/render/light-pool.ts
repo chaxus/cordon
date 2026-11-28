@@ -1,8 +1,8 @@
 /**
- * 短暂的点光源池（迁移前的 render/index.ts 有这个，WebGPU 版漏了）：
- * - flash：枪口火光、榴弹之类一闪就灭的光，按时长线性变暗；
- * - acquire：借一盏一直亮着的（爆炸火光、敌人的枪口），用完 release。
- * 灯一直挂在场景里；强度为 0 时 render/extract.ts 不收集，不占点光名额（上限 16）。
+ * Ephemeral point-light pool (legacy render/index.ts had this; WebGPU port initially missed it):
+ * - flash: muzzle flashes, grenades—one-shot lights that linearly dim by TTL;
+ * - acquire: borrow a held light (explosion flash, enemy muzzle), release when done.
+ * Lights stay in the scene; at intensity 0 extract.ts does not collect them (16 point-light cap).
  */
 
 export type PoolLight = {
@@ -34,7 +34,7 @@ export const createLightPool = (lights: readonly PoolLight[]) => {
       distance = 10,
       duration = 0.06,
     ): void {
-      // 空闲的先用；都忙就顶掉快灭的那盏（借走的不顶）
+      // Prefer idle slots; if all busy, steal the dimmest non-held flash
       const slot =
         slots.find((s) => !s.busy) ?? slots.filter((s) => !s.held).sort((a, b) => a.ttl - b.ttl)[0];
       if (!slot) return;

@@ -1,10 +1,10 @@
 /**
- * 岸桥吊机（ship-to-shore gantry crane）的钢结构，以及几台吊机的组装。
- * 尺寸、颜色见 quay-crane-kit.ts；机房、小车、司机室、楼梯、爬梯、拖令、灯在 quay-crane-parts.ts，吊具在 quay-crane-spreader.ts。
+ * The steel structure of the ship-to-shore gantry crane and the assembly of several cranes.
+ * For dimensions and colors, see quay-crane-kit.ts; for machine rooms, trolleys, driver's cabs, stairs, ladders, trolleys, lights, see quay-crane-parts.ts, and for spreaders, see quay-crane-spreader.ts.
  *
- * 这里是：四条门腿和腿下的行走台车（双轮缘车轮压在钢轨上），门架横梁、下横梁和侧面的交叉斜撑，两根斜底箱形主梁连着臂架
- * （梁侧一道道加劲肋，梁顶是小车轨道，梁底下的横梁），A 形塔架和前后拉杆（都落在走道外面的挑架耳板上：
- * 走道从腿和梁之间穿过，小车从两对塔腿之间过），主梁两侧的走道、托架和栏杆，编号，碰撞，吊机占的范围。
+ * Here are: four door legs and the traveling trolley under the legs (double rim wheels pressed on the rails), the mast beam, lower beam and side cross diagonal braces, two sloping bottom box-shaped main beams connected to the boom
+ * (There are stiffening ribs on the side of the beam, the top of the beam is the trolley track, and the beam under the beam), the A-shaped tower and the front and rear tie rods (all fall on the overhang ear plate outside the walkway:
+ * The walkway passes between the legs and the beam, and the trolley passes between the two pairs of tower legs), the walkways, brackets and railings on both sides of the main beam, numbers, collisions, and the range occupied by the crane.
  */
 import type { GameContext } from '../context';
 import { PropBuilder, bevelBox, box, cyl, pose, rod, slab, type V3 } from '../props/kit';
@@ -51,14 +51,14 @@ const dark = (b: PropBuilder, geo: BufferGeometry, wear: object = LOW) =>
 const yellow = (b: PropBuilder, geo: BufferGeometry) => b.add('paint_yellow', geo, YELLOW, LOW);
 const galv = (b: PropBuilder, geo: BufferGeometry) => b.add('steel_galv', geo, GALV, CLEAN);
 
-/** 大车车轮：直径 0.8 m 的双轮缘车轮，踏面宽 0.16 m（压在宽约 0.12 m 的起重机钢轨上，两边各留 2 cm）。 */
+/** Cart wheels: Double-rimmed wheels with a diameter of 0.8 m and a tread width of 0.16 m (pressed on crane rails about 0.12 m wide, leaving 2 cm on each side). */
 const WHEEL = { r: 0.4, tread: 0.16, flange: 0.03, flangeT: 0.025 };
-/** 自己带轨道的吊机，钢轨从吊机中心往两头各铺多远。 */
+/** For a crane with its own rails, the rails should be laid as far as possible from the center of the crane to both ends. */
 const OWN_RAIL_HALF = CRANE.legZ + 6;
 const ACROSS_X = { r: [0, 0, Math.PI / 2] as V3 };
 const ALONG_Z = { r: [Math.PI / 2, 0, 0] as V3 };
 
-/** 一个台车：车架、两只双轮缘车轮、一台驱动电机；车架顶顶着平衡梁。 */
+/** A trolley: frame, two double-rimmed wheels, and a driving motor; the frame is supported on a balance beam. */
 const bogie = (b: PropBuilder, x: number, z: number) => {
   const axle = CRANE.railTop + WHEEL.r,
     top = LEG_FOOT - 0.5,
@@ -88,7 +88,7 @@ const bogie = (b: PropBuilder, x: number, z: number) => {
   );
 };
 
-/** 行走机构在吊机一头的缓冲器（橡胶头、警示牌）和锚定销（竖销插进码头的锚定坑）。 */
+/** The traveling mechanism is a buffer (rubber head, warning sign) and anchor pin (vertical pin inserted into the anchor pit of the dock) at one end of the crane. */
 const endStop = (b: PropBuilder, x: number, z: number, outer: number) => {
   const y = LEG_FOOT - 0.75;
   yellow(b, pose(box(0.55, 0.45, 0.4, Infinity), { p: [x, y, z + outer * 3.4] }));
@@ -116,8 +116,8 @@ const endStop = (b: PropBuilder, x: number, z: number, outer: number) => {
 };
 
 /**
- * 一条门腿脚下的行走机构：平衡梁压着两个台车（铰销连着），平衡梁顶就是门腿脚。
- * outer 是这条腿在吊机哪一头（+1 / −1）：吊机两头各有缓冲器和锚定销。
+ * The walking mechanism at the foot of a door leg: the balance beam presses two trolleys (connected by hinge pins), and the top of the balance beam is the door leg.
+ * outer is which end of the crane the leg is on (+1 / −1): there are buffers and anchor pins at each end of the crane.
  */
 const traveller = (b: PropBuilder, x: number, z: number, outer: number) => {
   yellow(b, pose(bevelBox(0.7, 0.5, 6.4, 0.04), { p: [x, LEG_FOOT - 0.25, z] }));
@@ -134,7 +134,7 @@ const traveller = (b: PropBuilder, x: number, z: number, outer: number) => {
   endStop(b, x, z, outer);
 };
 
-/** 门腿：平衡梁上往上收的方锥台；底下 2.5 m 黄黑警示套（按腿的收分做），四面各一道竖向加劲肋（贴着面、凸出 0.12 m）。 */
+/** Door legs: square frustum that retracts upward on the balance beam; 2.5 m yellow and black warning sleeves at the bottom (made according to the retracted points of the legs), and one vertical stiffener on each side (close to the surface and protruding 0.12 m). */
 const legs = (b: PropBuilder, zc: number) => {
   const { land, sea, legZ, leg } = CRANE,
     h = leg.topY - LEG_FOOT,
@@ -160,7 +160,7 @@ const legs = (b: PropBuilder, zc: number) => {
           y,
           z + dz * (legWidth(y) / 2 + rib / 2),
         ];
-        // 竖杆的 w 沿 x、d 沿 z（beam 的约定）：x 面上的肋往 x 凸出，z 面上的往 z 凸出
+        // The w of the vertical rod is along x, d and z (beam convention): the ribs on the x surface protrude toward x, and the ribs on the z surface protrude toward z.
         paint(b, beam(at(LEG_FOOT + 2.6), at(leg.topY - 0.2), dx ? rib : 0.05, dx ? 0.05 : rib));
       }
       traveller(b, x, z, s);
@@ -168,7 +168,7 @@ const legs = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 门架：同侧两腿顶上的门架横梁，陆侧和海侧腿之间的下横梁和顶横梁，侧面（沿 x）的交叉斜撑。 */
+/** Mast: Mast beams on top of the legs on the same side, lower and top beams between the landside and seaside legs, cross braces on the sides (along the x). */
 const portal = (b: PropBuilder, zc: number) => {
   const { land, sea, legZ, leg, portalH, lowTieY } = CRANE,
     top = leg.topY + portalH / 2;
@@ -183,7 +183,7 @@ const portal = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 一根主梁（连臂架）的侧面轮廓：顶面平，梁底在铰点以外斜着往上收；轮廓上每 3 m 一个点，做旧有顶点可画。 */
+/** The side profile of a main beam (joint arm): the top surface is flat, and the bottom of the beam is inclined upward beyond the hinge point; there is a point every 3 m on the profile, and there are vertices that can be drawn when old. */
 const girderOutline = () => {
   const { back, tip } = CRANE.girder,
     xs: number[] = [];
@@ -195,7 +195,7 @@ const girderOutline = () => {
   ];
 };
 
-/** 一根主梁：斜底箱形梁，臂架铰（两块耳板夹一根销），梁侧每 3 m 一道加劲肋，梁顶一条小车轨道。 */
+/** One main beam: a box beam with an inclined bottom, a boom hinge (a pin clamped between two ear plates), a stiffening rib every 3 m on the side of the beam, and a trolley track on the top of the beam. */
 const girder = (b: PropBuilder, z: number) => {
   const { w, back, hinge, tip } = CRANE.girder;
   paint(b, pose(slab(girderOutline(), w, 0.01), { p: [0, 0, z] }));
@@ -231,14 +231,14 @@ const girder = (b: PropBuilder, z: number) => {
   );
 };
 
-/** 两根主梁之间、贴着梁底的横梁（每 6 m 一道）。 */
+/** Cross beam between two main beams and against the bottom of the beam (one every 6 m). */
 const crossBeams = (b: PropBuilder, zc: number) => {
   const { back, tip, z } = CRANE.girder;
   for (let x = back + 1; x < tip; x += 6)
     paint(b, pose(box(0.5, 0.5, 2 * z, Infinity), { p: [x, girderBottom(x) + 0.25, zc] }));
 };
 
-/** 走道底下从主梁侧面挑出来的挑架，顶上一块耳板；梁底比挑架高的地方（臂架头）一块竖板贴着梁侧接上去。 */
+/** The overhang protruding from the side of the main beam under the walkway is topped with an ear plate; where the bottom of the beam is higher than the overhang (the jib head), a vertical plate is connected to the side of the beam. */
 const outrigger = (b: PropBuilder, x: number, zc: number, s: number) => {
   const top = WALK_Y - 0.03,
     z0 = zc + s * GIRDER_OUT,
@@ -254,7 +254,7 @@ const outrigger = (b: PropBuilder, x: number, zc: number, s: number) => {
   paint(b, pose(box(1.3, 0.6, 1.1, Infinity), { p: [x, LUG_Y, zc + s * LUG_Z] }));
 };
 
-/** A 形塔架：前后两对斜腿从挑架耳板升到塔顶，前腿之间（小车净空以上）交叉斜撑，腰上一道纵向横杆；顶上横梁、平台、测风仪。 */
+/** A-shaped tower: two pairs of front and rear diagonal legs rise from the cantilever ear plate to the top of the tower, cross diagonal braces between the front legs (above the carriage clearance), a longitudinal crossbar on the waist; top crossbar, platform, wind meter. */
 const apexFrame = (b: PropBuilder, zc: number) => {
   const { front, back, x, y, z } = CRANE.apex,
     top = (s: number): V3 => [x, y, zc + s * z],
@@ -264,7 +264,7 @@ const apexFrame = (b: PropBuilder, zc: number) => {
       from[2] + (zc + s * z - from[2]) * t,
     ],
     foot = (fx: number, s: number): V3 => [fx, LUG_Y, zc + s * LUG_Z],
-    // 斜撑从轨面以上 3.5 m 起：小车车架顶在轨面以上约 1.8 m
+    // The diagonal brace starts from 3.5 m above the rail surface: the top of the trolley frame is about 1.8 m above the rail surface.
     braceT = (GIRDER_TOP + 3.5 - LUG_Y) / (y - LUG_Y);
   for (const s of [-1, 1]) {
     outrigger(b, front, zc, s);
@@ -288,7 +288,7 @@ const apexFrame = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 拉杆：塔顶到臂架两处（前拉杆）、到后伸端（后拉杆，从机房外面过），都落在挑架耳板上，每根中间一个连接板。 */
+/** Tie rods: From the top of the tower to the boom (front tie rod) and to the rear extension end (rear tie rod, passing outside the machine room), they all fall on the lug plate of the overhang, with a connecting plate in the middle of each rod. */
 const stays = (b: PropBuilder, zc: number) => {
   const { x, y, z } = CRANE.apex,
     ends = [CRANE.girder.tip - 2, CRANE.girder.tip - 20, CRANE.girder.back + 0.6];
@@ -304,7 +304,7 @@ const stays = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 把 [x0, x1] 按 gaps 断开，返回剩下的几段。 */
+/** Break [x0, x1] according to gaps and return the remaining segments. */
 const split = (x0: number, x1: number, gaps: ReadonlyArray<readonly [number, number]>) => {
   const out: Array<[number, number]> = [];
   let from = x0;
@@ -317,8 +317,8 @@ const split = (x0: number, x1: number, gaps: ReadonlyArray<readonly [number, num
 };
 
 /**
- * 主梁两侧外面的走道：格栅板，每 3 m 一根斜撑托住外沿；外沿每 3 m 一根立柱，顶上扶手、中间一道横杆、底下踢脚板。
- * −z 那侧的栏杆在楼梯塔的天桥、塔架斜梯的平台处断开（walkwayGaps）。
+ * Walkways on both sides of the main beam: grating plates, one diagonal brace every 3 m to support the outer edge; one column every 3 m along the outer edge, with handrails on top, a crossbar in the middle, and skirting boards at the bottom.
+ * −z The railing on that side is disconnected at the overpass of the stair tower and the platform of the tower inclined ladder (walkway Gaps).
  */
 const walkways = (b: PropBuilder, zc: number) => {
   const { back, tip } = CRANE.girder,
@@ -343,8 +343,8 @@ const walkways = (b: PropBuilder, zc: number) => {
 };
 
 /**
- * 编号（模板喷字）：两根主梁外侧各一次（陆侧门腿和塔架后腿之间、没有挑架的一段，压在加劲肋外面），
- * 机房朝堆场的那头一次，海侧门架横梁朝船那面一次。
+ * Number (template spraying): once on each outside of the two main beams (the section between the land side door leg and the tower rear leg without a girder is pressed outside the stiffener),
+ * Once the engine room faces the yard, and once the seaside mast beam faces the ship.
  */
 const markings = (b: PropBuilder, zc: number, id: string) => {
   const style = { color: 'white', font: 'stencil', distress: 0.25 };
@@ -373,7 +373,7 @@ const markings = (b: PropBuilder, zc: number, id: string) => {
   );
 };
 
-/** 碰撞：四条门腿（整高）和腿下的行走机构、楼梯塔、电气箱、电缆导向口；都让敌人绕开（noNav: false）。 */
+/** Collision: The four door legs (whole height) and the running mechanism, stair tower, electrical box, and cable guide opening under the legs are all allowed to be bypassed by the enemy (noNav: false). */
 const colliders = (zc: number) => {
   const { land, sea, legZ, leg } = CRANE,
     out: Array<{ min: number[]; max: number[]; noNav: boolean }> = [];
@@ -391,7 +391,7 @@ const colliders = (zc: number) => {
   ];
 };
 
-/** 码头的轨道只铺到 z −30..28（world/quay.ts）：铺不到的吊机脚下自己带两段钢轨。 */
+/** The track of the pier is only paved to z −30..28 (world/quay.ts): If it cannot be paved, the crane has two sections of steel rails under its feet. */
 const ownRails = (b: PropBuilder, zc: number) => {
   for (const x of [CRANE.land, CRANE.sea]) {
     b.add(
@@ -404,8 +404,8 @@ const ownRails = (b: PropBuilder, zc: number) => {
 };
 
 /**
- * 吊机占的几块范围（世界坐标的轴对齐盒，[x0, y0, z0, x1, y1, z1]），从各部分的尺寸算：门架、楼梯塔、地上的
- * 钢轨和卷筒；主梁、走道、挑架和梁下的灯；塔架、拉杆和机房；小车和司机室；吊具和箱子。远景里的东西（比如海鸥）要绕开这些。
+ * Several areas occupied by the crane (axis-aligned box of world coordinates, [x0, y0, z0, x1, y1, z1]), calculated from the size of each part: gantry, stair tower, ground
+ * Rails and drums; main beams, walkways, beams and lights under beams; towers, tie rods and machine rooms; trolleys and driver's cabs; spreaders and boxes. Things in the distant view (such as seagulls) should avoid these.
  */
 export const craneEnvelope = (zc: number): number[][] => {
   const { sea, girder, apex, trolleyX, boxTop, leg, portalH } = CRANE,
@@ -442,8 +442,8 @@ export const craneEnvelope = (zc: number): number[][] => {
 };
 
 /**
- * 建几台岸桥。钢结构、机房、小车这些不动的部分并进同一个建模批次（几台合起来按材质各一个网格），
- * 会晃的吊具每台单独一组。返回 root，和每台的吊具、碰撞盒（顺序同 sites）。
+ * Build several shore bridges. The immovable parts such as the steel structure, machine room, and trolleys are put into the same modeling batch (several units combined have one grid each based on the material).
+ * Each swinging spreader is in a separate group. Return root, and the spreader and collision box of each unit (the order is the same as sites).
  */
 export const buildQuayCranes = (ctx: GameContext, lamps: Lamps, sites: readonly CraneSite[]) => {
   const b = new PropBuilder(ctx, 9_401),

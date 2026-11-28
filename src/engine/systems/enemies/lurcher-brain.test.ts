@@ -6,7 +6,7 @@ import { BREAK } from './lurcher-tactics';
 
 const DT = 1 / 60;
 
-/** 一台站在原点、朝 +z 的扑击机（只填决策用得到的字段）。 */
+/** Lurcher at origin facing +z (fields needed for brain tests only). */
 const lurcher = (over: Partial<LurcherState> = {}): LurcherState =>
   ({
     pos: new Vector3(0, 0, 0),
@@ -51,7 +51,7 @@ const lurcher = (over: Partial<LurcherState> = {}): LurcherState =>
     ...over,
   }) as unknown as LurcherState;
 
-/** 空旷平地上的世界：玩家在 (0, 0, playerZ)；记下预警、开火、扑中和名额。 */
+/** Open flat world: player at (0, 0, playerZ); logs telegraphs, fire, lunges, tokens. */
 const world = (playerZ: number, opts: { token?: boolean; clear?: boolean } = {}) => {
   const log = {
     telegraphs: [] as { time: number; melee: boolean }[],
@@ -102,7 +102,7 @@ const run = (brain: ReturnType<typeof createLurcherBrain>, seconds: number) => {
 };
 
 describe('lurcher brain', () => {
-  it('交战时挑一个射程里的射击位走过去', () => {
+  it('engage: picks in-range fire position and walks there', () => {
     const l = lurcher(),
       { w } = world(30),
       brain = createLurcherBrain(l, w);
@@ -114,7 +114,7 @@ describe('lurcher brain', () => {
     expect(range).toBeLessThanOrEqual(LURCHER.rangeMax);
   });
 
-  it('瞄准好了：亮预警，再打一轮 burst 发，发与发隔 burstGap', () => {
+  it('on aim: telegraph then burst with burstGap spacing', () => {
     const l = lurcher({ lurcherPhase: 'aim' }),
       { w, log } = world(12),
       brain = createLurcherBrain(l, w);
@@ -123,12 +123,12 @@ describe('lurcher brain', () => {
     expect(log.telegraphs).toEqual([{ time: LURCHER.telegraph, melee: false }]);
     run(brain, LURCHER.telegraph + LURCHER.burst * LURCHER.burstGap + 0.05);
     expect(log.shots).toBe(LURCHER.burst);
-    // 打完还名额、进冷却（或换位置）
+    // releases token, enters cooldown (or repositions)
     expect(['cool', 'move']).toContain(l.lurcherPhase);
     expect(log.released).toBeGreaterThan(0);
   });
 
-  it('预警亮了以后挨两枪也不躲：这一轮照常打完', () => {
+  it('after telegraph, two hits do not break burst', () => {
     const l = lurcher({ lurcherPhase: 'aim' }),
       { w, log } = world(12),
       brain = createLurcherBrain(l, w);
@@ -139,7 +139,7 @@ describe('lurcher brain', () => {
     expect(log.shots).toBe(LURCHER.burst);
   });
 
-  it('走位时挨了两枪：去挡视线的地方躲；7 s 内不再躲', () => {
+  it('while moving, two hits trigger hide; no second hide within 7 s', () => {
     const l = lurcher({ lurcherPhase: 'move', hasGoal: true }),
       { w } = world(12, { clear: false }),
       brain = createLurcherBrain(l, w);
@@ -147,7 +147,7 @@ describe('lurcher brain', () => {
     brain.update(DT);
     expect(l.lurcherPhase).toBe('hide');
     expect(l.breakCd).toBeCloseTo(BREAK.cooldown, 5);
-    // 躲完探出来又挨两枪：冷却没过就不再躲
+    // after hiding, two more hits ignored until cooldown expires
     l.lurcherPhase = 'move';
     l.breakCd = 3;
     l.hurt = 52;
@@ -155,7 +155,7 @@ describe('lurcher brain', () => {
     expect(l.lurcherPhase).not.toBe('hide');
   });
 
-  it('玩家贴近：亮扑咬预警、扑出去、扑中扣血，然后缓一下', () => {
+  it('player close: lunge telegraph, leap, damage, then recover', () => {
     const l = lurcher({ lurcherPhase: 'aim', cool: 5 }),
       { w, log, hp } = world(1),
       brain = createLurcherBrain(l, w);
@@ -169,7 +169,7 @@ describe('lurcher brain', () => {
     expect(l.lungeCd).toBeGreaterThan(0);
   });
 
-  it('看得见、冷却好了却一直拿不到名额：等 2.5 s 后换位置，不开火', () => {
+  it('visible and cooled but no token: reposition after 2.5 s, no fire', () => {
     const l = lurcher({ lurcherPhase: 'aim' }),
       { w, log } = world(12, { token: false }),
       brain = createLurcherBrain(l, w);
@@ -180,7 +180,7 @@ describe('lurcher brain', () => {
     expect(log.shots).toBe(0);
   });
 
-  it('不交战了：没打完的这一轮收起、还名额', () => {
+  it('leaves engage: aborts burst, releases token', () => {
     const l = lurcher({ lurcherPhase: 'burst', mode: 'search' }),
       { w, log } = world(12),
       brain = createLurcherBrain(l, w);

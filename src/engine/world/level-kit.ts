@@ -1,8 +1,8 @@
 /**
- * 远景的组装（world/backdrop.ts 调用）：港口关卡放接应艇、两台岸桥、货轮和港口远景，河岸关卡放内陆远景；
- * 两种都有海鸥和共用的灯批次。每帧更新吊具晃动、货轮雷达、风机、接应艇随浪。
- * 这一层是新写的组装；有两样是沿用的接口约定，不是这里定的：碰撞盒交给物理时 tag 'backdrop'、默认不压敌人的
- * 寻路网格（physics 按这个认远景的盒子），返回的 stats（world/backdrop.ts 展示时打日志）。
+ * The assembly of the vision (called by world/backdrop.ts): the port level is placed with the tender boat, two quay cranes, the freighter and the port vision, and the river bank level is placed with the inland vision;
+ * Both have gulls and a shared light lot. The spreader shaking, freighter radar, wind turbines, and response boats following the waves are updated every frame.
+ * This layer is a newly written assembly; there are two interface conventions that are used and are not determined here: tag 'backdrop' when the collision box is handed over to physics, and do not press the enemy by default.
+ * Pathfinding grid (physics click this box to see the perspective), returned stats (logged when world/backdrop.ts is displayed).
  */
 import type { GameContext } from '../context';
 import { Group, type Mesh, type Object3D } from '../three/binds';
@@ -17,7 +17,7 @@ import { buildQuayCranes } from './quay-crane';
 import { CRANE_SITES, spreaderSway } from './quay-crane-kit';
 import { buildSeabirds } from './seabirds';
 
-/** 远景里能单独展示的几部分（world/backdrop.ts 的 showcaseBackdrop 按名字挑）。 */
+/** Several parts of the perspective that can be displayed individually (the showcaseBackdrop in world/backdrop.ts selects by name). */
 export const levelCrane = ['crane', 'ship', 'boat', 'sky'];
 
 interface Aabb {
@@ -29,7 +29,7 @@ interface Physics {
   addBox?: (min: unknown, max: unknown, opts?: object) => unknown;
 }
 
-/** 远景里的三角形数和网格数（展示时打日志）。 */
+/** The number of triangles and grids in the distant view (logged during presentation). */
 const statsOf = (root: Object3D) => {
   let tris = 0,
     drawCalls = 0;
@@ -44,7 +44,7 @@ const statsOf = (root: Object3D) => {
   return { tris: Math.round(tris), drawCalls };
 };
 
-/** 港口关卡的几部分（wants 说哪几部分要建；河岸关卡一样都不建）。 */
+/** Several parts of the port checkpoint (wants said which parts should be built; none of the riverside checkpoints should be built). */
 const harbourParts = (
   ctx: GameContext,
   lamps: Lamps,
@@ -54,7 +54,7 @@ const harbourParts = (
   boat: wants('boat')
     ? berthRescueBoat(ctx, lamps.uTime, resolveLevelDef(ctx.params).terrain.seaY, showcase)
     : null,
-  // 码头上那台，和同一条船尾部、围栏外面的第二台
+  // The one on the pier, and the second one at the stern of the same boat, outside the fence.
   cranes: wants('crane')
     ? buildQuayCranes(ctx, lamps, [CRANE_SITES.main, CRANE_SITES.second])
     : null,
@@ -63,8 +63,8 @@ const harbourParts = (
 });
 
 /**
- * 建远景。only 只建其中一部分（展示用）；showcase 时接应艇放在码头地面上、不建碰撞；
- * riverbank 是河岸关卡的场地范围（不放港口的东西，换成内陆远景），null 是港口关卡。
+ * Build a vision. only build part of it (for display); during the showcase, the tender is placed on the dock ground and no collision is built;
+ * riverbank is the site range of the river bank level (do not put things in the port, replace them with inland vistas), and null is the port level.
  */
 export const levelBackdrop = (
   ctx: GameContext,
@@ -93,7 +93,7 @@ export const levelBackdrop = (
     if (boat.mooring) root.add(boat.mooring);
   }
   for (const part of [cranes, ship, skyline]) if (part) root.add(part.root);
-  // 河岸关卡：四周是内陆工业区，不是港口
+  // Riverside checkpoint: surrounded by inland industrial areas, not a port
   if (riverbank && wants('sky')) root.add(levelInlandBackdrop(ctx, lamps, riverbank));
   if (wants('sky') || wants('crane')) root.add(buildSeabirds(lamps.uTime));
   const lampMesh = lamps.build();
@@ -112,7 +112,7 @@ export const levelBackdrop = (
   const update = (dt: number) => {
     time += dt;
     lamps.uTime.value = time;
-    // 吊具挂在钢丝绳上晃（world/quay-crane-kit.ts 的 spreaderSway，两台错开）
+    // The spreader is hung on the wire rope (spreaderSway from world/quay-crane-kit.ts, two staggered)
     cranes?.cranes.forEach(({ spreader }, i) => {
       const sway = spreaderSway(time, i * 2.1);
       spreader.rotation.x = sway.x;
@@ -120,7 +120,7 @@ export const levelBackdrop = (
     });
     ship?.update(time);
     skyline?.update(time);
-    // 海面高度由 ground 模块给（world/ground.ts 的 seaHeight），它在远景之后才建好
+    // The height of the sea surface is given by the ground module (seaHeight of world/ground.ts), which is built after the perspective
     const seaHeight = (ctx as { ground?: Record<string, unknown> }).ground?.['seaHeight'];
     boat?.update(
       dt,
@@ -131,7 +131,7 @@ export const levelBackdrop = (
   return { update, root, stats: statsOf(root) };
 };
 
-/** 把远景的碰撞盒交给物理：都标 backdrop，默认不压敌人的寻路网格（盒子自己写了 noNav: false 的除外）。 */
+/** Leave the collision box of the distant view to physics: all are marked as backdrop, and the enemy's pathfinding grid is not pressed by default (except for the box itself with noNav: false). */
 const addColliders = (ctx: GameContext, boxes: ReadonlyArray<readonly [Aabb, string]>) => {
   const physics = (ctx as { physics?: Physics }).physics;
   if (!physics?.addBox) return;

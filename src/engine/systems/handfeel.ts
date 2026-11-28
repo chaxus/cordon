@@ -89,17 +89,17 @@ export type HandfeelConfig = {
   readonly combat: {
     /** Damage multiplier for weak-point hits. */
     weakMultiplier: number;
-    /** 近战伤害：探照机 45 血一下打死，扑击机 140 血要三下。 */
+    /** Melee damage: one hit kills a spotter (45 HP); a lurcher (140 HP) needs three. */
     meleeDamage: number;
-    /** 近战够得着的水平距离，米。 */
+    /** Horizontal reach for melee, meters. */
     meleeRange: number;
-    /** 近战扇形的半角，弧度。 */
+    /** Half-angle of the melee cone, radians. */
     meleeHalfAngle: number;
-    /** 近战够得着的、低于眼睛的距离，米。 */
+    /** Max target height below the eyes for melee, meters. */
     meleeBelow: number;
-    /** 近战够得着的、高于眼睛的距离，米（头顶盘旋的探照机打不着）。 */
+    /** Max target height above the eyes for melee, meters (overhead spotters are out of reach). */
     meleeAbove: number;
-    /** 两次近战之间的最短间隔，秒。 */
+    /** Minimum time between melee swings, seconds. */
     meleeCooldown: number;
   };
   readonly hitMarker: {

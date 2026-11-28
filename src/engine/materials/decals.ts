@@ -1470,9 +1470,9 @@ const decalsStamp = {
       wet: decalsS1,
       macro: decalsA1,
     }),
-    /** 船壳钢板（刷漆的）：白底，颜色全由顶点色给（一条船的几道漆、甲板、舱盖合成一个网格）。 */
+    /** Painted hull plate: white base, all color from vertex colors (one merged mesh per boat). */
     hull_plate: decalsXa(16_777_215),
-    /** 集装箱的瓦楞钢板：白底，颜色由顶点色给。 */
+    /** Container corrugated steel: white base, color from vertex colors. */
     container_steel: decalsNt('corrugated', { tint: 1, color: 16_777_215, wet: decalsAa }),
     water_dark: decalsNt('water', { wet: decalsS1, macro: decalsA1 }),
   },

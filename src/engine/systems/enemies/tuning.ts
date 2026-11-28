@@ -1,28 +1,28 @@
 /**
- * 敌人共用的调参：感知（看、听、互相通报）、开火的名额、对象池的大小。
+ * Enemies share the following: perception (see, hear, communicate), number of Amendments, size of target pool.
  *
- * 量出基线；之后（9b–9d）每一步改行为都拿评测台对比，指标要留在基线的范围里。
- * 每种敌人自己的数（血量、伤害、射速、速度）在它自己的模块里。
+ * The baseline is measured; then (9b-9d) every step of behavioural change is compared with the observatory and the indicator remains within the baseline range.
+ * Each enemy 'DES Extraordinary Number (blood mass, injury, speed of firing, speed) is in its own module.
  */
 
-/** 看：多远看得见（m）、视野多宽（度，脸朝向两边各一半）、贴身多近不看朝向也知道（m）。 */
+/** See: How far can you see (m), how wide can you see (m), how wide can you see (m, with a face on half each side), how close you are without looking towards (m).*/
 export const SIGHT = {
   range: 45,
   coneDeg: 200,
   near: 3.5,
-  /** 隔多久看一次（s，范围里随机：一群敌人的视线检查错开到不同的帧）。 */
+  /** How often do you read it (s, range random: a group of enemies Employing different frames staggered)?*/
   interval: [0.11, 0.19] as const,
 } as const;
 
 /**
- * 认出玩家：连续看见多久才进入交战（s，每种敌人自己给）。已经起了疑心（在查、在搜）的，只要这个时间乘
- * ALERTED_REACTION；看不见以后"看见的时长"按 SEE_DECAY 倍的速度退回去。
+ * Recognize the player: how long did he see before he entered the war (s, from each enemy himself). explains why he's already suspicious. Multi 125
+ * ALERTED REACTION; can't see the "time of seeing" coming back at SEE DECAY double the speed. Creating a new environment
  */
 export const ALERTED_REACTION = 0.45;
 export const SEE_DECAY = 0.6;
 
 /**
- * 交战：看不见玩家多久就转去搜（s）；搜多久（s，范围里随机）；"暴露度"（看见玩家越久，打得越准）每秒涨多少、跌多少。
+ * Combat: As soon as Diversification (s) is Effected; How long is Search (s, range random); How much is Visibility (the longer a player is seen, the better it is to hit) and how much is dropped per second.
  */
 export const ENGAGE = {
   loseSight: 4,
@@ -32,10 +32,10 @@ export const ENGAGE = {
 } as const;
 
 /**
- * 听和通报：
- * - 枪声多远听得见（m），装了消音器多远；爆炸多远；两次枪声至少隔多久才再算一次（s，连射不会每发都通报）；
- * - 发现玩家时叫多远的同伴来（m）；挨打时叫多远的；
- * - 被叫来、听到动静去查看多久（s，范围里随机）；挨打以后查看多久（s）。
+ * Countries
+ * - How far can the gun be heard (m), how far can the silencer be? How far can it be? How far can it be? How long will it be?
+ * - How far has the player been found (m) and how far has the beating taken;
+ * - How long to be called Extend (s, range 113); how long to be beaten (s).
  */
 export const HEARING = {
   gunshot: 45,
@@ -46,13 +46,13 @@ export const HEARING = {
   provoke: 20,
   investigate: [9, 13] as const,
   provokeInvestigate: 10,
-  /** 别的系统（关卡脚本、道具）报一处动静、没说多远时，多远的敌人会来（m）。 */
+  /** Other systems (gate scripts, props) report a movement, without saying how far an enemy will come Streamlining (m).*/
   alertRadius: 40,
 } as const;
 
 /**
- * 开火的名额：同时最多几个敌人在打玩家（场上超过 crowdAbove 个时多给一个），两次发名额至少隔多久（s）；
- * 两种敌人轮流拿：同一种刚拿过、另一种这 alternateWindow 秒里也想要，且离上次发不到 alternateSpan 倍间隔时，让给另一种。
+ * Number of firing places: at the same time, of up to a few enemy players (one/112 in excess of CrowdAbove on the field) and at least for how long (s);
+ * The two enemies take turns 214 times: one interacts with the other MechanismsWindow and wants the other in seconds, and gives theDES the other when it last fails to elapse from the other.
  */
 export const TOKENS = {
   max: 2,
@@ -63,5 +63,5 @@ export const TOKENS = {
   alternateSpan: 2.2,
 } as const;
 
-/** 对象池：最多几架探照机、几台扑击机、留几具残骸、空中最多几发弹。 */
+/** Object pools: max spotters, lurchers, wrecks, airborne bolts. */
 export const POOLS = { spotters: 10, lurchers: 8, wrecks: 5, bolts: 32 } as const;

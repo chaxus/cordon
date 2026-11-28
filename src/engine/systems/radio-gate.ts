@@ -1,6 +1,6 @@
 /**
- * 无线电闲聊的冷却：不依赖 three，方便单测。
- * 每种台词有自己的冷却（Infinity = 每局一次），任意两句闲聊之间至少隔 GAP 秒。
+ * Radio chatter cooldowns: no three dependency for unit tests.
+ * Each line has its own cooldown (Infinity = once per run); any two chatter lines are at least GAP seconds apart.
  */
 
 export type ChatterKey =
@@ -16,7 +16,7 @@ export type ChatterKey =
   | 'recovered'
   | 'dead';
 
-/** 每种台词的冷却，秒；Infinity 表示每局只说一次。 */
+/** Per-line cooldown, seconds; Infinity = once per run. */
 export const CHATTER_COOLDOWN: Readonly<Record<ChatterKey, number>> = {
   hit: 30,
   lurcher: 35,
@@ -31,7 +31,7 @@ export const CHATTER_COOLDOWN: Readonly<Record<ChatterKey, number>> = {
   dead: 0,
 };
 
-/** 两句闲聊之间的最短间隔，秒。死亡那句不受限。 */
+/** Minimum gap between any two chatter lines, seconds; death line is exempt. */
 export const CHATTER_GAP = 10;
 
 export const createChatterGate = () => {

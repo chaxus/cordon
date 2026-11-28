@@ -1,5 +1,5 @@
 /**
- * 固定设备：发电机组、冷藏集装箱机组、盖篷布的货、中继柜（关卡目标）。
+ * Fixed equipment: generator sets, refrigerated container sets, tarpaulin-covered cargo, relay cabinets (level objectives).
  */
 import { BufferAttribute, BufferGeometry, Group, Mesh } from '../../three/binds';
 import type { Material, Object3D } from '../../three/binds';
@@ -24,7 +24,7 @@ import { matsOf } from '../runtime';
 const WHITE: RGB = [1, 1, 1];
 const seedOf = (opts: PropOpts, n: number) => Math.abs(opts.seed ?? 0) % n;
 
-/** 百叶：在一块面板上排一列斜的条（法线朝 +z 的面板上，条沿 x）。条距 50 mm、叶片斜 30°，是常见的防雨百叶规格。 */
+/** Louvre: A row of diagonal strips arranged on a panel (on a panel with the normal facing +z, the strips edge x). The strip pitch is 50 mm and the blades are inclined at 30°, which are common rainproof louver specifications. */
 const louvres = (
   b: PropBuilder,
   mat: string,
@@ -51,8 +51,8 @@ const louvres = (
 };
 
 /**
- * 发电机组（40 kVA 静音箱）：2.2 × 1.0 m 的槽钢底架（带叉车口），上面一个隔音箱 —— 两侧各两扇带百叶的检修门，
- * 一头是控制面板门（带观察窗和急停按钮），另一头是进风百叶；顶上排气管和防雨帽、中间一个吊耳；油箱加油口在进风端的下角。
+ * Generator set (40 kVA silent box): 2.2 × 1.0 m channel steel chassis (with forklift port), a soundproof box on top - two access doors with louvers on each side,
+ * One end is the control panel door (with observation window and emergency stop button), the other end is the air inlet louver; the top exhaust pipe and rainproof cap, and a lifting lug in the middle; the fuel tank filler port is at the lower corner of the air inlet end.
  */
 const buildGenerator = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 157 + 3),
@@ -80,7 +80,7 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
       blotch: 0.5,
       blotchColor: [0.5, 0.32, 0.2] as RGB,
     };
-  // 底架：两根 120 mm 宽的纵向槽钢；叉车口 240 × 85 mm，中心距 1.04 m（常见货叉间距）
+  // Base frame: two 120 mm wide longitudinal channels; forklift opening 240 × 85 mm, center distance 1.04 m (common fork spacing)
   for (const s of [-1, 1]) {
     b.add(
       'steel_dark',
@@ -98,7 +98,7 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
     }
   }
   b.add('steel_dark', pose(box(L, 0.02, D, 1), { p: [0, base - 0.01, 0] }), WHITE, frame);
-  // 箱体
+  // cabinet
   const top = base + H;
   b.add(mat, pose(bevelBox(L, H, D, 0.015), { p: [0, base + H / 2, 0] }), tint, paint);
   b.add(
@@ -107,7 +107,7 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
     [tint[0] * 0.92, tint[1] * 0.92, tint[2] * 0.92],
     paint,
   );
-  // 两侧的检修门：门缝、合页、门把手、百叶
+  // Access doors on both sides: door seams, hinges, door handles, blinds
   for (const s of [-1, 1]) {
     for (const x of [-0.5, 0.5]) {
       const z = s * (D / 2 + 0.002),
@@ -141,7 +141,7 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 控制端（+x）：面板门、观察窗、急停
+  // Control terminal (+x): panel door, observation window, emergency stop
   const ex = L / 2 + 0.002;
   b.add(
     'steel_dark',
@@ -172,9 +172,9 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 进风端（−x）：整面百叶
+  // Air inlet end (−x): full-surface louvers
   louvres(b, mat, tint, [-L / 2 - 0.002, base + H * 0.55, 0], 0.7, 0.8, -Math.PI / 2, paint);
-  // 排气管和防雨帽、吊耳
+  // Exhaust pipe, rain cap and lifting lugs
   const exX = L / 2 - 0.35;
   b.add(
     'steel_rust',
@@ -197,7 +197,7 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
   b.add('steel_dark', pose(box(0.1, 0.06, 0.1, 1), { p: [0, top + 0.04, 0] }), WHITE, {
     ground: 0,
   });
-  // 加油口
+  // oil filler
   b.add(
     'steel_dark',
     pose(cyl(0.04, 0.04, 0.05, 12, false, 1), {
@@ -230,8 +230,8 @@ const buildGenerator = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 冷藏集装箱机组（装在集装箱一头，面朝 −x）：铝框，下半是冷凝器 —— 两个带护栅的风扇口偏左排，右边留给控制箱；
- * 上半是两块蒸发器检修板，再往上一条进风百叶；控制箱（带显示屏、两盏指示灯）在风扇右边，电源线盘在它下面的挂钩上，插头垂下来。厚 0.5、宽高 2.3 m。
+ * Refrigerated container unit (installed at one end of the container, facing −x): aluminum frame, the lower half is the condenser - the two fan ports with grilles are on the left, and the right side is reserved for the control box;
+ * The upper half is composed of two evaporator access panels, followed by an air inlet louver; the control box (with display screen and two indicator lights) is on the right side of the fan, and the power cord is coiled on a hook below it, with the plug hanging down. Thickness 0.5, width and height 2.3 m.
  */
 const buildReefer = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 163 + 1),
@@ -251,7 +251,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
       r: [0, yaw, 0] as const,
     });
   b.add('aluminium', pose(bevelBox(T, S, S, 0.02), { p: [0, S / 2, 0] }), [0.95, 0.95, 0.95], alu);
-  // 外框：一圈 C 形铝型材
+  // Frame: One circle of C-shaped aluminum profile
   for (const z of [-S / 2 + 0.04, S / 2 - 0.04]) {
     b.add(
       'aluminium',
@@ -268,14 +268,14 @@ const buildReefer = (ctx: GameContext, variant: number) => {
       alu,
     );
   }
-  // 冷凝器区：下半一块深色的护板，风扇口在上面
+  // Condenser area: a dark protective plate in the lower half, with the fan port on top
   b.add(
     'steel_dark',
     pose(box(0.006, 1.0, 2.1, 1), { p: [face - 0.002, 0.68, 0] }),
     [0.5, 0.5, 0.5],
     { ground: 0.2 },
   );
-  // 冷凝器风扇：两个 φ640 的风扇口偏左排；护栅是同心圆加十字，比面板凸出 45 mm，叶片在护栅后面
+  // Condenser fan: Two φ640 fan ports are arranged on the left; the grille is a concentric circle with a cross, protruding 45 mm from the panel, and the blades are behind the grille
   const fanR = 0.32,
     fanY = 0.68,
     guard = face - 0.045;
@@ -305,7 +305,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
         { ground: 0 },
       );
     }
-    // 护栅的四个支脚，把护栅撑在面板上
+    // The four legs of the grille support the grille on the panel.
     for (const a of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
       const yy = fanY + Math.cos(a) * 0.3,
         zz = z + Math.sin(a) * 0.3;
@@ -313,7 +313,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
         ground: 0,
       });
     }
-    // 轮毂和四片叶片：叶片绕自己的径向轴扭 20°，厚度方向不超过护栅
+    // Hub and four blades: the blades are twisted 20° around their own radial axis, and the thickness direction does not exceed the grille
     b.add(
       'steel_dark',
       pose(cyl(0.06, 0.06, 0.03, 12, false, 1), {
@@ -336,7 +336,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 蒸发器检修板和上面的百叶
+  // Evaporator access panel and upper louver
   for (const z of [-0.55, 0.55]) {
     b.add(
       'aluminium',
@@ -359,7 +359,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
     }
   }
   louvres(b, 'aluminium', [0.85, 0.85, 0.85], [face - 0.002, 2.135, 0], 0.9, 0.14, yaw, alu);
-  // 控制箱：风扇右边，显示屏、指示灯
+  // Control box: right side of the fan, display screen, indicator light
   const cz = 0.78,
     cy = 0.8;
   b.add(
@@ -391,7 +391,7 @@ const buildReefer = (ctx: GameContext, variant: number) => {
     0xffa020,
     3,
   );
-  // 电源线：控制箱下面的挂钩上盘成一圈，插头垂下来
+  // Power cord: Coiled in a circle on the hook under the control box, with the plug hanging down
   b.add('steel_dark', rod([face, 0.56, 0.98], [face - 0.12, 0.56, 0.98], 0.012, 6), WHITE, {
     ground: 0,
   });
@@ -422,21 +422,21 @@ const buildReefer = (ctx: GameContext, variant: number) => {
     [T, S, S],
     [
       collider([-T / 2, 0, -S / 2], [T / 2, S, S / 2], 'metal'),
-      // 控制箱和挂着的电源线、插头凸出机组面
+      // The control box, hanging power cords and plugs protrude from the unit surface
       collider([face - 0.14, 0.08, 0.6], [-T / 2, cy + 0.18, 1.08], 'metal'),
     ],
   );
 };
 
 /**
- * 盖篷布的货：一个托盘上两摞高低不一的货（看不见），外面罩一块篷布 —— 顶面按下面货的高度起伏，
- * 两摞之间往下塌，四边垂下来、到底下往外撇；两根橙色捆带横着勒过，带扣在侧面；篷布边上一排金属扣眼。
+ * Tarpaulin-covered goods: Two piles of goods of different heights on a pallet (not visible), covered with a tarpaulin - the top surface rises and falls according to the height of the goods below.
+ * The two piles collapsed between them, with the four sides hanging down and the bottom poking out; two orange straps were stretched across it, with buckles on the sides; there was a row of metal grommets on the edge of the tarp.
  */
 const buildTarpCargo = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 167 + 9),
     L = 2.4,
     D = 1.4,
-    // 欧标托盘高 144 mm
+    // European standard pallet height 144 mm
     deck = 0.144,
     rand = b.rand,
     hA = 1.1 + rand() * 0.25,
@@ -447,14 +447,14 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
       [0.55, 0.7, 1.05],
       [0.95, 0.8, 0.5],
     ];
-  // 托盘（看得见的底边）
+  // Tray (visible bottom edge)
   b.add(
     'wood_pallet',
     pose(box(L - 0.1, 0.12, D - 0.1, 1), { p: [0, 0.06, 0] }),
     [0.95, 0.88, 0.75],
     { ground: 0.3, groundH: 0.1 },
   );
-  // 篷布：一张网格，按 (u, v) 包住一个"货的外形"：顶面高度随 x 在两摞之间过渡，四边垂下
+  // Tarpaulin: a grid that wraps a "goods shape" according to (u, v): the height of the top surface transitions between two stacks with x, and the four sides hang down
   const nx = 28,
     nz = 16,
     pos: number[] = [],
@@ -467,7 +467,7 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
       const sag = Math.exp(-((x - split) ** 2) / 0.02) * 0.08;
       return hA + (hB - hA) * (t * t * (3 - 2 * t)) - sag;
     };
-  // 网格坐标：沿 x 一圈（u 从 −1 到 1），沿 z 从 −1 经过顶到 +1；侧面在 |z| = hz 往下垂到底
+  // Grid coordinates: one circle along x (u from −1 to 1), along z from −1 through the top to +1; the side hangs down to the bottom at |z| = hz
   const rows = nz * 2 + 8;
   for (let i = 0; i <= nx; i += 1) {
     const x = -hx + (i / nx) * 2 * hx,
@@ -488,10 +488,10 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
         z = -hz + k * 2 * hz;
         y = top + Math.sin(k * Math.PI) * 0.02;
       }
-      // 篷布的褶皱：低频起伏
+      // Tarpaulin folds: low-frequency undulations
       const wob = Math.sin(x * 7 + j * 0.9 + variant) * 0.012 + Math.sin(x * 2.3 - j * 0.4) * 0.01;
       pos.push(x, y + wob, z + wob * 0.5);
-      // uv 按米算：u 沿长度，v 沿绕过顶面的那一圈
+      // uv is calculated in meters: u along the length, v along the circle around the top surface
       uv.push(x + L / 2, t * (2 * (D / 2) + 2 * hA));
     }
   }
@@ -510,7 +510,7 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
     blotch: 0.5,
     blotchColor: [0.5, 0.48, 0.42],
   });
-  // 两头的封布：在 x = ±hx 处一块竖布（顶边跟着高度）
+  // Cloth at both ends: a vertical piece of cloth at x = ±hx (top edge follows height)
   for (const s of [-1, 1]) {
     const h = heightAt(s * hx);
     b.add(
@@ -524,7 +524,7 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
       },
     );
   }
-  // 捆带：两道横跨，沿篷布的一列网格点往外让 12 mm 走一圈，带扣在 +z 侧离地 0.42 m 处
+  // Straps: two runs around mesh columns, offset 12 mm outward; buckles on +z side at y = 0.42 m
   const at = (i: number, j: number): [number, number, number] => {
     const k = (i * (rows + 1) + j) * 3;
     return [pos[k]!, pos[k + 1]!, pos[k + 2]!];
@@ -553,7 +553,7 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
       { ground: 0 },
     );
   }
-  // 扣眼：两条长边下沿
+  // Buttonhole: the lower edge of the two long sides
   for (let k = 0; k < 8; k += 1) {
     const x = -hx + 0.15 + k * ((2 * hx - 0.3) / 7);
     for (const s of [-1, 1]) {
@@ -573,13 +573,13 @@ const buildTarpCargo = (ctx: GameContext, variant: number) => {
     [L, 1.5, D],
     [
       collider([-L / 2, 0, -D / 2], [L / 2, Math.min(hA, hB) + deck, D / 2], 'dirt'),
-      // 高的那摞（hA，始终不低于 hB）在 split 的 −x 一侧
+      // The taller pile (hA, never lower than hB) is on the −x side of split
       collider([-L / 2, deck, -D / 2], [split, tall, D / 2], 'dirt'),
     ],
   );
 };
 
-/** 顶点、uv 和索引 → 几何（法线之后由 smooth 算）。 */
+/** vertices, uvs and indices → geometry (normals followed by smooth). */
 const makeGeo = (pos: number[], uv: number[], idx: number[]): BufferGeometry => {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -589,11 +589,11 @@ const makeGeo = (pos: number[], uv: number[], idx: number[]): BufferGeometry => 
 };
 
 /**
- * 中继柜（关卡目标：要剪断的通信中继）：混凝土基座上一个户外设备柜（1.0 × 1.85 × 0.7，灰色），正面两扇门
- * （上下百叶、门把手、铭牌），侧面一个空调散热器；柜顶一根天线杆（两块扇形板天线、一根鞭状天线）和一盏信号灯；
- * 线缆从基座侧面钻进地里。
- * 状态（userData.setState）：'live' 信号灯琥珀色缓慢闪、正面状态条亮；'cutting' 信号灯快闪；'cut' 全灭、柜门开一条缝。
- * 会变的部分（信号灯、状态条、柜门）标成 noMerge，关卡合并静态网格时留下来。
+ * Relay Cabinet (Level Objective: Communications Relay to Cut): An outdoor equipment cabinet (1.0 × 1.85 × 0.7, gray) on a concrete base, two doors on the front
+ * (upper and lower blinds, door handles, nameplates), an air conditioning radiator on the side; an antenna pole on the top of the cabinet (two sector plate antennas, a whip antenna) and a signal light;
+ * Cables are drilled into the ground from the sides of the base.
+ * Status (userData.setState): 'live' the amber light flashes slowly and the front status bar is on; 'cutting' the light flashes quickly; 'cut' all goes off and the cabinet door opens a crack.
+ * The parts that change (signal lights, status bars, cabinet doors) are marked as noMerge, and are left when the level merges static meshes.
  */
 const buildRelay = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 173 + 4),
@@ -626,7 +626,7 @@ const buildRelay = (ctx: GameContext, variant: number) => {
     [0.9, 0.9, 0.9],
     grey,
   );
-  // 侧面的散热器：一块底板上一排竖鳍
+  // Radiator on the side: a row of vertical fins on a base plate
   b.add(
     'aluminium',
     pose(box(0.006, 0.92, 0.5, 1), { p: [W / 2 + 0.003, plinth + 0.95, -0.025] }),
@@ -641,7 +641,7 @@ const buildRelay = (ctx: GameContext, variant: number) => {
       { ground: 0, streaks: 0.4 },
     );
   }
-  // 天线杆、扇形板天线、鞭状天线
+  // Antenna mast, sector plate antenna, whip antenna
   const topY = plinth + H + 0.05;
   b.add(
     'steel_galv',
@@ -666,7 +666,7 @@ const buildRelay = (ctx: GameContext, variant: number) => {
   b.add('polymer_black', rod([0.3, topY, -0.2], [0.3, topY + 0.38, -0.2], 0.008, 6), WHITE, {
     ground: 0,
   });
-  // 线缆：从基座侧面钻进地里
+  // Cable: drilled into the ground from the side of the base
   for (const z of [-0.15, 0, 0.15]) {
     b.add(
       'rubber',
@@ -679,8 +679,8 @@ const buildRelay = (ctx: GameContext, variant: number) => {
     [1.2, 2.4, 0.8],
     [collider([-W / 2 - 0.1, 0, -D / 2 - 0.1], [W / 2 + 0.1, topY, D / 2 + 0.1], 'metal')],
   );
-  // 会变的部分：两扇门（门板在各自门轴为原点的坐标里建，右门剪断后会开；编号牌在右门、高压警示在左门）、
-  // 信号灯、状态条。它们放在一个标了 noMerge 的组里：关卡合并时整组搬走，门的转角仍是相对柜子的。
+  // Parts that will change: two doors (the door panels are built in the coordinates of the respective door axis as the origin, the right door will open after being cut; the number plate is on the right door, and the high-voltage warning is on the left door),
+  // Signal lights and status bars. They are placed in a group marked noMerge: the entire group is moved when the level is merged, and the corners of the doors are still relative to the cabinets.
   const mats = matsOf(ctx),
     door = (s: number): Group => {
       const one = new PropBuilder(ctx, variant * 173 + 6 + s),
@@ -717,14 +717,14 @@ const buildRelay = (ctx: GameContext, variant: number) => {
     },
     doorLeft = door(-1),
     doorRight = door(1);
-  // 信号灯和状态条用克隆的发光材质（MeshBasicMaterial：颜色乘亮度），状态改变时调
+  // The signal light and status bar use cloned luminous materials (MeshBasicMaterial: color multiplied by brightness), which are adjusted when the status changes.
   const beaconMat = mats.emissive(0xffa020, 3).clone(),
     barMat = mats.emissive(0x40ff70, 2).clone(),
     beacon = new Mesh(
       pose(cyl(0.05, 0.06, 0.12, 12, false, 1), { p: [0.3, topY + 0.06, 0.15] }),
       beaconMat,
     ),
-    // 状态条在左门上（左门不动），门缝左边
+    // The status bar is on the left door (the left door does not move), on the left side of the door gap
     bar = new Mesh(
       pose(box(0.24, 0.025, 0.006, 1), { p: [-0.2, plinth + H - 0.32, D / 2 + 0.024] }),
       barMat,
@@ -750,18 +750,18 @@ const buildRelay = (ctx: GameContext, variant: number) => {
     }
     state = next;
     ud['state'] = next;
-    // 剪断后右门被撬开一条缝
+    // After cutting, the right door was pried open a crack.
     doorRight.rotation.y = next === 'cut' ? 0.5 : 0;
   };
   ud['update'] = (dt: number): void => {
     time += Math.min(dt || 0, 0.1);
     if (state === 'live') {
-      // 3 秒一次的呼吸：(1 − cos) / 2 再平方，亮的时间短、暗的时间长
+      // Breath every 3 seconds: (1 − cos) / 2 squared again, the bright time is short and the dark time is long
       const breath = (0.5 - 0.5 * Math.cos((time * 2 * Math.PI) / 3)) ** 2;
       glow(beaconMat, 0xffa020, 0.5 + 3.5 * breath);
       glow(barMat, 0x40ff70, 2);
     } else if (state === 'cutting') {
-      // 剪的时候：信号灯 5 Hz 红闪，状态条 2.5 Hz 琥珀闪
+      // When cutting: the signal light flashes red at 5 Hz, and the status bar flashes amber at 2.5 Hz.
       const on = (hz: number) => (time * hz) % 1 < 0.5;
       glow(beaconMat, 0xff4010, on(5) ? 6 : 0.4);
       glow(barMat, 0xffa020, on(2.5) ? 2.5 : 0.3);
@@ -786,7 +786,7 @@ registerPropPhysics('tarp_cargo', (ctx: GameContext, opts: PropOpts = {}) => {
   const v = seedOf(opts, 3);
   return cached(`tarp|${v}`, () => buildTarpCargo(ctx, v));
 });
-// 中继柜带状态和动画，每个都单独建（不能共用缓存）
+// The relay cabinet has status and animation, each is built separately (the cache cannot be shared)
 registerPropPhysics('relay_node', (ctx: GameContext, opts: PropOpts = {}) =>
   buildRelay(ctx, seedOf(opts, 3)),
 );

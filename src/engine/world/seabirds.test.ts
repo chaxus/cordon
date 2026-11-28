@@ -4,14 +4,14 @@ import { craneEnvelope } from './quay-crane';
 import { CRANE_SITES } from './quay-crane-kit';
 import { FLOCKS, PATH_SHAPE } from './seabirds';
 
-/** 货轮占的几块范围（world/cargo-ship-berth.ts 的 shipEnvelope）。 */
+/** Several ranges occupied by cargo ships (shipEnvelope in world/cargo-ship-berth.ts). */
 const SHIPS = shipEnvelope();
-/** 两台吊机占的几块范围（world/quay-crane.ts 的 craneEnvelope）。 */
+/** Several ranges occupied by two cranes (craneEnvelope in world/quay-crane.ts). */
 const CRANES = [...craneEnvelope(CRANE_SITES.main.zc), ...craneEnvelope(CRANE_SITES.second.zc)];
-/** 半个翼展。 */
+/** Half a wingspan. */
 const WING = 0.76;
 
-/** 一群鸟可能飞到的范围：航线中心的范围加上航线的摆动和半个翼展。 */
+/** The range to which a flock of birds may fly: the range at the center of the flight path plus the swing of the flight path and half the wingspan. */
 const reach = ({ box, radius }: (typeof FLOCKS)[number]) => {
   const r = radius[1],
     pad = (k: number) => r * k + WING;
@@ -24,7 +24,7 @@ const reach = ({ box, radius }: (typeof FLOCKS)[number]) => {
     box[5]! + pad(PATH_SHAPE.z),
   ];
 };
-/** 两个 [x0, y0, z0, x1, y1, z1] 盒子有没有重叠。 */
+/** Do the two [x0, y0, z0, x1, y1, z1] boxes overlap? */
 const overlap = (a: number[], b: number[]) =>
   [0, 1, 2].every((i) => a[i]! < b[i + 3]! && b[i]! < a[i + 3]!);
 

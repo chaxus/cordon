@@ -1,9 +1,9 @@
 /**
- * 码头地面（apron）：材质、uniform、标线贴图、地面的几张贴图。
- * 画法在 gpu/wgsl/water/apron.wgsl；高度场和积水在 world/apron-field.ts，细节贴图在 world/apron-maps.ts。
+ * Pier ground (apron): material, uniform, marking map, and several ground maps.
+ * The drawing methods are in gpu/wgsl/water/apron.wgsl; the height field and water accumulation are in world/apron-field.ts, and the detailed maps are in world/apron-maps.ts.
  *
- * 地面分区按码头的数据（world/quay.ts 的 QUAY）：陆侧那条岸桥轨道往陆地 APRON_BEYOND_RAIL 到岸线是现浇混凝土的码头前沿，
- * 再往陆地是铺面沥青。
+ * The ground is divided according to the data of the terminal (QUAY of world/quay.ts): the landside quay crane track to the land APRON_BEYOND_RAIL to the shoreline is the front edge of the pier with cast-in-place concrete.
+ * Further on land is paved asphalt.
  */
 import {
   CanvasTexture,
@@ -29,14 +29,14 @@ import { YARD_LANES, YARD_STACKS } from './levels/berth4-yard';
 import { QUAY } from './quay';
 
 /**
- * 码头前沿的混凝土从陆侧那条岸桥轨道往陆地多铺多宽（m）：行走台车和门腿底梁外伸约 1.5 m，
- * 再留 3 m 放舱盖板、做绑扎的作业带，这一条要承重，和前沿一起现浇。
+ * How much wider (m) should the concrete at the front of the pier be laid from the quay crane track on the land side to the land: the traveling trolley and the bottom beam of the door leg extend about 1.5 m.
+ * Leave another 3 m for the hatch cover and work straps for lashing. This strip must be load-bearing and cast in place together with the front edge.
  */
 const APRON_BEYOND_RAIL = 4.5;
-/** 混凝土分仓的边长（m）：现浇码头面每 5 m 左右一道缩缝。 */
+/** Side length of concrete silo (m): There is a shrinkage joint every 5 m or so on the cast-in-place dock surface. */
 const BAY = 5;
 
-/** 一张 RGBA8 数据贴图（不带颜色空间，线性取样；mips 为 false 时只有第 0 级：着色器总在第 0 级取样的贴图）。 */
+/** An RGBA8 data map (no color space, linear sampling; only level 0 when mips is false: the shader always samples the map at level 0). */
 export const dataTexture = (
   data: Uint8Array,
   w: number,
@@ -54,7 +54,7 @@ export const dataTexture = (
   return tex;
 };
 
-/** 标线画在哪一块（世界 xz 的矩形）：码头前沿那段，Berth 4 再加上堆场的车道、箱块和库棚门前，各留 4 m。 */
+/** Which area should the marking line be drawn on (the rectangle of world xz): the front section of the dock, Berth 4 plus the driveway of the yard, the box block and the warehouse door, leaving 4 m each. */
 export const paintedArea = (yard: boolean) => {
   const xs: number[] = [QUAY.rails[0] - APRON_BEYOND_RAIL, QUAY.x],
     zs: number[] = [QUAY.z0, QUAY.z1];
@@ -64,7 +64,7 @@ export const paintedArea = (yard: boolean) => {
         xs.push(x - lane.width, x + lane.width);
         zs.push(z - lane.width, z + lane.width);
       }
-    // 箱块中心外放 8 m（一排 40 尺箱的半长），库棚四角
+    // The center of the box block is placed 8 m (half the length of a row of 40-foot boxes), and the four corners of the shed
     for (const s of YARD_STACKS) {
       xs.push(s.at[0] - 8, s.at[0] + 8);
       zs.push(s.at[1] - 8, s.at[1] + 8);
@@ -78,10 +78,10 @@ export const paintedArea = (yard: boolean) => {
 };
 
 /**
- * 码头前沿的标线（R 黄漆、G 白漆）：
- * - 每条岸桥轨道陆侧 1 m 一道 20 cm 宽的黄实线：行走台车压过来的危险区边界；
- * - 两条轨道之间 10 m 宽，分成三条 3.5 m 左右的集卡道，中间两道白虚线（画 4 m、空 6 m）；
- * - 胸墙内沿一道黄实线：胸墙上只能系缆、走人。
+ * Markings at the front of the pier (R yellow paint, G white paint):
+ * - A 20 cm wide solid yellow line 1 m on the land side of each quay crane track: the boundary of the danger zone where the traveling trolley is pressed;
+ * - The 10 m width between the two tracks is divided into three card collection lanes of about 3.5 m, with two white dotted lines in the middle (4 m drawn, 6 m empty);
+ * - There is a solid yellow line along the inner side of the parapet: only cables can be tied and people can walk on the parapet.
  */
 const paintQuay = (g: CanvasRenderingContext2D) => {
   const yellow = '#ff0000',
@@ -104,14 +104,14 @@ const paintQuay = (g: CanvasRenderingContext2D) => {
   g.setLineDash([]);
 };
 
-/** 标线贴图每米多少像素：线宽 10–20 cm，每米 28 像素时一道线 3–6 个像素，近处看边缘不糊。 */
+/** Marking texture pixels per metre: 10–20 cm line width; at 28 px/m a line is 3–6 px wide so edges stay sharp up close. */
 const MARK_PX_PER_M = { high: 28, low: 14 } as const;
-/** 画布最长边（浏览器和显卡都能放下的大小）。 */
+/** The longest side of the canvas (the size that can fit both the browser and the graphics card). */
 const MARK_MAX_PX = 4_096;
 
 /**
- * 标线贴图（每米 MARK_PX_PER_M 像素，对着 painted 那块）；Berth 4 再画堆场的（world/berth4-ground.ts 的 paintYard）。
- * redraw() 重画一遍（字体加载完以后调，喷字换成正式字体）。
+ * Marking map (MARK_PX_PER_M pixels per meter, facing the painted piece); Berth 4 repaint yard (paintYard in world/berth4-ground.ts).
+ * redraw() redraw (after the font is loaded, the spray text is changed to the official font).
  */
 export const marksTexture = (
   painted: ReturnType<typeof paintedArea>,
@@ -157,7 +157,7 @@ export interface ApronTextures {
   black: Texture;
 }
 
-/** 地面材质（gpu/water-specs.ts 的 apron 规格）。uWater 每帧写水位，uRain 写雨量。 */
+/** Ground material (apron spec from gpu/water-specs.ts). uWater writes the water level every frame, and uRain writes the rainfall. */
 export const buildApron = (
   textures: ApronTextures,
   field: FieldRect,
@@ -169,13 +169,13 @@ export const buildApron = (
       uTime: { value: 0 },
       uRain: { value: 0 },
       uWetG: wet,
-      // 水位、高度贴图的起点和满格、算水洼的深度门槛（apron-field.ts）
+      // Water level, starting point of height map and full grid, depth threshold for calculating puddles (apron-field.ts)
       uWater: { value: new Vector4(0, HEIGHT_MIN, HEIGHT_SPAN, PUDDLE_DEPTH) },
       uMaskRect: { value: new Vector4(field.x0, field.z0, 1 / field.w, 1 / field.h) },
       uMarkRect: {
         value: new Vector4(marks.x0, marks.z0, 1 / marks.w, 1 / marks.h),
       },
-      // 混凝土从哪里开始（x）、分仓边长
+      // Where does the concrete start (x) and the side length of the bin?
       uApronX: { value: QUAY.rails[0] - APRON_BEYOND_RAIL },
       uBay: { value: BAY },
       uMask: { value: textures.mask },
@@ -189,10 +189,10 @@ export const buildApron = (
     },
     material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.name = 'apron_wet';
-  // 渲染器按这个标记选自定义 WGSL（render/extract.ts、gpu/water-specs.ts），按名字读 uniform
+  // The renderer selects custom WGSL (render/extract.ts, gpu/water-specs.ts) according to this mark, and reads uniform by name.
   material.userData['gpuSpec'] = 'apron';
   material.userData['shaderUniforms'] = uniforms;
-  // 地面铺满 plane（world/ground-setup.ts 的 apronRect：场地外再留一圈，更远处是远景的陆地）
+  // The ground is covered with plane (apronRect of world/ground-setup.ts: leave another circle outside the site, and further away is the distant land)
   const mesh = new Mesh(
     new PlaneGeometry(plane.w, plane.h, 1, 1)
       .rotateX(-Math.PI / 2)

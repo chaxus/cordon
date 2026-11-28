@@ -78,15 +78,15 @@ import { log } from '../../core/log';
 import { readDefined, type ReloadAnim, type WeaponDebug, type WeaponWorld } from './types';
 import { GameEvents } from '../../core/events';
 
-/** 快慢机拨杆的转轴（机匣局部的 y、z）和指向各刻字的角度（绕 x 轴，0 指向正上方）。 */
+/** The rotor axis (y, z on the local side of the receiver) and the angle of the pins (round the x-axis, 0 points directly above). */
 const SELECTOR_PIVOT = [-0.04, -0.047] as const;
 const SELECTOR_ANGLE: Record<'auto' | 'semi', number> = {
   auto: Math.atan2(-0.0335 - SELECTOR_PIVOT[1], -0.027 - SELECTOR_PIVOT[0]),
   semi: Math.atan2(-0.049 - SELECTOR_PIVOT[1], -0.0262 - SELECTOR_PIVOT[0]),
 };
-/** 半自动排队的一发最多等多久（秒），超过就作废，免得冲刺很久后松手才响一枪。 */
+/** A semi-automatic line can wait as long as it lasts (secs) before a shot is fired for a long time. */
 const SEMI_QUEUE_SEC = 0.25;
-/** 射击模式存在 localStorage 里，下次打开还是上次选的。 */
+/** The shooting mode exists in localStorage, the next time you open it is the last time you choose. */
 const FIRE_MODE_KEY = 'cordon.fireMode';
 const readFireMode = (): FireMode => {
   try {
@@ -95,7 +95,7 @@ const readFireMode = (): FireMode => {
     return 'auto';
   }
 };
-/** 近战出手判定的时刻和整套动作的时长，秒。 */
+/** The time and the duration of the entire action is determined by Melee. */
 const MELEE_CONTACT_SEC = 0.1,
   MELEE_TOTAL_SEC = 0.42;
 const recoilSprings = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
@@ -108,17 +108,17 @@ const geomAttr = function geomAttr(geo: BufferGeometry, name: string): BufferAtt
   return attr;
 };
 
-/** 换弹时托弹匣 / 拉机柄那只手的前臂在相机里的方向：往下、稍偏左、稍朝外（不对着镜头）。 */
+/** Change the cartridges/ the forearms of the hand holding the handle are in the direction of the camera: down, slightly left, slightly outward (not in the lens). */
 const FOREARM_HANG = new Vector3(-0.3, -0.95, -0.1);
-/** 握着握把时手腕还能往上扬的角度（约 20°，弧度）。 */
+/** The wrists can also rise up (about 20°, rad Present). */
 const WRIST_LIFT = 0.35;
-/** 换弹反冲用的质量（千克）：装满的弹匣、手、整枪、枪机组。 */
+/** Quality (kg) for reloading: full cartridge, hand, whole gun, gun crew. */
 const MASS = { mag: 0.48, hand: 0.4, rifle: 3.4, carrier: 0.32 } as const;
-/** 换弹各动作的速度变化（米 / 秒，已按枪的质量折算）→ 反冲弹簧速度的增益。这是换弹里唯一按画面手感定的系数。 */
+/** The speed change (m/ s, converted to the mass of the gun) of the repuls Forty-Four spring. It's the only factor that's got a visual sense in it. */
 const RECOIL_FEEL = 6;
-/** 冲击（拍底、枪机撞回）传到枪上的比例，其余被握持的手和肩吸收。 */
+/** The rate of impact (floor, machine gun crash) passed to the gun, while the rest was absorbed by holding hands and shoulders. */
 const HOLD_TRANSFER = 0.3;
-/** 拉机柄的复进簧：固有角频率（弧度 / 秒）和阻尼比。 */
+/** Re-entry spring of the handle: PCB frequency (radians/ seconds) and Nibi. */
 const RACK_SPRING = { omega: 90, zeta: 0.35 } as const;
 
 export async function createWeapon(raw: GameContext) {
@@ -200,9 +200,9 @@ export async function createWeapon(raw: GameContext) {
   const roundMesh = makeMesh(skinColors.round, getMat('brass'));
   magGroup.add(makeMesh(skinColors.mag, matPolymerTan), roundMesh);
   root.add(magGroup);
-  // 快慢机：机匣左侧 S / 1 / A 刻字围成的弧的中心，拨杆指向当前模式（刻字位置见下面的 'safe' / 'semi' / 'auto'）
+  // S / / / A engraved arc centre on the left side of the box with a dial pointing to the current pattern (see 'safe'/ 1.3/ 'auto ' below for the engraving position)
   const selectorMat = new MeshStandardMaterial({
-      // 比机匣亮一档：拨杆边缘磨亮了，第一人称下才看得出它指在哪
+      // It's better than a box: it's sharpened on the edge of the pole. The first person can tell where it is.
       color: new Color(0.16, 0.16, 0.15),
       roughness: 0.32,
       metalness: 0.8,
@@ -281,8 +281,8 @@ export async function createWeapon(raw: GameContext) {
     positions.needsUpdate = true;
     normals.needsUpdate = true;
   };
-  // 托护木左手：由僵硬的 90° 竖直改为内倾约 22° 的 Thumb-Break 战术握持，拇指贴靠护木左上侧；
-  // 与 SUPPORT_MAG_HAND 拓扑一致，换弹抓握弹匣时做平滑顶点插值（Morph）而非硬切换
+  // (a) Left hand of the protected wood: from rigid 90° vertical to inner 22° Thumb-Break tactical grip, thumb to upper left of the protected wood;
+  // Consistent with SUPPORT MAG HAND scale-up, smooth vertex (Morph) instead of hard cut while reloading the hold treat Change
   const supportHandQuat = viewmodelEulerToQuat(0, 0, Math.PI / 2 - 0.36).multiply(
       viewmodelEulerToQuat(0.1, -0.08, 0),
     ),
@@ -335,7 +335,7 @@ export async function createWeapon(raw: GameContext) {
     lerpAttr(supportArmorMesh.geometry, sArmOpenP, sArmMagP, sArmOpenN, sArmMagN);
   };
   let prevAdsLin = 0;
-  /** 托前握把那只手的前臂方向（手的局部坐标；左手由右手镜像，x 取反）。 */
+  /** Support hand forearm point (hand local; mirrored from left, x flipped). */
   const supportForearm = new ViewmodelTmpVecB(
     -(SUPPORT_HAND.forearm?.[0] ?? 0),
     SUPPORT_HAND.forearm?.[1] ?? 0,
@@ -343,11 +343,11 @@ export async function createWeapon(raw: GameContext) {
   );
   const halfFov = (ctx.viewCamera.fov * Math.PI) / 360;
   /**
-   * 换弹时枪身的展示姿势。右手握着握把不放，所以枪以握把上的手腕为支点转，不整体平移：
-   * 先绕枪管轴翻滚，把枪上的某根轴（例如弹匣井的开口方向）翻到和视线成 facing 角（从侧面能看清开口）；
-   * 再把手要干活的那一点（focus）抬到画面中线下方 below 的高度（按半个视场算）：手腕先扬（二分法求角度，
-   * 最多 WRIST_LIFT），扬到头还不够的由手臂把整支枪往上抬。
-   * 返回 rifle 轨道要的 6 个偏移，以及在这个姿势下相机坐标 → 枪坐标的换算。
+   * The position of the gun on the switch. With the right hand holding the handle, the gun turns around the wrists of the handle, not flat:
+   * (a) Turn around the barrel axle, turn one 152 to the point of view of the gun (e.g. opening of a magazine well);
+   * The point where you have to work (focus) below the middle line rectified below the middle line (in half a field asks for the wrist to be raised first.
+   * WRIST LIFT) at most, it is not enough to lift the whole gun up by the arm.
+   * Returns the 6 deviations in the rifle orbit, and the conversion of the camera coordinates under this position.
    */
   const present = (axis: Vector3, facing: number, focus: Vector3, below: number) => {
     const p0 = new ViewmodelTmpVecB().fromArray(viewmodelIdlePose.p),
@@ -369,7 +369,7 @@ export async function createWeapon(raw: GameContext) {
         return { q, p, at: focus.clone().applyQuaternion(q).add(p) };
       },
       want = -below * Math.tan(halfFov);
-    // 抬得越高 focus 在画面里越靠上：二分到 focus 的 y / 深度 = want
+    // The higher we lift, the closer we get Possible, the closer we get to the image: two to the focus y / depth = want
     let lo = 0,
       hi = WRIST_LIFT;
     for (let k = 0; k < 30; k += 1) {
@@ -381,7 +381,7 @@ export async function createWeapon(raw: GameContext) {
         hi = mid;
       }
     }
-    // 手腕抬到头还不够高时，剩下的由手臂把整支枪往上抬
+    // When the wrist is not high enough, the rest of the gun is carried up by the arm.
     const { q: q1, p: p1, at: atFinal } = posed(lo);
     if (atFinal.y / -atFinal.z < want) {
       p1.y += want * -atFinal.z - atFinal.y;
@@ -401,8 +401,8 @@ export async function createWeapon(raw: GameContext) {
       toRifle: (cam: Vector3): Vector3 => cam.clone().sub(p1).applyQuaternion(inv),
       toRifleDir: (cam: Vector3): Vector3 => cam.clone().applyQuaternion(inv),
       /**
-       * 手离眼睛近时前臂朝后会挡住画面：把手转一下，让前臂（手的局部方向 forearm）在相机里朝 hang（下偏左），
-       * 返回这个手在枪坐标里的朝向。
+       * When the hand is close to the eye, the front arm is behind it: turn your hand and let the Salary arm (local direction of the hand) be in the camera towards hang (lower left)
+       * Return this hand in the direction of the gun coordinates.
        */
       hang: (q: Quaternion, forearm: Vector3, hang: Vector3): Quaternion => {
         const cam = q1.clone().multiply(q),
@@ -414,8 +414,8 @@ export async function createWeapon(raw: GameContext) {
       },
     };
   };
-  // 换弹匣：弹匣井开口翻到和视线垂直（90°），从侧面看清井口和整只弹匣；弹匣中点抬到画面中线下方 25%。
-  // 拉机柄：枪的左侧翻到和视线成 60°（拉柄的侧面朝外，从斜前方看得到它往后走）；拉柄抬到中线下方 25%
+  // Switching cartridges: The opening of the well of the magazine goes up to the vertical line of view (90°) and looks reaffirms from the side the wellhead and the whole magazine; the mid-point of the magazine is carried 25% below the middle line of the picture.
+  // Thrust: Turn the left side of the gun to 60° and look at it.
   const showWell = present(
       new ViewmodelTmpVecB(0, -1, 0),
       Math.PI / 2,
@@ -428,13 +428,13 @@ export async function createWeapon(raw: GameContext) {
       new ViewmodelTmpVecB().fromArray(RIFLE.handlePos),
       0.25,
     );
-  /** 画面外的挂包位置（相机坐标）：在离眼睛 0.25 m 的深度上，比画面下沿再低 20 cm（连前臂一起出画面），偏左一点。 */
+  /** Wallet position outside the image (camera coordinates): At a depth Keeping 0.25 m from the eye, 20 c 6,000 cm below the image, a little left. */
   const pouchInView = (): Vector3 => {
     const depth = 0.25;
     return new ViewmodelTmpVecB(-0.08, -(Math.tan(halfFov) * depth + 0.2), -depth);
   };
   const palmGripOffset = new ViewmodelTmpVecB(0, -0.015, -0.055),
-    /** 手的姿势：朝向 q，手上的 offset 点（默认掌心）落在枪的 at 点上。 */
+    /** Hand position: heading towards q, the point of infset falls on the att of the gun. */
     handPoseAt = (
       q: Quaternion,
       at: readonly number[],
@@ -444,8 +444,8 @@ export async function createWeapon(raw: GameContext) {
       p: new ViewmodelTmpVecB().fromArray(at).sub(offset.clone().applyQuaternion(q)),
     }),
     supportRestPose = handPoseAt(supportHandQuat, [-0.017, -0.055, -0.238]),
-    // Beer-Can Grip：掌心贴紧弹匣下段外露中部的左侧壁，四指沿弹匣倾角（MAG.rake）紧包前脊与右侧面，
-    // 拇指顺着弹匣纵轴向上贴压，彻底避开弹匣井口与右手扳机指
+    // Beer-Can Grip: the palms close to the lower part of the cartridge, the left side of the wall, and the four fingers close to the front ridge and the right side along the cartridge.
+    // The thumbs are pressurized upwards along the vertical axis of the magazine, avoiding both the wellhead and the right hand trigger.
     magGripPose = ((): HandPose => {
       const lowerOffset = 0.082,
         magCenterY = magPos.y - MAG.upper - lowerOffset * Math.cos(MAG.rake),
@@ -455,7 +455,7 @@ export async function createWeapon(raw: GameContext) {
           .multiply(viewmodelEulerToQuat(0.16, -0.1, -0.14));
       return handPoseAt(q, [-MAG.half - 0.005, magCenterY, magCenterZ + 0.008]);
     })(),
-    // 勾拉机柄：从左下方伸上来（前臂往下垂，不对着镜头），弯着的四指勾住拉柄外侧
+    // Thrust the handle: pull it up from the bottom left.
     handlePose = handPoseAt(
       showLeft.hang(
         supportHandQuat.clone().multiply(viewmodelEulerToQuat(0.45, 0, 0)),
@@ -468,7 +468,7 @@ export async function createWeapon(raw: GameContext) {
         (RIFLE.handlePos[2] ?? 0) + 0.008,
       ],
     ),
-    // 拉机柄带着枪机组走满行程
+    // Pull the handle with the gun crew.
     rackTravel = RIFLE.boltTravel,
     reloadPlans = buildReloadPlans({
       rest: supportRestPose,
@@ -485,7 +485,7 @@ export async function createWeapon(raw: GameContext) {
       showLeft: showLeft.offset,
       down: showWell.toRifleDir(new ViewmodelTmpVecB(0, -1, 0)),
     }),
-    // 弹匣在手里时相对手的位置：握住在位弹匣那一刻的相对关系
+    // Position of the cartridge relative to hand: Production relative to the moment of residence in a slot
     magInHandQuat = magGripPose.q.clone().invert(),
     magInHandPos = magPos.clone().sub(magGripPose.p).applyQuaternion(magInHandQuat),
     handSample: number[] = [0, 0, 0, 0, 0, 0],
@@ -668,7 +668,7 @@ export async function createWeapon(raw: GameContext) {
     return localToWorld(RIFLE.muzzle, out);
   }
   function startReload(): boolean {
-    // 近战动作没做完不能换弹（反过来换弹时也不能近战，见 updateMelee）
+    // Melee can't change a bullet until he's finished.
     if (weaponState.meleeT >= 0) {
       return false;
     }
@@ -695,7 +695,7 @@ export async function createWeapon(raw: GameContext) {
       true
     );
   }
-  /** 弹匣里每 4 发装一发曳光弹（常见的 4:1 装法）；其余几发只留水汽线。 */
+  /** Ratified: 4 ); */
   const TRACER_EVERY = 4;
   const shotDirection = new ViewmodelTmpVecB(),
     muzzlePosition = new ViewmodelTmpVecB(),
@@ -798,7 +798,7 @@ export async function createWeapon(raw: GameContext) {
       roundMesh.visible = false;
     }
   };
-  /** 切射击模式：记住选择，扳机排队清空，枪身轻轻一顿。 */
+  /** Cut-off mode: Remember the choice, the trigger line was empty, the gun was light. Multiple shots were fired. */
   function setFireMode(mode: FireMode): void {
     weapon.fireMode = mode;
     weaponState.semiQueued = false;
@@ -807,13 +807,13 @@ export async function createWeapon(raw: GameContext) {
     try {
       localStorage.setItem(FIRE_MODE_KEY, mode);
     } catch {
-      // 存不了就只在这一页里有效
+      // I can't save it. It's only here.
     }
     ctx.events.emit(GameEvents.WeaponFireMode, { mode });
   }
   const meleeEye = new ViewmodelTmpVecB(),
     meleeForward = new ViewmodelTmpVecB();
-  /** 近战：按下后 0.1 s 出手判定，整套动作 0.42 s；冲刺、换弹时不能近战，近战时不能开枪、不能换弹。 */
+  /** Melee: As determined by the subsequent 0.1 s hand, the whole WIPO action 0.42 s; cannot fire and cannot change the bullet when s Percentage of sprinting, reloading cannot be Melee. */
   function updateMelee(dt: number): void {
     const input = ctx.input,
       player = ctx.player,
@@ -898,7 +898,7 @@ export async function createWeapon(raw: GameContext) {
       startReload();
     }
     updateMelee(dt);
-    // 拨杆拨到位是离散动作，用很快的缓动
+    // Pulling the pole in is a dispersed move.
     selectorLever.rotation.x = damp(
       selectorLever.rotation.x,
       SELECTOR_ANGLE[weapon.fireMode],
@@ -938,8 +938,8 @@ export async function createWeapon(raw: GameContext) {
           ctx.events.emit(GameEvents.WeaponReload, { phase, empty: reload.empty });
           return true;
         };
-      // 枪的反冲按动量折算：弹匣 / 手的质量 ÷ 枪的质量 × 速度，再乘一个手感系数（弹簧单位）；
-      // 同步叠加 3A 事件驱动微震与枪身横滚/俯仰惯性，让拔匣、入位、拍底与枪机闭锁具备清晰机械质感
+      // (a) Invert Engaging the gun by kinetic weight: the cartridge / mass of the hand / mass of the gun x the speed of the gun, with a hand sense coefficient (spring unit);
+      // Multiply and multipliers. Sensor.
       const tactile = debug.reloadT === null;
       if (cue('magout', plan.cues.magout)) {
         weaponState.bump.v += RECOIL_FEEL * (MASS.mag / MASS.rifle) * plan.speeds.magout;
@@ -964,7 +964,7 @@ export async function createWeapon(raw: GameContext) {
       }
       if (t >= plan.cues.tap && !reload.f.tap) {
         reload.f.tap = 1;
-        // 拍底时手的动量大部分被手掌和弹匣底板吸收，只有一小部分传到枪上
+        // /72, it's been taken most of the movement of the hand, and only a fraction of it goes to the gun.
         weaponState.bump.v +=
           RECOIL_FEEL * (MASS.hand / MASS.rifle) * plan.speeds.tap * HOLD_TRANSFER;
         weaponState.kP.v += 0.65;
@@ -974,17 +974,17 @@ export async function createWeapon(raw: GameContext) {
       if (plan.rack) {
         const rack = plan.rack;
         if (t >= rack.grab && t < rack.release) {
-          // 拉柄跟着手：手在 z 上走了多少，拉柄就走多少
+          // Rats and hands: As many hands as you can on z, as many as you can.
           sampleKeys(plan.hand, t, handSample);
           rackPull = saturate((handSample[2]! - rack.z0) / (rack.z1 - rack.z0));
         } else if (t >= rack.release) {
-          // 松手：复进簧把拉柄弹回去（欠阻尼弹簧的前半个周期；撞到闭锁位就停住，不会再弹开）
+          // Let go of the hand: re-enter the spring and take back the zipper.
           const s = t - rack.release,
             w = RACK_SPRING.omega,
             z = RACK_SPRING.zeta,
             wd = w * Math.sqrt(1 - z * z);
           rackPull =
-            // 第一次回到 0（撞到闭锁位）的相位
+            // First time back to phase 0.
             wd * s >= Math.PI - Math.atan2(Math.sqrt(1 - z * z), z)
               ? 0
               : Math.max(
@@ -994,7 +994,7 @@ export async function createWeapon(raw: GameContext) {
         }
         if (plan.cues.bolt !== undefined && cue('bolt', plan.cues.bolt)) {
           weaponState.boltLocked = false;
-          // 枪机组撞回闭锁位置：动量沿枪管往前，大部分被握持的手吸收
+          // The gun crew hit back to lock position: the traffic was moving forward along the barrel, mostly absorbed by holding hands
           const carrierSpeed = RACK_SPRING.omega * rackTravel;
           weaponState.kZ.v -=
             RECOIL_FEEL * (MASS.carrier / MASS.rifle) * carrierSpeed * HOLD_TRANSFER;
@@ -1003,7 +1003,7 @@ export async function createWeapon(raw: GameContext) {
           if (tactile) player.addShake?.(0.09);
         }
       }
-      // 手
+      // Hands.
       sampleKeys(plan.hand, t, handSample);
       supportHandGroup.position.set(handSample[0]!, handSample[1]!, handSample[2]!);
       handTurn[0] = handSample[3]!;
@@ -1011,7 +1011,7 @@ export async function createWeapon(raw: GameContext) {
       handTurn[2] = handSample[5]!;
       fromRotationVector(supportRestPose.q, handTurn, sampledQuat);
       supportHandGroup.quaternion.copy(sampledQuat);
-      // 弹匣：在枪里 / 跟着手 / 自己掉下去；左手手型平滑 Morph 过渡到弹匣抓握态
+      // Box: in the gun / with hands / with yourself falling; smooth left hand, Morph, transition to a box grab State
       const magState = magStateAt(plan, t),
         magHoldStart = reload.empty ? plan.fresh - 0.05 : Math.max(0, plan.cues.magout - 0.14),
         magMorph =
@@ -1037,13 +1037,13 @@ export async function createWeapon(raw: GameContext) {
         dropAxis.fromArray(spin);
         const rate = dropAxis.length();
         magGroup.quaternion.setFromAxisAngle(dropAxis.divideScalar(rate), rate * fall);
-        // 掉的是空弹匣
+        // It's empty.
         roundMesh.visible = false;
       } else {
         magGroup.quaternion.identity();
         magGroup.position.copy(magPos);
       }
-      // 枪身
+      // Guns.
       sampleKeys(plan.rifle, t, rifleOffset);
       if (t >= reload.T && debug.reloadT === null) {
         weaponState.reload = null;
@@ -1059,7 +1059,7 @@ export async function createWeapon(raw: GameContext) {
     weaponState.cooldown -= dt;
     const canFire = !weaponState.reload && weaponState.sprintT < 0.45 && weaponState.meleeT < 0;
     if (weapon.fireMode === 'semi') {
-      // 半自动：每扣一次扳机打一发；扣得比射速快时排队，冷却一到就打，不补发
+      // Semi-automatic: one round of triggers every time; line up faster than the speed of the firing, cool as soon as it arrives, without refilling
       if (weaponState.semiQueued && canFire && weapon.ammo > 0 && weaponState.cooldown <= 0) {
         weaponState.semiQueued = false;
         fireShot();
@@ -1070,7 +1070,7 @@ export async function createWeapon(raw: GameContext) {
         weapon.ammo <= 0 ||
         weaponState.t - weaponState.semiQueuedAt > SEMI_QUEUE_SEC
       ) {
-        // 冲刺收枪、近战没做完时先留着这一发（冲刺姿势约 90 ms 才退到能开火），等太久才作废
+        // Sprinted to take the gun, and Melee kept it until he was finished.
         weaponState.semiQueued = false;
       }
     }
@@ -1142,7 +1142,7 @@ export async function createWeapon(raw: GameContext) {
       0,
       1,
     );
-    // 抵肩入镜与收镜的轻微惯性顿挫，提升开镜手感
+    // Slight inertia in retrospect and reggae mirrors Supporting mirrors
     if (prevAdsLin < 0.88 && weaponState.adsLin >= 0.88) {
       weaponState.kZ.v += 0.045;
       weaponState.kR.v += 0.14;
@@ -1217,7 +1217,7 @@ export async function createWeapon(raw: GameContext) {
       boltOffset = Math.max(boltOffset, 0.86);
     }
     boltMesh.position.z = RIFLE.boltTravel * Math.max(boltOffset * 0.95, rackPull);
-    // 拉机柄只在手拉它时动（开火时不跟着枪机往复）
+    // The handle only moves when you pull it.
     handleMesh.position.z = rackTravel * rackPull;
     weaponState.finger = damp(
       weaponState.finger,

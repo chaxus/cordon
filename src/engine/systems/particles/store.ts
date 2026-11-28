@@ -1,24 +1,24 @@
 /**
- * 粒子的数据和模拟。
+ * Data on particles and simulations.
  *
- * 每个粒子一组数（按字段分开的定长数组，活着的粒子紧挨着排在前 count 个，死了拿最后一个补上）。每帧：
- * - 受力：空气阻力（时间常数 1 / drag，把粒子往风速拉）加重力 fall（向下为正，烟往上浮就是负的）。两者合起来的末速是
- *   风速 − (0, fall / drag, 0)，速度按指数精确地往末速靠（不管 dt 多大都不会冲过头）；再加旋涡；
- * - 碰到地面（floorY）按 floor 处理：消失、弹起（竖直按恢复系数，水平按库仑摩擦）、或停在地上；
- * - 炽热的颗粒（ramp = Ember）按牛顿冷却从 temp0 往环境温度降，颜色和亮度按普朗克定律算（emberColor）。
- * 满了的时候挤掉寿命走得最多的那个（新的弹着点总看得到）。
+ * Each particle in clusters (several long arrays by field, living particles lined up in front of the count, dead to get the last to add). Each frame:
+ * - Resilient: air resistance (time constant 1 / drag, pull particles 45 % to wind speed) The last two together are:
+ *   Wind speed - (0, fall / Drag, 0) with an index of precise speed to the end (no matter how big dt); and vortex added;
+ * - Facing the ground (floorY) by floor: disappearing, ejecting (on a vertical basis by a recovery factor at a level of cologne) or stopping on the ground;
+ * - Hot particles (ramp = Ember) drop from Tempo to ambient temperature by Newton cooling, and colour and brightness by Planck Law (emberColor).
+ * When it's full, squeeze out the one who walks most of his life.
  */
 
 /**
- * 怎么画：朝相机的方片、沿速度拉长的条、贴着平面的平片、给定两端的线段（nx、ny、nz 是从一端到另一端的向量，
- * 粒子位置是中点；曳光、弹道上的水汽这样形状由调用方算好的东西）。
+ * How to draw: the squares of the camera, the strips stretching at speed, the flats attached to the plane, the two ends of the line (nx, ny, nz) are the vectors from one end to the other.
+ * The particle position is the mid-point; the shape of Tracer, the water vapour on the ballistics, is well calculated COMMISSION).
  */
 export const Mode = { Billboard: 0, Streak: 1, Flat: 2, Segment: 3 } as const;
-/** 落地以后：不管、消失、弹起、停住。 */
+/** After landing: no matter, no matter, no matter, no matter what. */
 export const Floor = { None: 0, Die: 1, Bounce: 2, Rest: 3 } as const;
-/** 颜色怎么变：不变、炽热颗粒冷却。 */
+/** How the color changes: constant, hot particles cool. */
 export const Ramp = { None: 0, Ember: 1 } as const;
-/** 片元着色器按什么材质算光：散射的烟尘、液体（菲涅耳和高光）。 */
+/** S Focal colourers calculate light by material: dispersed fumes, liquids (Feñel and high light). */
 export const Kind = { Haze: 0, Liquid: 1 } as const;
 
 const FLOAT_FIELDS = [
@@ -56,20 +56,20 @@ const BYTE_FIELDS = ['frame', 'mode', 'floor', 'ramp', 'kind'] as const;
 type FloatField = (typeof FLOAT_FIELDS)[number];
 type ByteField = (typeof BYTE_FIELDS)[number];
 
-/** 默认的淡入时间（s）：一下子冒出来会闪。只有一两帧的闪光（枪口焰、撞击的闪光）设成 0。 */
+/** Default faded time (s): emerges in a Expansion. Only one or two frames of flash (mazzle flash, impact IPTF) is set to 0. 387. */
 export const FADE_IN_S = 0.05;
-/** 重力加速度（m/s²）。 */
+/** Gravity acceleration (m/s2). */
 export const G = 9.81;
-/** 炽热的东西冷到这个温度（K）以下，红光弱到看不见（只剩 2,000 K 时的百万分之一）。 */
+/** The hot stuff cools below this temperature (K) and the red light is so weak that it is invisible (one in a million at Allocation of 2,000 K). */
 export const VISIBLE_K = 900;
 /**
- * 黑体发光的亮度刻度：参考温度（2,000 K）时的亮度。场景是线性的高动态范围，晒着太阳的地面约 1；2,000 K 黑体的亮度
- * 约 10⁵ cd/m²，晒着太阳的混凝土约 10⁴，取 60（冷到 1,500 K 时约和地面一样亮）。火花、枪口焰、火、爆炸都用它。
+ * Brightness in bold light: Brightness at prescribe temperature (2,000 K). The scene is a linear high-dynamic range with about 1; 2,000 K in bold.
+ * Approximately 105 cd/m2 of concrete in the sun is about 104, taking 60 (about as bright as the ground at 1,500 K). Spark, muzzle flash, fire, explosion.
  */
 export const RADIANCE = 60;
-/** 环境温度（K）：炽热颗粒冷到这附近就不发光了。 */
+/** Temperature of the environment (K): The hot and incandescent particles are cold enough to stay light in the vicinity. */
 export const AMBIENT_K = 300;
-/** 弹起时的库仑摩擦系数（钢屑、砂粒在混凝土上约 0.4）。 */
+/** Cologne friction coefficient at impact (steal crumbs, sand particles on concrete approximately 0.4). */
 const FRICTION = 0.4;
 
 export class ParticleStore {
@@ -91,8 +91,8 @@ export class ParticleStore {
   }
 
   /**
-   * 新加一个粒子，其余字段是默认值（不受力、白色、不透明、朝相机）。调用方再按下标改字段（store.f.vx[i] = …）。
-   * 满了就挤掉寿命走得最多的那个。
+   * Add Therefore a new particle and the rest of the field commit the default value (insolvency, white, opacity, towards the camera). The caller then 38.
+   * The one who walks most of his life.
    */
   spawn(x: number, y: number, z: number, life: number, size: number): number {
     const i = this.count < this.cap ? this.count++ : this.mostSpent(),
@@ -111,7 +111,7 @@ export class ParticleStore {
     return i;
   }
 
-  /** 寿命走得最多（age / life 最大）的那个。 */
+  /** The one with the highest lifetime (age / life). */
   private mostSpent() {
     let best = 0,
       most = -1;
@@ -125,7 +125,7 @@ export class ParticleStore {
     return best;
   }
 
-  /** 把最后一个粒子挪到 i（i 死了）。 */
+  /** Move the last particle to i(i) dead. */
   private kill(i: number) {
     const last = --this.count;
     if (i === last) return;
@@ -137,14 +137,14 @@ export class ParticleStore {
     this.count = 0;
   }
 
-  /** 推进 dt 秒。wind 是此刻的风（m/s），time 是总时间（旋涡跟着慢慢变）。 */
+  /** Push dt seconds. Wind is the wind of the moment,time is the total time. */
   step(dt: number, wind: { x: number; y: number; z: number }, time: number) {
     const f = this.f;
     for (let i = this.count - 1; i >= 0; i -= 1) {
       const was = f.age[i]!,
         life = f.life[i]!,
         age = was + dt;
-      // 每个粒子至少画一次：只活一两帧的闪光在帧之间生出来，头一步就到寿命也留着画这一帧（按寿命的一半画）
+      // Each particle is painted at least once: only one or two frames of flash are produced between frames, and the first step is to keep this frame throughout life.
       if (age >= life && was > 0) {
         this.kill(i);
         continue;
@@ -155,14 +155,14 @@ export class ParticleStore {
     }
   }
 
-  /** 受力、移动、转。 */
+  /** Resist, move, turn. */
   private move(i: number, dt: number, wind: { x: number; y: number; z: number }, time: number) {
     const f = this.f,
       drag = f.drag[i]!,
       decay = Math.exp(-drag * dt);
     let vx: number, vy: number, vz: number;
     if (drag > 1e-4) {
-      // 末速 = 风速 − 重力 / 阻力；速度按 e^(−drag·dt) 精确地靠过去
+      // End speed = wind speed - gravity / resistance; speed by e^ (-drag dt)
       const ty = wind.y - f.fall[i]! / drag;
       vx = wind.x + (f.vx[i]! - wind.x) * decay;
       vy = ty + (f.vy[i]! - ty) * decay;
@@ -188,7 +188,7 @@ export class ParticleStore {
     f.rot[i] = f.rot[i]! + f.spin[i]! * dt;
   }
 
-  /** 碰地面。返回 false 是该消失了。 */
+  /** Touch the ground. Returning false is the time to disappear. */
   private land(i: number) {
     const f = this.f,
       floor = this.u.floor[i]!;
@@ -201,7 +201,7 @@ export class ParticleStore {
     }
     const vn = f.vy[i]!;
     if (vn >= 0) return true;
-    // 弹起：法向速度按恢复系数反向；切向速度被摩擦减掉 μ(1 + e)|vn|（库仑摩擦的冲量），减到 0 为止
+    // Eject: Moderate velocity reverses by recovery factor; cut velocity by friction μ (1 + e)|vn| (Kulon friction) down to 0
     const e = f.bounce[i]!,
       vt = Math.hypot(f.vx[i]!, f.vz[i]!),
       keep = vt > 1e-5 ? Math.max(0, vt - FRICTION * (1 + e) * -vn) / vt : 0;
@@ -211,7 +211,7 @@ export class ParticleStore {
     return true;
   }
 
-  /** 炽热颗粒此刻的温度（K）：牛顿冷却，时间常数 cool 秒。 */
+  /** Temperature (K): Newton cools, time constant cools. */
   temperature(i: number) {
     const f = this.f;
     return (
@@ -221,8 +221,8 @@ export class ParticleStore {
 }
 
 /**
- * 旋涡：ABC 流（Arnold–Beltrami–Childress，速度场本身无散度）在空间里的值，系数随时间慢慢转，
- * 空间上连续（挨着的粒子转得一样），大小约 ±1.5，乘粒子的 swirl 当加速度。
+ * vortex: The value in space Attempted by the ABC Volume (Arnold-Beltrami-Childress, velocity field itself is non-dispersible)
+ * The space is continuous (with the same rotation of the next particle), approximately ±1.5 in size, s Legislature as acceleration of the Practical Particle.
  */
 const curl = (x: number, y: number, z: number, t: number): readonly [number, number, number] => {
   const k = 1.1,
@@ -236,20 +236,20 @@ const curl = (x: number, y: number, z: number, t: number): readonly [number, num
   ];
 };
 
-/** 普朗克定律：波长 nm、温度 K 处的光谱辐亮度（相对值，没乘常数）。 */
+/** Planck Law: Spectrum irradiation (relative value, no constant). */
 const planck = (nm: number, kelvin: number) => {
   const l = nm * 1e-9;
   return 1 / (l ** 5 * (Math.exp(1.4388e-2 / (l * kelvin)) - 1));
 };
 /**
- * 黑体的颜色：红 610 nm、绿 550 nm、蓝 465 nm 三个波长上的光谱辐亮度，除以参考温度 refK 在红色上的值。
- * 颜色和亮度一起由温度定：2,000 K 是亮橙，冷到 900 K 时红光只剩 2,000 K 的百万分之一（看不见了）。
+ * Color in bold: spectral irradiation in red 610 nm, green 550 nm, blue 465 nm wavelengths divided by reference temperature refK values in red.
+ * Colours and brightness are determined by temperature: 2,000 K is bright orange, and red light is only one in a million of 2,000 K (not seen).
  */
 export const emberColor = (kelvin: number, refK: number): [number, number, number] => {
   const ref = planck(610, refK);
   return [planck(610, kelvin) / ref, planck(550, kelvin) / ref, planck(465, kelvin) / ref];
 };
-/** 黑体色（按最亮的通道归一）转成 0xRRGGBB（点光源的颜色）。 */
+/** Bold (one by brightest channel) to 0xRRRGGBB (point light source colour). */
 export const kelvinHex = (kelvin: number) => {
   const [r, g, b] = emberColor(kelvin, kelvin),
     k = 255 / Math.max(r, g, b);

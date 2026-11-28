@@ -108,7 +108,7 @@ describe.each(both)('%s reload plan', (_name, plan) => {
     let prev = sampleKeys(plan.hand, 0, []);
     for (let t = step; t <= plan.T; t += step) {
       const v = sampleKeys(plan.hand, t, []);
-      // 每帧（240 Hz）位置变化不超过 2 cm，也就是 4.8 m/s
+      // Per frame (240 Hz) position delta ≤ 2 cm → 4.8 m/s max
       expect(Math.hypot(v[0]! - prev[0]!, v[1]! - prev[1]!, v[2]! - prev[2]!)).toBeLessThan(0.02);
       prev = v;
     }

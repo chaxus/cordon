@@ -1,7 +1,7 @@
-// 粒子的顶点部分（systems/particles/layer.ts），烟层、光层共用。
-// 实例数据：aCenter = (位置, 半径)，aDir = (拉长方向或平面法线, 转角)，aTint = (颜色, 透明度)，
-// aMeta = (图集格, 画法 0 朝相机 1 拉长 2 贴着平面, 材质 0 烟尘 1 液体, 地面高)。
-// uShade > 0.5 的层（烟层）在这里按阴影图算一团粒子受到的太阳光。
+// Particle vertex stage (systems/particles/layer.ts), shared by smoke and glow layers.
+// Instance: aCenter = (position, radius), aDir = (stretch dir or plane normal, spin angle),
+// aTint = (color, alpha), aMeta = (atlas cell, mode 0 camera 1 stretch 2 on-plane, material 0 smoke 1 liquid, ground height).
+// uShade > 0.5 layers compute sun on puff via shadow map in vertex.
 
 struct PartOut {
   @builtin(position) clip: vec4f,
@@ -15,7 +15,7 @@ struct PartOut {
   @location(7) @interpolate(flat) info: vec4f,
 };
 
-/** 阴影图里 p 点照不照得到（1 照得到）：近级在范围里用近级，否则远级，都不在就当照得到。顶点阶段用（不取导数）。 */
+/** Shadow lit at p (1 = lit): near cascade in range else far; outside both → lit. Vertex stage (no derivatives). */
 fn litAt(p: vec3f) -> f32 {
   let w = vec4f(p, 1.0);
   var sc = shadowUvz(frame.lvp0 * w);
@@ -25,11 +25,11 @@ fn litAt(p: vec3f) -> f32 {
     layer = 1;
     if (!inMap(sc)) { return 1.0; }
   }
-  // 5 cm 的余量：粒子不进阴影图，这里只防阴影图本身的深度量化
+  // 5 cm margin: particles are not in shadow map; guards depth quantization
   let eps = 0.05 / max(frame.shadowExtent.z, 1.0);
   return select(0.0, 1.0, sc.z <= shadowDepthAt(sc.xy, layer) + eps);
 }
-/** 一团粒子受到的太阳光：中心和四周四个点的阴影取平均（一团烟一半在阴影里时半亮）。 */
+/** Sun on a puff: average shadow at center and four offset points (half shadow → half bright). */
 fn puffSun(c: vec3f, r: f32) -> vec3f {
   let h = 0.5 * r;
   let lit = (litAt(c) * 2.0 + litAt(c + vec3f(h, 0.0, 0.0)) + litAt(c - vec3f(h, 0.0, 0.0))
@@ -46,7 +46,7 @@ fn puffSun(c: vec3f, r: f32) -> vec3f {
   let toCam = frame.camPos.xyz - c;
   let dist = max(length(toCam), 1e-3);
   let f = toCam / dist;
-  // 朝相机：以相机位置为准的球面朝向（贴近头顶看也不翻转），再按转角转
+  // Camera-facing: billboard from camera position (no flip overhead), then spin angle
   let upRef = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(f.y) > 0.98);
   let right = normalize(cross(upRef, f));
   let up = cross(f, right);
@@ -58,7 +58,7 @@ fn puffSun(c: vec3f, r: f32) -> vec3f {
   var dim = 1.0;
   o.face = vec3f(0.0);
   if (mode > 1.5) {
-    // 贴着平面：在法线的切平面上铺开
+    // On plane: spread in normal's tangent plane
     let n = normalize(aDir.xyz);
     let a = select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(n.z) > 0.9);
     let t0 = normalize(cross(a, n));
@@ -68,7 +68,7 @@ fn puffSun(c: vec3f, r: f32) -> vec3f {
     off = (tx * q.x + ty * q.y) * size;
     o.face = n;
   } else if (mode > 0.5) {
-    // 拉长：沿方向铺满整条，横向总宽至少 1 个像素，变宽的那部分按比例变暗（总亮度不变，远处不闪）
+    // Stretched: along dir, min 1 px wide; darken when widened (constant energy, no distance sparkle)
     let len = length(aDir.xyz);
     let d = aDir.xyz / max(len, 1e-5);
     let cr = cross(d, f);

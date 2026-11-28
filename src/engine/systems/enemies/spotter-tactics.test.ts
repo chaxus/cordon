@@ -5,18 +5,18 @@ const eye = { x: 0, y: 1.6, z: 0 },
   forward = { x: 0, y: 0, z: -1 };
 
 describe('inCrosshair', () => {
-  it('准星正对着算罩住，偏开几度就不算', () => {
+  it('counts as in crosshair when aligned; a few degrees off does not', () => {
     expect(inCrosshair(eye, forward, { x: 0, y: 1.6, z: -15 }, DODGE.cone)).toBe(true);
-    // 15 m 外偏 0.5 m：约 1.9°
+    // 15 m away, 0.5 m lateral ≈ 1.9°
     expect(inCrosshair(eye, forward, { x: 0.5, y: 1.6, z: -15 }, DODGE.cone)).toBe(true);
-    // 15 m 外偏 2 m：约 7.6°
+    // 15 m away, 2 m lateral ≈ 7.6°
     expect(inCrosshair(eye, forward, { x: 2, y: 1.6, z: -15 }, DODGE.cone)).toBe(false);
     expect(inCrosshair(eye, forward, { x: 0, y: 1.6, z: 15 }, DODGE.cone)).toBe(false);
   });
 });
 
 describe('dodgeDir', () => {
-  it('往玩家视线的侧面闪，两边相反，长度为 1', () => {
+  it('flashes sideways from player view; opposite sides oppose; unit length', () => {
     const player = { x: 0, y: 0, z: 0 },
       self = { x: 0, y: 6, z: -15 },
       left = dodgeDir(player, self, 1),
@@ -28,7 +28,7 @@ describe('dodgeDir', () => {
 });
 
 describe('pickHideAngle', () => {
-  it('挑离现在最近的、看不见玩家的角度', () => {
+  it('picks nearest angle where the player cannot see', () => {
     const blockedAbove = (angle: number) => angle > 1;
     expect(pickHideAngle(0, blockedAbove)).toBeCloseTo(BREAK_LOS.offsets[1]);
     expect(pickHideAngle(0, () => false)).toBeNull();

@@ -19,7 +19,7 @@ const makeHooks = (seen = true): MastHooks => ({
   onDown: vi.fn(),
   onTimeout: vi.fn(),
 });
-/** 从南边 20 m 外朝第 0 颗核心平射。 */
+/** 20 m from the south towards the zero core. */
 const shotAtCore = (mast: MastLevel) => {
   const origin = new Vector3(0, 6, -20);
   return { origin, dir: mast.cores[0]!.clone().sub(origin).normalize() };
@@ -35,7 +35,7 @@ describe('mast finale', () => {
     fight.start();
     const hit = fight.raycast(origin, dir, 100);
     expect(hit?.dist).toBeCloseTo(18.9 - MAST_TUNE.coreHitR, 2);
-    // 场景挡在核心前面时打不中
+    // The scene is off the core.
     expect(fight.raycast(origin, dir, 5)).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe('mast finale', () => {
     expect(fight.damage(0, 60)).toBe(false);
     expect(fight.damage(0, 60)).toBe(true);
     expect(hooks.onCore).toHaveBeenLastCalledWith(2, mast.cores[0]);
-    // 打掉的核心不再挡子弹
+    // I'll take the bullet.
     const { origin, dir } = shotAtCore(mast);
     expect(fight.raycast(origin, dir, 100)).toBeNull();
     fight.damage(1, 100);
@@ -77,7 +77,7 @@ describe('mast finale', () => {
       hooks = makeHooks(),
       fight = createMastFight(mast, hooks);
     fight.start();
-    // 光束从 yaw 0（+z）开始转：站在 +z 方向 20 m 处会先被照到
+    // The beam starts with yaw 0 (+z): 20 m in +z will be photographed first
     fight.update(0.05, player(0, 20), false);
     expect(hooks.onSpotted).toHaveBeenCalledTimes(1);
     expect(fight.state.locked).toBe(true);

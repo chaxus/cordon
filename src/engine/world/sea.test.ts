@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WIND_DIR, buildWaves, groupWeights, surfaceAt } from './sea-waves';
 import { SKYLINE } from './harbour-skyline';
 
-/** 一组浪的有效波高：Hs = 4√m0，m0 = Σ a²/2。 */
+/** The effective wave height of a group of waves: Hs = 4√m0, m0 = Σ a²/2. */
 const hs = (amps: number[]) => 4 * Math.sqrt(amps.reduce((s, a) => s + (a * a) / 2, 0));
 const opts = { swell: true, quayX: 30 };
 
@@ -21,12 +21,12 @@ describe('sea waves', () => {
     const atQuay = groupWeights(30, (gap[0] + gap[1]) / 2, true)[0];
     expect(atQuay).toBeGreaterThan(0.1);
     expect(atQuay).toBeLessThan(0.5);
-    // 掩护区（口门外侧）比正对口门的更小
+    // The cover area (outside the door) is smaller than the one directly opposite the door
     expect(groupWeights(30, gap[0] - 200, true)[0]).toBeLessThan(atQuay);
   });
 
   it('never folds the surface over, even outside the breakwater', () => {
-    // 沿风向走一条线：水面上的点移动以后的先后顺序不变（位移场的雅可比 > 0），浪尖就不会翻卷
+    // Walk a line along the wind direction: the order of points on the water surface remains unchanged after moving (Jacobian of the displacement field > 0), and the top of the wave will not roll over.
     const [dx, dz] = WIND_DIR;
     for (const [x0, z0] of [
       [31, 0],

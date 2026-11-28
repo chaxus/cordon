@@ -1,12 +1,12 @@
 /**
- * 粒子的形状图集：程序生成的 4 × 4 格，每格 TILE 像素。
- * 每格四个通道：R、G 是法线的 x、y（0.5 是正对相机，y 向上），B 是厚度（越厚越挡光），A 是覆盖度。
- * - 0–7 烟团：一团团大小不一的球挤在一起（翻滚的烟就是这样一层层鼓出来的），法线按球面算，八个样子轮着用；
- * - 8 尘：细颗粒聚成的一团，边缘碎；
- * - 9 水滴：一个小球；
- * - 10 光点：中间亮、往外按高斯衰减（火花、闪光用）；
- * - 11 波纹：一圈细环（水面上扩开的涟漪，贴着水面画）；
- * - 12–15 空着。
+ * Particle shape atlas: The program generates 4 x 4 grids, each cell T Execute pixel.
+ * Four channels per grid: R, G is the x, y (0.5 is positive to camera, y is up), B is thick (the thicker the light), A is the coverage.
+ * 241 on the ball, eight on the side.
+ * - 8 Dust: a group of fine particles formed and the edges broken;
+ * - 9 drops: a little ball;
+ * - 10 light spots: mid-light, out-press Gauss decay (fire, flash);
+ * - 11 bellows: a coyote (spreading on the surface with a surface painting);
+ * - 12-15 empty.
  */
 import {
   DataTexture,
@@ -29,15 +29,15 @@ export const Frame = {
   Ripple: 11,
   Line: 12,
 } as const;
-/** 一格多少像素：烟团近处一两米大，96 像素看得清一个个鼓包，16 格的图只有 384 × 384。 */
+/** One pixel: The smoke pack is one or two metres large, 96 pixels can see a drum pack, 16 graphs only 384 x 384.*/
 const TILE = 96;
-/** 一团烟由多少个球挤成。 */
+/** A bunch of smoke from how many balls.*/
 const LOBES = 9;
 
-/** 一格的高度场（u、v 在 −1..1，v 向上）：返回 [厚度 0–1, 球面法线 x, 球面法线 y]。 */
+/** A grid of heights (u, v in Formation - 1.1.1 v up): returns [heat 0-1, spherical x, spherical y].*/
 type Sample = readonly [number, number, number];
 
-/** 烟团：LOBES 个球，中间的大、往外的小，取每点最高的那个球面当表面（球挤在一起的样子），表面再加一点细碎的起伏。 */
+/** Smokeballs: LOBES balls, big, small in the middle, take the top of each dot to the surface (like the ball slams together) and add a little bit of a bump to the surface.*/
 const billow = (variant: number, u: number, v: number): Sample => {
   let top = 0,
     nx = 0,
@@ -74,10 +74,10 @@ const sample = (tile: number, u: number, v: number): Sample => {
   if (tile === Frame.Drop)
     return r < 0.8 ? [Math.sqrt(1 - (r / 0.8) ** 2), u / 0.8, v / 0.8] : [0, 0, 0];
   if (tile === Frame.Glow) return [Math.exp(-r * r * 6), 0, 0];
-  // 线：横向是高斯，纵向一直满到两头（几段首尾相接拼成一条，接缝处不变暗）
+  // Line: Horizontal is Goss Documentation, vertically full up to two ends (a few tails in one line, and the seams remain dark)
   if (tile === Frame.Line) return [Math.exp(-v * v * 6), 0, 0];
   if (tile === Frame.Ripple) {
-    // 波前在半径 0.82，后面跟着一道弱一点的；法线朝波峰两侧倾（水面的坡）
+    // The wave is ahead of the radius 0.82, followed by a weaker one; the Assets Line is leaning towards both sides of the peak.
     const s = (r - 0.82) / 0.06,
       ring = Math.exp(-s * s) + 0.35 * Math.exp(-(((r - 0.62) / 0.05) ** 2)),
       tilt = -2 * s * Math.exp(-s * s) * 0.5;
@@ -86,7 +86,7 @@ const sample = (tile: number, u: number, v: number): Sample => {
   return [0, 0, 0];
 };
 
-/** 建图集（RGBA8 数据贴图，带 mip）。 */
+/** Build Atlas (RGBA8 data sticker, with mip).*/
 export const makeParticleAtlas = () => {
   const w = TILE * ATLAS.cols,
     h = TILE * ATLAS.rows,
@@ -96,7 +96,7 @@ export const makeParticleAtlas = () => {
       oy = Math.floor(tile / ATLAS.cols) * TILE;
     for (let y = 0; y < TILE; y += 1)
       for (let x = 0; x < TILE; x += 1) {
-        // 贴图第 0 行对着方片的下边（v = −1），v 向上
+        // Paste line 0 to lower of diamonds (v = - 1), v up
         const [d, nx, ny] = sample(tile, ((x + 0.5) / TILE) * 2 - 1, ((y + 0.5) / TILE) * 2 - 1),
           len = Math.hypot(nx, ny, 1),
           i = ((oy + y) * w + ox + x) * 4;

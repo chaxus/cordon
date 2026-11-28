@@ -1,5 +1,5 @@
-// 灯批次（world/lamps.ts）：顶点色 × 亮度。aLamp = (周期 s，相位 0..1，亮着的时间占周期的比例)，周期 ≤ 0 常亮。
-// 闪法按 LED 信标：点亮几乎是瞬间的（约 10 ms 到全亮），熄灭后按指数余辉衰减（约 80 ms 降到一成），灭着时留 4% 的底光。
+// Lamp batch (world/lamps.ts): vertex color × brightness. aLamp = (period s, phase 0..1, lit fraction of period); period ≤ 0 = always on.
+// LED beacon flash: ~10 ms rise to full, exponential decay after off (~80 ms to 10%), 4% floor when dark.
 struct LampOut { @builtin(position) clip: vec4f, @location(0) col: vec3f, @location(1) level: f32 };
 
 fn lampLevel(lamp: vec3f, t: f32) -> f32 {

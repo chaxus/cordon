@@ -1,6 +1,6 @@
 /**
- * 岸桥吊机的附属部分（world/quay-crane.ts 用）：后伸端的机房，梁上的小车和吊在它海侧的司机室，陆侧的楼梯塔，
- * 海侧门腿的护笼爬梯，塔架后腿上的斜梯，陆侧门腿的电气柜，拖令电缆，电缆卷筒，泛光灯和航空障碍灯。
+ * Ancillary parts of the quay crane (for world/quay-crane.ts): the machine room at the rear extension, the trolley on the beam and the driver's cab suspended on its sea side, the stair tower on the land side,
+ * Cage ladders for the sea side door legs, inclined ladders on the rear legs of the towers, electrical cabinets for the land side door legs, towing cables, cable drums, floodlights and aviation obstruction lights.
  * 
  */
 import { bevelBox, box, cyl, pose, rod, slab, type PropBuilder, type V3 } from '../props/kit';
@@ -39,7 +39,7 @@ const ALONG_X = { r: [0, 0, Math.PI / 2] as V3 };
 const ALONG_Z = { r: [Math.PI / 2, 0, 0] as V3 };
 const shift = (a: V3, c: V3, k = 1): V3 => [a[0] + c[0] * k, a[1] + c[1] * k, a[2] + c[2] * k];
 
-/** 一段栏杆：沿 a→c，立柱每 1.5 m 一根，扶手、中横杆。 */
+/** A section of railing: along a→c, upright posts every 1.5 m, handrails, and middle crossbar. */
 const railing = (b: PropBuilder, a: V3, c: V3) => {
   const len = Math.hypot(c[0] - a[0], c[2] - a[2]),
     n = Math.max(1, Math.round(len / 1.5));
@@ -53,12 +53,12 @@ const railing = (b: PropBuilder, a: V3, c: V3) => {
 };
 
 /**
- * 爬梯的尺寸按 ISO 14122-4：两梯梁之间净宽 0.5 m（0.4–0.6），踏棍间距 0.28 m（0.225–0.3），踏棍直径 26 mm；
- * 护笼从 2.5 m 起（2.2–3 m），每 1.2 m 一圈（不超过 1.5 m），离踏棍 0.69 m（0.65–0.8），竖条间距不超过 0.3 m。
+ * The dimensions of the ladder are in accordance with ISO 14122-4: clear width between two ladder beams 0.5 m (0.4–0.6), rung spacing 0.28 m (0.225–0.3), rung diameter 26 mm;
+ * The guard cage starts at 2.5 m (2.2–3 m), with a circle every 1.2 m (not exceeding 1.5 m), 0.69 m (0.65–0.8) from the running rod, and the vertical bars are spaced not more than 0.3 m apart.
  */
 const LADDER = { half: 0.25, pitch: 0.28, rung: 0.013, cageFrom: 2.5, hoop: 1.2, cageDepth: 0.3 };
 
-/** 一段爬梯：两根梯梁从 foot 到 head（梯梁顶端最后 0.9 m 不设踏棍，当扶手），踏棍沿 across（单位向量）。 */
+/** A section of ladder: two ladder beams from foot to head (the last 0.9 m of the top of the ladder beam is not equipped with rungs and serves as handrails), and the rungs are along the across (unit vector). */
 const ladder = (b: PropBuilder, foot: V3, head: V3, across: V3) => {
   const run: V3 = [head[0] - foot[0], head[1] - foot[1], head[2] - foot[2]],
     len = Math.hypot(...run);
@@ -73,7 +73,7 @@ const ladder = (b: PropBuilder, foot: V3, head: V3, across: V3) => {
   }
 };
 
-/** 机房的范围：后伸端主梁上，宽到两根主梁外侧面。 */
+/** The scope of the machine room: on the main beam at the rear extension end, and as wide as the outer sides of the two main beams. */
 export const HOUSE = {
   x0: CRANE.girder.back + 0.6,
   x1: CRANE.girder.back + 9.6,
@@ -81,7 +81,7 @@ export const HOUSE = {
   h: 4,
 };
 
-/** 屋顶设备：两台百叶通风机，一台冷凝机（顶上风扇罩）。roof 是屋面高。 */
+/** Rooftop equipment: two louver ventilators, one condenser (top fan hood). roof is the height of the roof. */
 const roofKit = (b: PropBuilder, zc: number, cx: number, roof: number) => {
   for (const vz of [-1.4, 1.4]) {
     galv(b, pose(box(0.9, 0.5, 0.9, Infinity), { p: [cx + 2, roof + 0.25, zc + vz] }));
@@ -99,7 +99,7 @@ const roofKit = (b: PropBuilder, zc: number, cx: number, roof: number) => {
   galv(b, pose(cyl(0.06, 0.06, 0.04, 8, false, 1), { p: [cx - 2.5, roof + 0.73, zc] }));
 };
 
-/** 机房：白色钢板房，竖肋，两侧各三扇百叶窗；屋顶镀锌板、通风机和冷凝机，屋顶外沿三面栏杆（编号写在朝堆场那头，见 quay-crane.ts）。 */
+/** Machine room: white steel room with vertical ribs and three shutters on each side; galvanized roof, ventilator and condenser, and railings on three sides of the roof (the number is written on the end facing the yard, see quay-crane.ts). */
 const machineryHouse = (b: PropBuilder, zc: number) => {
   const { x0, x1, z, h } = HOUSE,
     y = GIRDER_TOP,
@@ -130,7 +130,7 @@ const machineryHouse = (b: PropBuilder, zc: number) => {
   railing(b, [x0, roof, zc - z], [x0, roof, zc + z]);
 };
 
-/** 机房的门：+z 侧，门前一块平台伸到走道外沿上方，一段钢梯（两根梯梁、六级踏板）顺着 +x 下到主梁走道。 */
+/** The door of the machine room: On the +z side, a platform in front of the door extends above the outer edge of the walkway, and a steel ladder (two ladder beams, six steps) goes down +x to the main beam walkway. */
 const houseDoor = (b: PropBuilder, zc: number) => {
   const x = HOUSE.x0 + 1.2,
     y = GIRDER_TOP,
@@ -157,7 +157,7 @@ const houseDoor = (b: PropBuilder, zc: number) => {
   railing(b, [x - 0.7, y, inner], [x - 0.7, y, outer]);
 };
 
-/** 小车的八只车轮：两组台车各四只，双轮缘，压在主梁顶的小车轨道上。 */
+/** The eight wheels of the trolley: four in each of the two groups of trolleys, with double rims, are pressed on the trolley track on the top of the main beam. */
 const trolleyWheels = (b: PropBuilder, x: number, zc: number) => {
   const r = TROLLEY.wheelR,
     gz = CRANE.girder.z;
@@ -177,7 +177,7 @@ const trolleyWheels = (b: PropBuilder, x: number, zc: number) => {
   }
 };
 
-/** 臂架头的导向滑轮：一根横梁骑在两根主梁的小车轨道上，两块侧板夹着滑轮，牵引、起升钢丝绳在这里绕回。 */
+/** The guide pulley of the boom head: a cross beam rides on the trolley track of the two main beams, and the two side plates sandwich the pulley. The traction and lifting wire ropes are wound back here. */
 const TIP_SHEAVE_X = CRANE.girder.tip - 1;
 const tipSheave = (b: PropBuilder, zc: number) => {
   const y = TROLLEY.axle + 0.5;
@@ -192,7 +192,7 @@ const tipSheave = (b: PropBuilder, zc: number) => {
     blue(b, pose(box(1.2, 1.1, 0.05, Infinity), { p: [TIP_SHEAVE_X, y, zc + s * 1.35] }));
 };
 
-/** 小车：车架骑在两根主梁顶的轨道上，两头滑轮组；牵引和起升钢丝绳从机房拉过来，经小车再到臂架头的导向滑轮。 */
+/** Trolley: The frame rides on the rails on the top of the two main beams, with pulleys at both ends; the traction and lifting wire rope is pulled from the machine room, passes through the trolley, and then to the guide pulley at the boom head. */
 const trolley = (b: PropBuilder, zc: number) => {
   const x = CRANE.trolleyX,
     y = TROLLEY.axle + 0.5;
@@ -208,7 +208,7 @@ const trolley = (b: PropBuilder, zc: number) => {
     dark(b, rod([x + 2.6, y, zc + rz], [TIP_SHEAVE_X, y, zc + rz], 0.022, 4));
   }
   tipSheave(b, zc);
-  // 司机室的吊架：小车海侧伸出两根悬臂梁
+  // Cab hanger: two cantilever beams extend from the sea side of the car
   for (const s of [-1, 1])
     yellow(
       b,
@@ -216,14 +216,14 @@ const trolley = (b: PropBuilder, zc: number) => {
     );
 };
 
-/** 司机室：小车悬臂下面、两根主梁之间；前窗上沿往外倾 lean（看下面的箱子不反光）。 */
+/** Driver's cab: Under the cantilever of the car, between the two main beams; the upper edge of the front window leans outward (see that the box below is not reflective). */
 export const CAB = { x: CRANE.trolleyX + 4.5, w: 2.7, d: 2.2, h: 2.3, lean: 0.45 };
 const cabBox = () => {
   const top = girderBottom(CAB.x) - 0.3;
   return { top, floor: top - CAB.h };
 };
 
-/** 司机室的壳：顶、后墙、侧窗（梯形，跟着前窗的斜度）、斜前窗、地板窗和窗框，四根吊杆挂到悬臂梁底。 */
+/** The shell of the cab: roof, rear wall, side windows (trapezoid, following the slope of the front window), sloping front window, floor window and window frame, four suspenders are hung to the bottom of the cantilever beam. */
 const cabShell = (b: PropBuilder, zc: number) => {
   const { x, w, d, h, lean } = CAB,
     { top, floor } = cabBox(),
@@ -264,7 +264,7 @@ const cabShell = (b: PropBuilder, zc: number) => {
       );
 };
 
-/** 司机室的门：后墙上，门外一块带栏杆的小平台，一架爬梯贴着小车车架的海侧端面从平台上到车架顶。 */
+/** Driver's cab door: On the back wall, there is a small platform with railings outside the door. A ladder is attached to the seaside end of the trolley frame from the platform to the top of the frame. */
 const cabDoor = (b: PropBuilder, zc: number) => {
   const { x, w } = CAB,
     { floor } = cabBox(),
@@ -278,7 +278,7 @@ const cabDoor = (b: PropBuilder, zc: number) => {
   ladder(b, [ladderX, floor, pz], [ladderX, TROLLEY.axle + 2.3, pz], [0, 0, 1]);
 };
 
-/** 司机室里：一张坐在立柱上的座椅和靠背，两侧操作台（台面一块亮的屏）。 */
+/** In the driver's cab: a seat and backrest sitting on a column, and operating tables on both sides (a bright screen on the table). */
 const cabInterior = (b: PropBuilder, zc: number) => {
   const { x } = CAB,
     { floor } = cabBox(),
@@ -296,24 +296,24 @@ const cabInterior = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 楼梯塔的范围：陆侧、−z 那条腿再往南的空地上，沿 z 摆（让开库棚东门和门前的斜纹区）。 */
+/** The scope of the stair tower: the land side, the open space to the south of the −z leg, and swing along z (get rid of the east door of the warehouse and the twill area in front of the door). */
 export const tower = (zc: number) => ({
   x0: CRANE.land - 2.4,
   x1: CRANE.land - 0.5,
   z0: zc - CRANE.legZ - 9.7,
   z1: zc - CRANE.legZ - 4.5,
 });
-/** 楼梯塔的碰撞盒。 */
+/** Collision box for stair tower. */
 export const stairTowerBox = (zc: number) => {
   const { x0, x1, z0, z1 } = tower(zc);
   return { min: [x0 - 0.1, 0, z0 - 0.1], max: [x1 + 0.1, WALK_Y, z1 + 0.1] };
 };
-/** 15 跑楼梯（单数跑，最后一跑落在北端，接走道桥）。 */
+/** 15 stair runs (odd numbered runs, last run falls at the north end, connecting to the walkway bridge). */
 const FLIGHTS = 15;
-/** 楼梯塔顶接走道的天桥（沿 z，宽 0.9 m）的中线 x。 */
+/** Center line x of the overpass (along z, 0.9 m wide) connecting the walkway at the top of the stair tower. */
 const BRIDGE_X = CRANE.land - 1.45;
 
-/** 一跑楼梯：两根斜梁、一级级踏板、两侧扶手；从 (x, y, za) 升到 (x, y + rise, zb)。 */
+/** One-run stairs: two inclined beams, one step of treads, and handrails on both sides; rising from (x, y, za) to (x, y + rise, zb). */
 const flight = (
   b: PropBuilder,
   x: number,
@@ -334,7 +334,7 @@ const flight = (
     yellow(b, rod([x + (s * w) / 2, y + 1, za], [x + (s * w) / 2, y + rise + 1, zb], 0.02, 5));
 };
 
-/** 楼梯塔：四根角柱落在混凝土基础上，两列折返楼梯上到主梁走道的高度，平台外沿有栏杆（顶层让开天桥口）。 */
+/** Stair tower: four corner columns rest on the concrete foundation, two rows of return stairs go up to the height of the main beam walkway, and there are railings along the outer edge of the platform (the top floor is out of the way of the overpass). */
 const stairTower = (b: PropBuilder, zc: number) => {
   const { x0, x1, z0, z1 } = tower(zc),
     lane = (x1 - x0) / 2,
@@ -367,7 +367,7 @@ const stairTower = (b: PropBuilder, zc: number) => {
   towerBridge(b, zc);
 };
 
-/** 走道桥：从塔顶北端接到 −z 主梁外侧的走道（走道栏杆在这里断开）；中间一根斜撑撑在门腿上。 */
+/** Walkway bridge: the walkway from the north end of the tower top to the outside of the −z main beam (the walkway railing is disconnected here); a diagonal brace in the middle is supported on the door leg. */
 const towerBridge = (b: PropBuilder, zc: number) => {
   const { z1 } = tower(zc),
     bz1 = zc - GIRDER_OUT - 0.95,
@@ -384,12 +384,12 @@ const towerBridge = (b: PropBuilder, zc: number) => {
   );
 };
 
-/** 门架横梁两头比腿中心多伸出多少（quay-crane.ts 的 portal：横梁长 2 legZ + 1.2）。 */
+/** How much more do the portal beams protrude at both ends than the center of the legs (portal from quay-crane.ts: the beam length is 2 legZ + 1.2). */
 const PORTAL_END = 0.6;
 
 /**
- * 护笼爬梯：海侧 −z 门腿朝外（−z）那面，从平衡梁顶上到门架横梁顶（梯梁再高出 1.1 m 当扶手），
- * 每 3 m 一对撑脚撑在腿上；护笼是半圆的箍（两头接在梯梁上），外面七根竖条。
+ * Cage ladder: sea side −z side with door legs facing outward (−z), from the top of the balance beam to the top of the mast beam (the ladder beam is 1.1 m higher to serve as a handrail),
+ * A pair of legs are supported every 3 m; the cage is a semicircular hoop (both ends are connected to the ladder beam) with seven vertical bars on the outside.
  */
 const cagedLadder = (b: PropBuilder, zc: number) => {
   const x = CRANE.sea,
@@ -417,7 +417,7 @@ const cagedLadder = (b: PropBuilder, zc: number) => {
     galv(b, rod(pt(arc(k, 8), LEG_FOOT + LADDER.cageFrom), pt(arc(k, 8), top), 0.012, 4));
 };
 
-/** 塔架斜梯的位置：顺着 −z 那条塔架后腿、在腿朝陆侧那面外 0.85 m，梯脚在走道高，梯梁顶比塔顶平台高 1.1 m。 */
+/** The position of the tower inclined ladder: along the rear leg of the tower at −z, 0.85 m outside the landward side of the leg, the ladder foot is higher than the walkway, and the top of the ladder beam is 1.1 m higher than the tower top platform. */
 const apexLadderLine = (zc: number) => {
   const { back, x, y, z } = CRANE.apex,
     a: V3 = [back, LUG_Y, zc - LUG_Z],
@@ -435,13 +435,13 @@ const apexLadderLine = (zc: number) => {
     across: [side.x, side.y, side.z] as V3,
   };
 };
-/** 塔架斜梯脚下的小平台的 x 范围（走道栏杆在这里断开）。 */
+/** x extent of the small platform at the foot of the tower ramp (where the walkway railing breaks off). */
 const landingX = () => {
   const { foot } = apexLadderLine(0);
   return [foot[0] - 0.85, foot[0] + 0.13] as const;
 };
 
-/** 塔架斜梯，和梯脚下从走道外沿伸出去的小平台（一根托梁从主梁侧面挑出来，外沿两面栏杆）。 */
+/** Tower inclined ladder, and a small platform at the foot of the ladder that protrudes from the outer edge of the walkway (a joist protrudes from the side of the main beam, and there are railings on both sides of the outer edge). */
 const apexLadder = (b: PropBuilder, zc: number) => {
   const { foot, head, across } = apexLadderLine(zc),
     [lx0, lx1] = landingX(),
@@ -459,15 +459,15 @@ const apexLadder = (b: PropBuilder, zc: number) => {
   railing(b, [lx0, WALK_Y, zIn], [lx0, WALK_Y, zOut]);
 };
 
-/** −z 那侧走道栏杆的断口：楼梯塔的天桥、塔架斜梯的小平台。 */
+/** −z The break of the walkway railing on that side: the overpass of the stair tower and the small platform of the tower's inclined ladder. */
 export const walkwayGaps = (): Array<readonly [number, number]> => [
   [BRIDGE_X - 0.45, BRIDGE_X + 0.45],
   landingX(),
 ];
 
-/** 电气柜：陆侧两条门腿朝外（±z）那面，一个两开门的柜子坐在托架上，一扇门上高压警示标志。 */
+/** Electrical cabinet: On the land side with the two door legs facing outward (±z), a two-door cabinet sits on a bracket, with a high-voltage warning sign on one door. */
 const CABINET = { w: 1.2, h: 1.9, d: 0.5, y: 2.95 };
-/** 柜子背面离腿中心多远：腿面加警示套的厚度。 */
+/** How far is the back of the cabinet from the center of the leg: the thickness of the leg surface plus the warning cover. */
 const cabinetFace = () => legWidth(CABINET.y) / 2 + 0.02;
 const electricalBoxes = (b: PropBuilder, zc: number) => {
   const x = CRANE.land,
@@ -493,10 +493,10 @@ const electricalBoxes = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 电缆卷筒：陆侧 +z 门腿外侧；岸电电缆从卷筒垂到地上的喇叭口导向（进码头的电缆槽）。 */
+/** Cable drum: landside +z outside door leg; shore power cable hangs from the drum to the bell mouth guide on the ground (into the cable trough of the dock). */
 const REEL = { x: CRANE.land - 1.4, dz: 1.9, y: 4.6, r: 1.5, guideR: 0.35 };
 
-/** 电气柜、电缆导向口的碰撞盒（挨着门腿，人走得到）。 */
+/** Crash boxes for electrical cabinets and cable guide openings (next to the door legs, within walking distance). */
 export const detailBoxes = (zc: number) => {
   const f = cabinetFace(),
     gz = zc + CRANE.legZ + REEL.dz,
@@ -518,8 +518,8 @@ export const detailBoxes = (zc: number) => {
 };
 
 /**
- * 拖令：−z 那根梁内侧一条工字轨通到臂架头（每 3 m 一根吊架挂在梁侧），十二个滑车挂着一圈圈下垂的三根电缆，
- * 最后一个滑车由小车的拖杆拉着。
+ * Tow order: −z An I-rail on the inside of the beam leads to the boom head (a hanger is hung on the side of the beam every 3 m), and twelve pulleys hang three cables hanging down in a circle.
+ * The last pulley is pulled by the trolley's tow bar.
  */
 const festoon = (b: PropBuilder, zc: number) => {
   const z = zc - CRANE.girder.z + CRANE.girder.w / 2 + 0.35,
@@ -537,7 +537,7 @@ const festoon = (b: PropBuilder, zc: number) => {
     dark(b, pose(box(0.3, 0.22, 0.3, Infinity), { p: [x, y - 0.2, z] }));
     if (i === n) continue;
     const xn = x0 + ((x1 - x0) * (i + 1)) / n,
-      // 离小车越近的圈拉得越开、垂得越浅
+      // The closer the circle is to the car, the wider it is and the shallower it hangs.
       sag = 0.95 - 0.35 * (i / n),
       dip = (k: number) => y - 0.32 - sag * 4 * (k / 4) * (1 - k / 4);
     for (const dz of [-0.07, 0, 0.07])
@@ -554,7 +554,7 @@ const festoon = (b: PropBuilder, zc: number) => {
   }
 };
 
-/** 电缆卷筒：两片辐条轮缘夹着绕满电缆的卷筒，一头减速箱和电机，挂在门腿伸出来的悬臂上；电缆垂到地上的喇叭口。 */
+/** Cable drum: Two spoked rims sandwich a drum filled with cables, with a reduction gearbox and motor at one end, hanging on the cantilever extending from the door legs; the cable hangs to the bell mouth on the ground. */
 const cableReel = (b: PropBuilder, zc: number) => {
   const { x, y, r, guideR } = REEL,
     z = zc + CRANE.legZ + REEL.dz,
@@ -577,7 +577,7 @@ const cableReel = (b: PropBuilder, zc: number) => {
   galv(b, pose(bevelBox(0.8, 0.06, 0.8, 0.02), { p: [x, 0.03, z] }));
 };
 
-/** 泛光灯：主梁下每 8 m 一盏（避开门架横梁），门架横梁底下各两盏，灯面朝下发光。 */
+/** Floodlight: one light every 8 m under the main beam (avoiding the mast beam), two lights each under the mast beam, with the lights facing downwards. */
 const floodlights = (b: PropBuilder, zc: number) => {
   const lamp = (p: V3) => {
     dark(b, pose(box(0.6, 0.3, 0.45, Infinity), { p }));
@@ -590,7 +590,7 @@ const floodlights = (b: PropBuilder, zc: number) => {
     for (const s of [-1, 1]) lamp([x, CRANE.leg.topY - 0.15, zc + s * 3.5]);
 };
 
-/** 不动的附属部分（机房到泛光灯）。 */
+/** Immovable ancillary parts (machine room to floodlights). */
 export const craneDetails = (b: PropBuilder, zc: number) => {
   machineryHouse(b, zc);
   houseDoor(b, zc);
@@ -608,8 +608,8 @@ export const craneDetails = (b: PropBuilder, zc: number) => {
 };
 
 /**
- * 航空障碍灯（ICAO 的中光强红色闪光灯）：同一台吊机上的同步闪，每分钟 40 次；装在塔顶两头、臂架头两根梁上、
- * 机房顶后角、后伸端封板上。司机室顶棚下一盏常亮的暖灯。
+ * Aviation obstruction light (ICAO's medium-intensity red flashing light): synchronized flashing on the same crane, 40 times per minute; installed on both ends of the tower top and two beams at the boom head,
+ * The rear corner of the machine room roof and the rear extension end sealing plate. There is an always-on warm lamp under the ceiling of the driver's cab.
  */
 export const craneLamps = (lamps: Lamps, zc: number) => {
   const red = [9, 0.25, 0.1],

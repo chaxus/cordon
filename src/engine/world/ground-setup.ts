@@ -1,6 +1,6 @@
 /**
- * 地面的组装：码头地面、海面、雨、两个平面反射，积水查询，每帧推进水位。
- * world/ground.ts 的 createGround / showcaseGround 调这里。
+ * Ground assembly: pier ground, sea surface, rain, two plane reflections, water accumulation query, and water level advancement in each frame.
+ * createGround / showcaseGround of world/ground.ts is called here.
  */
 import { BoxGeometry, CylinderGeometry, DataTexture, Group, Mesh } from '../three/binds';
 import type { Camera, Material, Object3D, PerspectiveCamera, WebGLRenderTarget } from 'three';
@@ -40,30 +40,30 @@ interface GroundHost {
   ground?: unknown;
 }
 
-/** 这个模块的地址：生产构建里带内容哈希，作为高度贴图缓存的版本（core/bake-cache.ts）。 */
+/** The address of this module: the production build with content hashing as a height map cache version (core/bake-cache.ts). */
 const MODULE_URL = import.meta.url;
-/** 标线、喷字用的字体（index.html 里加载）：先用备用字体画，正式字体加载完再重画一遍。 */
+/** Fonts used for marking and spraying (loaded in index.html): first draw with the backup font, then redraw it after the official font is loaded. */
 const FONT = '"Big Shoulders Display", "Barlow Condensed", Impact, "Arial Narrow", sans-serif';
-/** 高度贴图每像素多少米：积水坑一两米大，着色器三次插值取样，20 cm 一格边缘看不出方格（各画质一样，isPuddle 和画面对得上）。 */
+/** How many meters per pixel in the height map: the puddle is one or two meters in size, the shader is interpolated three times, and no squares can be seen on the edge of a 20 cm grid (the quality of each image is the same, isPuddle matches the picture). */
 const MASK_CELL = 0.2;
-/** 地面平面在高度贴图外面再铺多宽（m）：站在场地边上往外看，30 m 外是远景的陆地（world/harbour-skyline.ts）或河岸的地面。 */
+/** How wide is the ground plane outside the height map (m): Standing on the edge of the field and looking out, 30 m away is the distant land (world/harbour-skyline.ts) or the ground of the river bank. */
 const APRON_MARGIN = 30;
 
 type Rect = { x0: number; z0: number; w: number; h: number };
-/** 高度贴图盖住的范围：关卡的场地往外 6 m，往海那边到岸线外 2 m。 */
+/** The range covered by the height map: 6 m from the level site and 2 m from the sea to the shoreline. */
 const fieldRect = (t: LevelTerrainDef): Rect => {
   const x0 = t.min[0] - 6,
     z0 = t.min[1] - 6;
   return { x0, z0, w: t.quayX + 2 - x0, h: t.max[1] + 6 - z0 };
 };
-/** 地面平面（和它的平面反射）铺的范围：高度贴图往陆地、往两头再铺 APRON_MARGIN，往海那边到岸线为止。 */
+/** The range of the ground plane (and its plane reflection) is spread: the height map is spread towards the land, then APRON_MARGIN towards both ends, and towards the sea to the coastline. */
 const apronRect = (field: Rect, quayX: number): Rect => {
   const x0 = field.x0 - APRON_MARGIN,
     z0 = field.z0 - APRON_MARGIN;
   return { x0, z0, w: quayX - x0, h: field.h + 2 * APRON_MARGIN };
 };
 
-/** 地面的几张贴图：高度遮罩（按关卡缓存）、细节、标线（字体到了再重画）、黑图。 */
+/** Several textures on the ground: height mask (cached by level), details, reticle (redraw when the font is reached), and black map. */
 const groundTextures = (ctx: GroundHost, opts: FieldOpts, base: string) => {
   const hiRes = (ctx.quality?.tex ?? 512) >= 1_024,
     detailRes = hiRes ? 512 : 256,
@@ -79,7 +79,7 @@ const groundTextures = (ctx: GroundHost, opts: FieldOpts, base: string) => {
     ?.load(`900 40px ${FONT}`)
     .then(marks.redraw)
     .catch(() => {
-      // 字体加载失败就留着备用字体画的那一版
+      // If the font loading fails, just keep the version drawn with the backup font.
     });
   return {
     painted,
@@ -94,8 +94,8 @@ const groundTextures = (ctx: GroundHost, opts: FieldOpts, base: string) => {
 };
 
 /**
- * 积水查询：此刻 (x, z) 的水深、是不是水洼、有多湿。和地面着色器（apron.wgsl）、雨的水花用同一个水位、同一个门槛；
- * 海上、室内、高度贴图以外都当没积水；全局湿度 wet 为 0（?wet=0）时地面是干的。
+ * Water accumulation query: the depth of the water at (x, z) at this moment, whether it is a puddle, and how wet it is. Use the same water level and threshold as the ground shader (apron.wgsl) and rain splashes;
+ * There should be no water at sea, indoors, or outside the height map; when the global humidity wet is 0 (?wet=0), the ground is dry.
  */
 const waterQueries = (
   ctx: GroundHost,
@@ -123,11 +123,11 @@ const waterQueries = (
       return water.level - heightAt(x, z, opts);
     };
   return {
-    /** 积水深度（m，负数是比水面高多少）。 */
+    /** Water depth (m, negative number is how much higher than the water surface). */
     puddleDepth: depth,
-    /** 是不是水洼。 */
+    /** Is it a puddle? */
     isPuddle: (x: number, z: number) => depth(x, z) > PUDDLE_DEPTH,
-    /** 有多湿（0–1，和地面着色器的 wet 一样算）：海上、水洼 1，室内 0，其余是雨淋湿的和水洼边上吸水的较大者。 */
+    /** How wet it is (0–1, calculated the same as wet in the ground shader): sea, puddle 1, indoor 0, the rest being wet from rain or puddle edges absorbing water, whichever is larger. */
     wetnessAt(x: number, z: number): number {
       if (x > opts.quayX) return 1;
       if (indoors(x, z)) return 0;
@@ -138,7 +138,7 @@ const waterQueries = (
   };
 };
 
-/** 建地面。返回的对象是 ctx.ground：积水查询、海面高度、雨量、反射开关、每帧的 update。 */
+/** Build the ground. The returned object is ctx.ground: water accumulation query, sea surface height, rainfall, reflection switch, update of each frame. */
 export const buildGround = async (raw: GameContext) => {
   const ctx = raw as unknown as GroundHost,
     level = resolveLevelDef(raw.params),
@@ -207,7 +207,7 @@ export const buildGround = async (raw: GameContext) => {
   };
 };
 
-/** 码头地面（apron 那块平面）和海面各一个平面反射（world/mirror.ts）。 */
+/** There is a plane reflection (world/mirror.ts) on the dock ground (apron plane) and on the sea surface. */
 const groundMirrors = (
   ctx: GroundHost,
   root: Group,
@@ -231,14 +231,14 @@ const groundMirrors = (
       area: { x0: plane.x0, x1: plane.x0 + plane.w, z0: plane.z0, z1: plane.z0 + plane.h },
       hide: [meshes.apron, meshes.sea, ...rainMeshes],
     }),
-    // 海面的反射：浪把倒影打碎、看不出细节，分辨率取四成；相机朝向没大变时三帧画一次（会动的东西在倒影里最多晚两帧，约 33 ms）
+    // Reflection on the sea surface: The waves shatter the reflection and no details can be seen. The resolution is 40%; when the camera orientation does not change significantly, it is drawn every three frames (moving things will be delayed by up to two frames in the reflection, about 33 ms)
     sea = createMirror(ctx, uniforms.sea, {
       name: 'seaReflection',
       slot: 1,
       planeY: terrain.seaY,
       scale: 0.4,
       every: 3,
-      // 陆地上离岸 20 m 以外的东西映不到海面上（翻到水面下还在陆地底下）
+      // Things on land that are 20 meters away from the shore are not reflected on the sea (if they turn under the water, they are still under the land)
       only: {
         scene: { traverseVisible: (fn) => (root.parent ?? root).traverseVisible(fn) },
         keep: (c, r) => c.x + r > terrain.quayX - 20,
@@ -252,8 +252,8 @@ const groundMirrors = (
 };
 
 /**
- * 地面的展示场景（?show=ground）：地面、海面、雨，加几样参照物（集装箱、油桶、路灯杆），站在码头前沿往堆场看。
- * 先拿掉场景里展示用的地板（showcase 外壳放的一块平板）。
+ * The display scene on the ground (?show=ground): ground, sea surface, rain, add a few reference objects (containers, oil barrels, street lamp poles), stand in front of the dock and look towards the yard.
+ * First remove the floor used for display in the scene (a flat plate on which the showcase shell is placed).
  */
 export const groundShowcase = async (raw: GameContext) => {
   const ctx = raw as unknown as GroundHost;
@@ -266,7 +266,7 @@ export const groundShowcase = async (raw: GameContext) => {
       mesh.castShadow = mesh.receiveShadow = true;
       props.add(mesh);
     };
-  // 一只 40 尺箱、一只 20 尺箱（ISO 外形 12.19 / 6.06 × 2.44 × 2.59 m）、两只 200 L 油桶、一根路灯杆
+  // One 40-foot box, one 20-foot box (ISO shape 12.19 / 6.06 × 2.44 × 2.59 m), two 200 L oil drums, and one street light pole
   add(new Mesh(new BoxGeometry(12.19, 2.59, 2.44), ctx.mats.get('paint_blue')), -2, 1.295, 6);
   add(new Mesh(new BoxGeometry(6.06, 2.59, 2.44), ctx.mats.get('paint_red')), 6, 1.295, -3);
   add(new Mesh(new CylinderGeometry(0.29, 0.29, 0.88, 20), ctx.mats.get('steel_rust')), 9, 0.44, 4);

@@ -1,5 +1,5 @@
 /**
- * 照明：堆场高杆灯和移动式工作灯架。
+ * Lighting: Yard high pole lights and mobile work light stands.
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -22,7 +22,7 @@ const WHITE: RGB = [1, 1, 1];
 const LED = 0xfff2dc;
 const seedOf = (opts: PropOpts, n: number) => Math.abs(opts.seed ?? 0) % n;
 
-/** 一盏 LED 泛光灯：铝压铸的扁盒（散热鳍片在背面），正面一块发光板，两侧一个 U 形支架。 */
+/** An LED floodlight: a die-cast aluminum flat box (cooling fins on the back), a luminous panel on the front and a U-shaped bracket on both sides. */
 const floodHead = (
   b: PropBuilder,
   at: { x: number; y: number; z: number; yaw: number; tilt: number },
@@ -33,7 +33,7 @@ const floodHead = (
     place = (geo: ReturnType<typeof box>) =>
       pose(pose(geo, { r: [at.tilt, 0, 0] }), { p: [at.x, at.y, at.z], r: [0, at.yaw, 0] });
   b.add('steel_dark', place(bevelBox(w, h, t, 0.01)), WHITE, { ground: 0, streaks: 0.3 });
-  // 背面的散热鳍片
+  // Cooling fins on the back
   for (let k = 0; k < 6; k += 1) {
     b.add(
       'steel_dark',
@@ -49,7 +49,7 @@ const floodHead = (
     );
   }
   b.glow(place(pose(box(w * 0.86, h * 0.8, 0.004, 1), { p: [0, 0, t / 2 + 0.002] })), LED, 9);
-  // U 形支架：两侧的耳板
+  // U-shaped bracket: ear plates on both sides
   for (const s of [-1, 1]) {
     b.add(
       'steel_galv',
@@ -61,8 +61,8 @@ const floodHead = (
 };
 
 /**
- * 高杆灯：14 m 八角锥形镀锌杆（底部外径 300 mm、顶部 140 mm），杆脚一块底板、四颗地脚螺栓和螺母，
- * 下面 0.3 m 高的混凝土基础；离地 0.6 m 一个检修门。杆顶一个灯架横梁，四盏 LED 泛光灯朝四个方向斜向下照。
+ * High pole lamp: 14 m octagonal conical galvanized pole (outer diameter at bottom 300 mm, top 140 mm), a base plate, four anchor bolts and nuts at the pole foot,
+ * A concrete foundation 0.3 m high below; an access door 0.6 m above the ground. There is a light frame beam on the top of the pole, and four LED floodlights illuminate diagonally downwards in four directions.
  */
 const buildLightMast = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 109 + 3),
@@ -95,7 +95,7 @@ const buildLightMast = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 杆身：八角形截面的回转体（8 段）
+  // Shaft: octagonal cross-section body of revolution (8 segments)
   const shaft: P2[] = [
     [0.15, 0.325],
     [0.07, H],
@@ -110,7 +110,7 @@ const buildLightMast = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 灯架：杆顶一个短套管，上面一根十字横梁，四个方向各一盏灯
+  // Light stand: a short sleeve on the top of the pole, a cross beam on top, and a light in each of the four directions.
   b.add(
     'steel_galv',
     pose(cyl(0.085, 0.085, 0.3, 8, false, 1), { p: [0, H - 0.1, 0] }),
@@ -134,7 +134,7 @@ const buildLightMast = (ctx: GameContext, variant: number) => {
       0.36,
     );
   }
-  // 编号竖着分两行写在八角杆朝前的那个面上（面宽约 0.11 m）
+  // The number is written vertically in two lines on the front side of the octagonal pole (the width of the side is about 0.11 m)
   b.label('LM', 0.045, { p: [0, 2.26, 0.131] }, { color: 'black', distress: 0.3 });
   b.label(`${40 + variant * 3}`, 0.045, { p: [0, 2.2, 0.131] }, { color: 'black', distress: 0.3 });
   return b.build(
@@ -147,8 +147,8 @@ const buildLightMast = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 移动式工作灯：三脚架（三条腿张开 120°，腿间一圈撑杆），伸缩立杆（两节，接缝处一个锁紧旋钮），
- * 顶上 T 形横杆挂两盏 LED 灯朝前下方照；电缆从立杆上绕下来拖在地上，接一个插头。
+ * Mobile work light: tripod (three legs spread 120°, a pole between the legs), telescopic pole (two sections, a locking knob at the seam),
+ * Two LED lights are hung on the T-shaped crossbar on the top to shine forward and downward; the cable is wrapped around the pole and dragged on the ground to connect to a plug.
  */
 const buildFloodlightStand = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 113 + 5),
@@ -172,7 +172,7 @@ const buildFloodlightStand = (ctx: GameContext, variant: number) => {
       [0.6, 0.6, 0.6],
       { ground: 0 },
     );
-    // 撑杆：腿的中点连到立杆
+    // Pole: midpoint of leg connected to pole
     b.add(
       'paint_yellow',
       rod([foot[0] * 0.5, hub * 0.5, foot[2] * 0.5], [0, hub * 0.62, 0], 0.008, 5),
@@ -201,12 +201,12 @@ const buildFloodlightStand = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // T 形横杆和两盏灯
+  // T-bar and two lights
   b.add('steel_galv', pose(box(0.5, 0.04, 0.04, 1), { p: [0, top, 0] }), WHITE, { ground: 0 });
   for (const x of [-0.15, 0.15]) {
     floodHead(b, { x, y: top + 0.03, z: 0.05, yaw: 0, tilt: 0.35 }, 0.28, 0.22);
   }
-  // 电缆：沿立杆螺旋往下，拖到地上
+  // Cable: spiral down the pole and drag to the ground
   const cable: [number, number, number][] = [];
   for (let k = 0; k <= 10; k += 1) {
     const t = k / 10,
@@ -224,7 +224,7 @@ const buildFloodlightStand = (ctx: GameContext, variant: number) => {
     { ground: 0.2 },
   );
   b.label('110V', 0.03, { p: [0, 0.85, 0.027] }, { color: 'black', distress: 0.3 }, 0.026);
-  // 三脚架的脚伸出 0.48 m，下半截按脚的范围挡，上半截只挡立杆
+  // The legs of the tripod extend 0.48 m. The lower half is blocked by the range of the legs, and the upper half only blocks the pole.
   return b.build(
     [1, 2.2, 1],
     [

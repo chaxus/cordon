@@ -1,7 +1,7 @@
 /**
- * 场地大门：悬臂式推拉门（停在开着的位置）和门洞两侧的门柱。
- * 尺寸按常见的悬臂推拉门：门扇 80 × 80 方管框、门洞 6 m 外加 0.6 m 搭接，尾部配重段约门洞的 30%，
- * 底梁卡在两个滚轮小车上，顶部由导向柱上的一对滚轮扶住；门柱 200 × 200 方管，下面 1.2 m 套黄黑警示套。
+ * Venue Gate: Cantilevered sliding door (stopped in the open position) and door posts on either side of the door opening.
+ * The dimensions are based on common cantilever sliding doors: door leaf 80 × 80 square tube frame, door opening 6 m plus 0.6 m overlap, tail counterweight section approximately 30% of the door opening,
+ * The bottom beam is stuck on two roller trolleys, and the top is supported by a pair of rollers on the guide pillar; the door pillar is a 200 × 200 square tube, with a yellow and black warning cover 1.2 m below.
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -20,8 +20,8 @@ const GALV = {
 };
 
 /**
- * 推拉门的尺寸（局部坐标）：门扇沿 x 从 X0 到 X1，配重段在 X0..JOINT，挂网段在 JOINT..X1（门头在 X1）；
- * 底梁 BEAM 宽 × 高、底面在 BEAM_Y；框管截面 TUBE；顶管顶面在 TOP。
+ * The dimensions of the sliding door (local coordinates): the door leaf edge x is from X0 to X1, the counterweight section is at X0..JOINT, and the hanging net section is at JOINT..X1 (the door head is at X1);
+ * Bottom beam BEAM width × height, bottom surface at BEAM_Y; frame tube section TUBE; top tube top surface at TOP.
  */
 const INFILL = 6.6;
 const TAIL = 1.9;
@@ -35,10 +35,10 @@ const BEAM_Y = 0.16;
 const FRAME_Y = BEAM_Y + BEAM.h;
 const TOP = FRAME_Y + LEAF_H;
 const TUBE = 0.08;
-/** 导向柱：离门头的距离、偏向里侧（+z）多少、高。 */
+/** Guide column: distance from the door head, how much to the inside (+z), and height. */
 const GUIDE = { x: X1 - 0.95, z: 0.16, h: TOP + 0.08 };
 
-/** 门扇的骨架：底梁、顶管、三根立管，配重段的斜撑和竖撑，挂网段的中横管。 */
+/** The frame of the door leaf: bottom beam, top tube, three vertical tubes, diagonal braces and vertical braces in the counterweight section, and the middle horizontal tube in the net hanging section. */
 const leafFrame = (b: PropBuilder) => {
   const galv = (geo: ReturnType<typeof box>) => b.add('steel_galv', geo, WHITE, GALV);
   galv(pose(box(SLIDE_L, BEAM.h, BEAM.w, Infinity), { p: [0, BEAM_Y + BEAM.h / 2, 0] }));
@@ -55,7 +55,7 @@ const leafFrame = (b: PropBuilder) => {
   );
 };
 
-/** 挂网段：中立管两边两片网；门头一块黄黑警示板（关门时最先碰到门柱）；里侧一块警示牌。 */
+/** Hanging net section: two pieces of net on both sides of the neutral pipe; a yellow and black warning board at the door (first to hit the door pillar when closing the door); and a warning sign on the inside. */
 const leafInfill = (b: PropBuilder) => {
   const meshH = LEAF_H - TUBE * 1.6;
   for (const [a, c] of [
@@ -88,7 +88,7 @@ const leafInfill = (b: PropBuilder) => {
   b.label('KEEP CLEAR', 0.08, { p: [plate.x, plate.y - 0.08, 0.034] }, { color: 'black' });
 };
 
-/** 一个滚轮小车：混凝土墩、底板、车体、四个轮子（露在底梁两侧）。 */
+/** A roller trolley: concrete pier, bottom plate, body, and four wheels (exposed on both sides of the bottom beam). */
 const carriage = (b: PropBuilder, x: number) => {
   b.add('concrete', pose(bevelBox(0.62, 0.1, 0.5, 0.012), { p: [x, 0.05, 0] }), CONCRETE, {
     ground: 0.3,
@@ -117,7 +117,7 @@ const carriage = (b: PropBuilder, x: number) => {
   }
 };
 
-/** 导向柱：方管立在里侧（+z），顶上一道横担，一对尼龙滚轮夹着顶管；脚下一块混凝土墩。 */
+/** Guide column: a square tube stands on the inside (+z), with a cross arm on top, a pair of nylon rollers sandwiching the top tube; a concrete pier at the foot. */
 const guidePost = (b: PropBuilder) => {
   const { x, z, h } = GUIDE;
   b.add('steel_galv', pose(box(0.1, h, 0.1, Infinity), { p: [x, h / 2, z] }), WHITE, GALV);
@@ -143,9 +143,9 @@ const guidePost = (b: PropBuilder) => {
 };
 
 /**
- * 推拉门，建成开着的样子：局部 +x 是关门时门扇走的方向，门头在 +x 一头。
- * 滚轮小车和导向柱固定在门洞旁边的地上，门开着时它们在门头附近；关门时门扇从它们上面滑过去，配重段停在它们上面。
- * 局部 +z 是场地里侧：警示牌、导向柱都在这一侧。
+ * The sliding door is built to be open: the local +x is the direction of the door leaf when closing, and the door head is at the +x end.
+ * The roller trolley and the guide column are fixed on the ground next to the door opening. When the door is open, they are near the door head; when the door is closed, the door leaf slides over them and the counterweight section stops on them.
+ * Local +z is the inner side of the venue: warning signs and guide posts are all on this side.
  */
 const buildSlideGate = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 61 + 13);
@@ -165,7 +165,7 @@ const buildSlideGate = (ctx: GameContext, variant: number) => {
 
 const POST = { s: 0.2, h: 3.2, sleeve: 1.2 };
 
-/** 门柱的脚：混凝土包脚、底板、四颗地脚螺栓。 */
+/** The feet of the doorpost: concrete feet, base plate, and four anchor bolts. */
 const postFoot = (b: PropBuilder) => {
   b.add('concrete', pose(bevelBox(0.6, 0.06, 0.6, 0.01), { p: [0, 0.03, 0] }), [0.86, 0.84, 0.8], {
     ground: 0.3,
@@ -187,7 +187,7 @@ const postFoot = (b: PropBuilder) => {
   }
 };
 
-/** 卡座：+x 一侧两块竖板夹出一道槽，槽底一条橡胶垫，门头推进来卡住。 */
+/** Card holder: +x Two vertical plates on one side create a groove, and there is a rubber pad at the bottom of the groove. The door head is pushed in and stuck. */
 const postCatch = (b: PropBuilder) => {
   const { s } = POST;
   for (const dz of [-0.07, 0.07]) {
@@ -205,7 +205,7 @@ const postCatch = (b: PropBuilder) => {
   });
 };
 
-/** 门柱：200 方管立在底板上，顶上封板，下面套警示套；接门的那根多一个卡座（withCatch）。 */
+/** Door post: 200 square tube standing on the bottom plate, with sealing plate on the top and warning cover on the bottom; the one connected to the door has an additional card holder (withCatch). */
 const buildGatePost = (ctx: GameContext, variant: number, withCatch: boolean) => {
   const b = new PropBuilder(ctx, variant * 37 + 3),
     { s, h, sleeve } = POST;

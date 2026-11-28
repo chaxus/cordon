@@ -1,9 +1,9 @@
 /**
- * 第一人称步枪 TR-4 Linesman 的模型：只出几何体（按材质分组，带顶点色）和一份尺寸表，
- * 动画、手的姿势、枪口焰、抛壳、开镜对准都读这份尺寸表（RIFLE）。
+ * The first person's model for the rifle TR-4 Linesman: only geometry (grouped by material, coloured with vertex) and a scale,
+ * Animation, hand positions, gun fire, shells, lenses are all read in this scale (RIFLE).
  *
- * 坐标：米，枪口朝 −z，y 向上；u 表示往前的距离（u = −z）。造型和两种敌人一个路子：
- * 平直的倒角面、六角护木上的长斜槽、拱顶的封闭式红点、带侧孔的制退器、短骨架托。
+ * Coordinate: Mi, gun point -z, y up; MANAGEMENT (u = 1.0) The modeling and the two enemy paths:
+ * Straight upside-down, long slants on the hexagon Handguard, closed red dots on the arch, recoilers with side holes, short skeletons.
  */
 import type { Marking } from './markings';
 import {
@@ -21,16 +21,16 @@ import { merge, paint, type RGB } from './model-kit';
 
 type P2 = readonly [number, number];
 
-/** 尺寸表：手、动画、特效、开镜都从这里取。 */
+/** The scale: hand, animation, special effects, mirrors.*/
 export const RIFLE = {
   name: 'TR-4 Linesman',
-  /** 枪口（制退器前端）。 */
+  /** Gunshot (backer front end).*/
   muzzle: [0, 0, -0.531],
-  /** 抛壳口里弹壳出来的位置。 */
+  /** Casing out of the shell hole.*/
   eject: [0.023, 0.004, -0.028],
-  /** 瞄准光轴的高度；开镜时把它对到眼睛上。 */
+  /** Aim at the height of the Trial axis; turn it on to the eye while opening the mirror.*/
   sightY: 0.069,
-  /** 瞄具的窗口（镜片的轮廓，x、y）。 */
+  /** Aim windows ( Surveys, x, y).*/
   window: [
     [-0.016, 0.057],
     [0.016, 0.057],
@@ -39,50 +39,50 @@ export const RIFLE = {
     [-0.0122, 0.081],
     [-0.016, 0.0772],
   ],
-  /** 弹匣组的位置（弹匣几何以它为原点，向下 0.212 m）。 */
+  /** The location of the Magazine group (magazine geometry is based on it, down 0.212 m).*/
   magPos: [0, -0.02, -0.0665],
-  /** 开火时枪机后坐的距离。 */
+  /** The distance from which the Bolt sits behind the fire.*/
   boltTravel: 0.062,
   railTop: 0.0435,
-  /** 握把上扣扳机那只手的掌心。 */
+  /** Hold the hand on the trigger.*/
   grip: [0, -0.1, 0.073],
   handguard: [0, 0, -0.255],
-  /** 护木的内切半径（托护木那只手按它握）。 */
+  /** Handguard's inner cut radius.*/
   handguardR: 0.021,
-  /** 垂直前握把握把身的中心（托护木那只手绕着它握）。 */
+  /** Vertical CAPCUSE THE CLASS (the hand of Tohandguard is around it).*/
   foregrip: [0, -0.061, -0.28],
-  /** 左侧拉机柄。 */
+  /** Left-handing handle.*/
   handlePos: [-0.026, 0.007, -0.078],
 } as const;
 
 /**
- * 枪身上的刻字（贴花）：[名字，x, y, z, 高，面]。名字是贴花图集里的格子；位置贴在本模型的表面上，
- * 第四个数是往前的距离 u（不是 z），面 'L' / 'R' 朝 ∓x，'T' 朝上。
+ * The engraving on the gun (poster): [name, x, y, z, high, face]. The name is the grid Apparel; the position is on the surface of the model.
+ * The fourth is the distance forward u (not z), the face 'L'/ 'R' towards the ∓x, 'T' up.
  */
 export const RIFLE_MARKINGS: readonly Marking[] = [
-  // 下机匣两侧、弹匣井上方：型号、厂名、口径
+  // Lower side of receiver, above Magazine well: model, plant name, calibre
   ['model', -0.0168, -0.0165, 0.078, 0.0085, 'L'],
   ['maker', -0.0168, -0.03, 0.083, 0.0028, 'L'],
   ['cal', -0.0168, -0.0335, 0.083, 0.0026, 'L'],
   ['model', 0.0168, -0.0165, 0.078, 0.0085, 'R'],
-  // 右侧一枚厂标，在型号的后方（从右侧看是型号左边）
+  // A plant sign on the right, behind the model.
   ['logo', 0.0168, -0.017, 0.05, 0.009, 'R'],
-  // 快慢机周围的档位
+  // The slot around the slow machine.
   ['auto', -0.0168, -0.027, 0.0335, 0.0036, 'L'],
   ['semi', -0.0168, -0.0262, 0.049, 0.0036, 'L'],
   ['safe', -0.0168, -0.0362, 0.062, 0.0036, 'L'],
   ['auto', 0.0168, -0.027, 0.0335, 0.0036, 'R'],
   ['safe', 0.0168, -0.0362, 0.062, 0.0036, 'R'],
-  // 护木侧面留空的那块平面
+  // The plane left empty on handguard's side.
   ['rack', -0.0213, -0.002, 0.205, 0.016, 'L'],
   ['rack', 0.0213, -0.002, 0.205, 0.016, 'R'],
-  // 上机匣左侧板、下机匣右后
+  // Upreceiver left panel, downreceiver right behind
   ['warn', -0.0221, 0.0185, -0.03, 0.0052, 'L'],
   ['warn', 0.0168, -0.026, -0.064, 0.006, 'R'],
-  // 红点镜身两侧
+  // Red dot mirrors on both sides.
   ['optic', -0.0207, 0.056, 0.021, 0.0024, 'L'],
   ['optic', 0.0207, 0.056, 0.021, 0.0024, 'R'],
-  // 导轨齿顶的编号
+  // The number of the gear top.
   ['r2', 0, 0.04365, -0.049, 0.003, 'T'],
   ['r4', 0, 0.04365, -0.029, 0.003, 'T'],
   ['r6', 0, 0.04365, 0.061, 0.003, 'T'],
@@ -91,23 +91,23 @@ export const RIFLE_MARKINGS: readonly Marking[] = [
   ['r12', 0, 0.04365, 0.121, 0.003, 'T'],
 ];
 
-/** 每种材质一组几何体：ano 阳极氧化铝（机匣、护木、导轨）、gun 磷化钢（枪管、小零件）、poly 聚合物（握把、托）、
- * plain 哑光（孔里的暗面、橡胶）、bolt 枪机（单独的网格，开火时后坐）、mag 弹匣、round 弹匣口那发子弹、
- * handle 拉机柄（单独的网格，换弹时被拉动）。 */
+/** The geometry of each material Wider: ano Aluminium Anode Oxygen (receiver, handguard, guide), gun phosphorous steel (barrel, small parts), poly polymers (handheld, tort),
+ * Plain dumb light (dark side of the hole, rubber), Bolt bo Investments (separate grid, seat when fired), Mag Magazine, round Magazine
+ * Handle charging handle (separate grid, pulled while reloading). */
 export type RifleGeometries = Record<
   'ano' | 'gun' | 'poly' | 'plain' | 'bolt' | 'mag' | 'round' | 'handle',
   BufferGeometry
 >;
 
 // ---------------------------------------------------------------------------------------------
-// 几何工具
+// Geometric Tool
 
 const X = new Vector3(1, 0, 0),
   Y = new Vector3(0, 1, 0),
   Z = new Vector3(0, 0, 1),
   FWD = new Vector3(0, 0, -1);
 
-/** 用三个轴和原点把局部几何放进枪的坐标系（三个轴要构成右手系，面才不会翻）。 */
+/** Place a local geometry into the coordinates of the gun with three axes and origin (the three axes are to form the right-hand band Improve the face without turning).*/
 const place = (
   geo: BufferGeometry,
   ex: Vector3,
@@ -124,7 +124,7 @@ const toShape = (outline: readonly P2[], holes: readonly (readonly P2[])[] = [])
   return shape;
 };
 
-/** 把轮廓挤出 depth，带一圈很小的倒角；返回的几何 z 在 [0, depth]。 */
+/** Squeeze the contours out of depth, with a small back angle; return geometry z in [0, depth].*/
 const extrude = (
   outline: readonly P2[],
   depth: number,
@@ -137,7 +137,7 @@ const extrude = (
     bevelEnabled: b > 0,
     bevelThickness: b,
     bevelSize: b,
-    // 外形往里收一个倒角宽，尺寸才和轮廓一致；带孔的不收（兼容层里收进会把孔一起封掉），这类件倒角取小
+    // The size of the angle is the same as the contours; the non-receipt of the lacquer (the cascading layer closes the hole together) and the rewinding of such items is small
     bevelOffset: holes.length ? 0 : -b,
     bevelSegments: 1,
     curveSegments: 6,
@@ -145,7 +145,7 @@ const extrude = (
   return geo.translate(0, 0, b);
 };
 
-/** 侧面轮廓（u 往前、y 往上）沿 x 从 x0 挤到 x1。 */
+/** 1/ The side contour (u forward, y up) follows x to x1 from x0.*/
 const side = (
   outline: readonly P2[],
   x0: number,
@@ -154,7 +154,7 @@ const side = (
   holes: readonly (readonly P2[])[] = [],
 ) => place(extrude(outline, x1 - x0, bevel, holes), FWD, Y, X, new Vector3(x0, 0, 0));
 
-/** 截面轮廓（x、y）沿枪身从 u0 挤到 u1。 */
+/** Cross-section contour (x, y) squeezed from u0 to u1.*/
 const section = (
   outline: readonly P2[],
   u0: number,
@@ -163,7 +163,7 @@ const section = (
   holes: readonly (readonly P2[])[] = [],
 ) => place(extrude(outline, u1 - u0, bevel, holes), X, Y, Z, new Vector3(0, 0, -u1));
 
-/** 回转体：轮廓是 [半径，u]，绕平行于枪管、过 (x, y) 的轴转一圈。 */
+/** Recursive: The contours are [radio, u], orbiting the axis parallel to the barrel, through (x, Promote).*/
 const lathe = (profile: readonly P2[], x = 0, y = 0, segments = 20) =>
   place(
     new LatheGeometry(
@@ -176,7 +176,7 @@ const lathe = (profile: readonly P2[], x = 0, y = 0, segments = 20) =>
     new Vector3(x, y, 0),
   );
 
-/** 倒角方块：中心 (x, y, u)，尺寸 w（x）、h（y）、d（沿枪身）。 */
+/** Reverse square: Centre (x, y, u), size w (x), h (y), d (on the gun).*/
 const block = (w: number, h: number, d: number, x: number, y: number, u: number, bevel = 0.0006) =>
   section(
     [
@@ -190,17 +190,17 @@ const block = (w: number, h: number, d: number, x: number, y: number, u: number,
     bevel,
   );
 
-/** 沿 x 的短圆柱（销钉、旋钮）：中心 (x, y, u)。 */
+/** Short cylinder along x (pin, knob): center (x, y, u). */
 const pin = (r: number, len: number, x: number, y: number, u: number, seg = 12) =>
   new CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2).translate(x, y, -u);
 
-/** 沿枪身的细圆杆（磨亮的棱、管线）：从 u0 到 u1，轴心在 (x, y)。 */
+/** A fine circle bar along the body of the gun (branded elastics, Legislative lines): from  Meanwhile to u1, the axis is (x, y).*/
 const rodZ = (r: number, u0: number, u1: number, x: number, y: number, seg = 6) =>
   new CylinderGeometry(r, r, u1 - u0, seg).rotateX(Math.PI / 2).translate(x, y, -(u0 + u1) / 2);
 
 /**
- * 跑道形的孔（沿 u 长 len、宽 w），中心 (cu, cv)，可以斜 tilt：绕中心一圈取 20 个方向，
- * 每个方向落在离它近的那个半圆上（两个半圆的圆心在长轴上，相距 len − w）。
+ * Runway holes (up u long len, wide w), center (cu, cv), can be tilted to tilt: take 20 directions around the center,
+ * Each direction falls on the half circle close to it (two half-round hearts on long axes, distance of len – w).
  */
 const slot = (cu: number, cv: number, len: number, w: number, tilt = 0): P2[] => {
   const r = w / 2,
@@ -221,13 +221,13 @@ const slot = (cu: number, cv: number, len: number, w: number, tilt = 0): P2[] =>
 };
 
 // ---------------------------------------------------------------------------------------------
-// 模型
+// Model
 
-/** 顶点色：材质给底色，这里只调明暗；大于 1 的是磨亮的金属边。 */
+/** vertex colour: The material gives the background colour, which is only darkened here; more than one is a sharpened metal edge.*/
 const TONE = {
   base: [1, 1, 1],
   edge: [5.2, 5.25, 5.5],
-  /** 护木的钨灰涂层：和黑色机匣分出两色。 */
+  /** Handguard's tungsten ash coated: two colors with black receiver.*/
   grey: [4.4, 4.45, 4.7],
   dim: [0.55, 0.55, 0.57],
   dark: [0.02, 0.02, 0.022],
@@ -239,8 +239,8 @@ const TONE = {
 } as const satisfies Record<string, RGB>;
 
 /**
- * 上机匣：一个空心的盒子——两块侧墙（右墙开抛壳口，左墙开拉机柄槽）、顶板、底板。
- * 后端是低一截的尾板，前端斜切；里面左墙贴一层暗衬，从抛壳口看进去是枪机和暗面。
+ * Up Regulator: An empty box - two sides of the wall (right wall with shell openings and left wall with Charging Handle slots), top and bottom.
+ * The back end is a low tailboard, with the front end tilted; inside the left wall is a dark liner, which is Bolt and the dark side from the side of the shell.
  */
 const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const wall: P2[] = [
@@ -258,7 +258,7 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
   ano.push(
     paint(side(wall, -0.0205, -0.0172, 0.0009, [slot(0.07, 0.0085, 0.05, 0.007)]), TONE.base),
   );
-  // 顶板（导轨坐在上面）和底板
+  // Top plate (guided on top) and bottomboard
   ano.push(
     paint(
       section(
@@ -278,21 +278,21 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
     ),
   );
   ano.push(paint(block(0.0344, 0.003, 0.197, 0, -0.0025, 0.0015, 0.0004), TONE.base));
-  // 顶板两条斜棱磨亮
+  // Two sides of the 7, the top plate is Paragraphs
   for (const sx of [-1, 1]) {
     ano.push(paint(rodZ(0.0008, -0.061, 0.091, sx * 0.0193, 0.0331), TONE.edge));
   }
-  // 尾板顶上的盖板（缓冲管从这里进去）
+  // On the top of the tailboard.
   ano.push(paint(block(0.041, 0.004, 0.037, 0, 0.022, -0.0795, 0.0008), TONE.base));
   plain.push(paint(block(0.001, 0.028, 0.064, -0.0166, 0.0125, 0.026, 0), TONE.dark));
-  // 侧墙上一道加强筋、抛壳口后面的挡壳板
+  // On the side wall, a stretcher, a shell plate behind the shell mouth.
   for (const sx of [-1, 1]) {
     ano.push(paint(block(0.0022, 0.0036, 0.15, sx * 0.0211, 0.025, 0.01), TONE.base));
   }
   ano.push(paint(block(0.006, 0.01, 0.012, 0.0232, 0.014, -0.012, 0.0015), TONE.base));
-  // 左侧一块加高的侧板，和拉机柄槽之间留一道暗缝；侧板上三道纵向凹槽，两端各一颗内六角螺钉
+  // A side plate on the left side, with a dark slit between the Charging Handle slot; three vertical dents on the side plate, one of the six-angle screws at each end
   ano.push(paint(block(0.0014, 0.011, 0.1, -0.0212, 0.0185, -0.03, 0.0005), TONE.base));
-  // 三道暗线在刻字（u −0.03 附近）处断开
+  // Three dark lines are cut off by engraving.
   for (const y of [0.0155, 0.0185, 0.0215]) {
     for (const [u, len] of [
       [-0.059, 0.022],
@@ -305,7 +305,7 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
     gun.push(paint(pin(0.0017, 0.0008, -0.0222, 0.0185, u, 6), TONE.bright));
   }
   ano.push(paint(block(0.0006, 0.0016, 0.1, -0.0219, 0.0123, -0.03, 0.0002), TONE.dark));
-  // 两侧一道分件缝和几颗螺钉
+  // One piece at a time and a few screws on both sides.
   for (const sx of [-1, 1]) {
     ano.push(paint(block(0.0008, 0.0012, 0.17, sx * 0.0206, 0.004, 0.0, 0.0002), TONE.dark));
     for (const [y, u] of [
@@ -316,7 +316,7 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       gun.push(paint(pin(0.0026, 0.0014, sx * 0.0209, y, u, 6), TONE.bright));
     }
   }
-  // 左墙下段一条长凹窗：暗的窗底，上下两条磨亮的边，两端各一颗六角螺钉（拉机柄槽在它前面）
+  // A Translated Window at the Bottom of the Left Wall: Dark Undertow, two sharpened sides up and down, one hexagonal screw at each end.
   plain.push(paint(block(0.0004, 0.0062, 0.1, -0.0207, 0.0075, -0.018, 0), TONE.dark));
   for (const y of [0.0042, 0.0108]) {
     ano.push(paint(rodZ(0.0007, -0.068, 0.032, -0.0207, y), TONE.edge));
@@ -324,7 +324,7 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
   for (const u of [-0.074, 0.038]) {
     gun.push(paint(pin(0.0024, 0.0012, -0.0211, 0.0075, u, 6), TONE.bright));
   }
-  // 前端和护木接口的螺圈
+  // The screws of the front-end and the handguard interface
   gun.push(
     paint(
       lathe(
@@ -345,7 +345,7 @@ const upperReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
   );
 };
 
-/** 下机匣：比上机匣窄，弹匣井往下张开，扳机护圈、扳机、弹匣释放钮、空仓挂机柄。 */
+/** Lower receiver: narrower than upper receiver, Magazine well opened down, wrenchs, triggers, Magazine release buttons, empty holders.*/
 const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const half = 0.0166;
   ano.push(
@@ -370,7 +370,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       TONE.base,
     ),
   );
-  // 弹匣井口一圈张开的唇
+  // Magazinemag well open lips
   ano.push(
     paint(
       section(
@@ -395,7 +395,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       TONE.base,
     ),
   );
-  // 扳机护圈：一条整体的弯板
+  // Carve: a whole bend
   const guard: P2[] = [];
   for (let i = 0; i <= 10; i += 1) {
     const t = i / 10;
@@ -406,10 +406,10 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
     guard.push([-0.046 + t * 0.078, -0.05 - 0.006 * Math.sin(t * Math.PI)]);
   }
   gun.push(paint(side(guard, -0.0055, 0.0055, 0.0006), TONE.steel));
-  // 护圈前后两根立柱接到机匣上
+  // Two poles in front and back of the collar are on the receiver.
   gun.push(paint(block(0.009, 0.014, 0.006, 0, -0.047, -0.044, 0.0008), TONE.steel));
   gun.push(paint(block(0.009, 0.012, 0.006, 0, -0.046, 0.031, 0.0008), TONE.steel));
-  // 扳机：一片弯刃
+  // Trigger: A budgetary blade
   gun.push(
     paint(
       side(
@@ -428,7 +428,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       TONE.steel,
     ),
   );
-  // 右侧弹匣释放钮、左侧空仓挂机柄、两颗贯穿销
+  // Right side Magazine release button, left side silo hanger, two through.
   gun.push(paint(pin(0.0042, 0.003, half + 0.0012, -0.014, 0.036, 14), TONE.steel));
   gun.push(paint(block(0.0026, 0.012, 0.02, -half - 0.0012, -0.02, 0.016, 0.0008), TONE.steel));
   for (const [y, u] of [
@@ -438,7 +438,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
     gun.push(paint(pin(0.0022, 2 * half + 0.0012, 0, y, u, 10), TONE.bright));
   }
   plain.push(paint(block(0.025, 0.002, 0.06, 0, -0.0505, 0.0665, 0), TONE.dark));
-  // 护圈前面一片往下伸的弹匣释放拨片，后端一颗分解销（带磨亮的销头）和快慢机定位螺钉
+  // A magazine stretching down in front of the collar releases the chip, a decomposition at the back end and a fast track Reliable.
   gun.push(
     paint(
       side(
@@ -460,7 +460,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
     gun.push(paint(pin(0.002, 0.0016, sx * (half + 0.0009), -0.009, -0.084, 12), TONE.bright));
   }
   gun.push(paint(pin(0.0014, 0.0012, -half - 0.0006, -0.0485, 0.056, 8), TONE.bright));
-  // 弹匣井两侧：一圈凸起的边框（前后两条竖边、下沿一条横边，边上磨亮）、中间三条竖筋；上下机匣之间一道合缝线
+  // And three times between upper and lower receivers of Line alone
   for (const sx of [-1, 1]) {
     const x = sx * (half + 0.0006);
     for (const u of [0.036, 0.099]) {
@@ -475,16 +475,16 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       paint(block(0.0004, 0.001, 0.19, sx * (half + 0.0001), -0.0042, 0.004, 0), TONE.dark),
     );
   }
-  // 下机匣下沿两条磨亮的棱（扳机前一段、弹匣井一段）
+  // Afterwards, two 1.15-s Harmonized Prisms below Receiver (first paragraph defend)
   for (const sx of [-1, 1]) {
     ano.push(paint(rodZ(0.0008, -0.038, 0.033, sx * (half - 0.0003), -0.0338), TONE.edge));
     ano.push(paint(rodZ(0.0008, -0.09, -0.046, sx * (half - 0.0003), -0.0398), TONE.edge));
   }
-  // 弹匣井口的唇边磨亮
+  // Magazinemag well's lips Excluding
   for (const sx of [-1, 1]) {
     ano.push(paint(rodZ(0.0009, 0.031, 0.103, sx * 0.0185, -0.0562), TONE.edge));
   }
-  // 左侧后段一块凹板：暗的板面、凸起的边框（边上磨亮）、四角四颗六角螺钉
+  // A dent in the back of the left side: dark panel, bumped border (branded on the side), four hexagonal screws
   {
     const x = -half - 0.0003,
       [ua, ub, ya, yb] = [-0.079, -0.046, -0.036, -0.014];
@@ -511,7 +511,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
       }
     }
   }
-  // 两侧的减重凹槽（暗）和弹匣井前缘的防滑横纹
+  // Skeletons ( Common) on both sides and smooth crosses on the front edge of Magazine well
   for (const sx of [-1, 1]) {
     for (const [u, y, len] of [[-0.01, -0.021, 0.03]] as const) {
       plain.push(
@@ -532,7 +532,7 @@ const lowerReceiver = (ano: BufferGeometry[], gun: BufferGeometry[], plain: Buff
   }
 };
 
-/** 握把：往后斜的聚合物握把，两侧一块细纹防滑面板，底部收口。 */
+/** Handle: Slashed polymer handles, side by side with a stripe-proof panel, bottom closing.*/
 const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
   const outline: P2[] = [
     [-0.046, -0.038],
@@ -547,7 +547,7 @@ const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
     [-0.088, -0.04],
   ];
   poly.push(paint(side(outline, -0.0128, 0.0128, 0.0026), TONE.base, 0.05));
-  // 防滑面板：每侧一块略凸的薄片
+  // Skid panels: a thin piece on each side
   const panel: P2[] = [
     [-0.06, -0.058],
     [-0.067, -0.092],
@@ -568,7 +568,7 @@ const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
   poly.push(paint(block(0.022, 0.004, 0.03, 0, -0.1355, -0.087, 0.0012), TONE.dim));
 };
 
-/** 短骨架托：缓冲管上一块带颊托的托身，托底一块橡胶垫（整支枪的最后端不过 z 0.177）。 */
+/** Short-bone cavity: a cheek-to-kiss cover on the buffer line and a rubber mattress on the floor (the last end of the whole gun is not even z 0.177).*/
 const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeometry[]) => {
   gun.push(
     paint(
@@ -631,7 +631,7 @@ const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeome
   for (const sx of [-1, 1]) {
     const x0 = sx > 0 ? 0.0115 : -0.0127,
       x1 = sx > 0 ? 0.0127 : -0.0115;
-    // 两侧的颊托板：钨灰色（同护木），上沿一道磨亮的棱，两颗螺钉固定
+    // On both sides: tungsten gray (and handguard), a sharpened ellipse on the top, two screws fixed
     poly.push(
       paint(
         side(
@@ -653,7 +653,7 @@ const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeome
       gun.push(paint(pin(0.0019, 0.0008, sx * 0.0131, 0.019, u, 6), TONE.bright));
     }
     poly.push(paint(rodZ(0.0007, -0.164, -0.121, sx * 0.0126, 0.0272), TONE.edge));
-    // 托身后段一条钨灰侧板（在通孔后面），和颊托之间露出一道黑色
+    // A tungsten ash sideboard in the back, and a black one between the cheeks.
     poly.push(
       paint(
         side(
@@ -671,7 +671,7 @@ const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeome
         0.06,
       ),
     );
-    // 托身下沿一个背带穿孔（暗）
+    // Put yourself under a belt.
     plain.push(
       paint(
         side(
@@ -684,7 +684,7 @@ const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeome
       ),
     );
   }
-  // 托底橡胶垫上的横纹
+  // The crossline on the bottom rubber mat.
   for (let i = 0; i < 7; i += 1) {
     plain.push(
       paint(block(0.025, 0.0016, 0.0012, 0, 0.022 - i * 0.012, -0.1755, 0.0003), TONE.rubber),
@@ -692,7 +692,7 @@ const stock = (poly: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeome
   }
 };
 
-/** 顶部导轨：一条底座加一排齿（齿距 1 cm），一直伸到护木前端。 */
+/** Top track: one base seat and one set of teeth (1 cm), stretching up to the front end of the Handguard.*/
 const rail = (ano: BufferGeometry[]) => {
   ano.push(
     paint(
@@ -710,11 +710,11 @@ const rail = (ano: BufferGeometry[]) => {
       TONE.dim,
     ),
   );
-  // 导轨底座两条上棱磨亮
+  // It's a two-way street.
   for (const sx of [-1, 1]) {
     ano.push(paint(rodZ(0.0007, -0.058, 0.395, sx * 0.0104, 0.0393), TONE.edge));
   }
-  // 导轨两端各一块挡块
+  // One block at each end of the track.
   for (const u of [-0.057, 0.394]) {
     ano.push(paint(block(0.0226, 0.0058, 0.006, 0, 0.0412, u, 0.0012), TONE.base));
   }
@@ -724,8 +724,8 @@ const rail = (ano: BufferGeometry[]) => {
 };
 
 /**
- * 护木：侧面朝 ±x 的六角管，每块面板上一排长斜槽（侧面的刻字处留空），前端一块端板、
- * 底下一个止手块；顶部的尖角由导轨的底座盖住。
+ * handguard: side towards the hexagonal tube, side of each panel with a long slant (empty cipher on the side), front end panel,
+ * (b) Under a hand block; the tip of the top is covered by the base of the track.
  */
 const handguard = (
   ano: BufferGeometry[],
@@ -745,7 +745,7 @@ const handguard = (
       sideFace = face === 0 || face === 3,
       holes: P2[][] = [];
     for (let u = 0.128; u < u1 - 0.02; u += 0.036) {
-      // 侧面板在刻字的位置留出一块平面（跳过的两条槽之间，大约 u 0.18..0.255）
+      // The side panel leaves a plane in the typed position (between two slots, approximately u 0.18 Physical 255)
       if (sideFace && u > 0.165 && u < 0.245) {
         continue;
       }
@@ -769,7 +769,7 @@ const handguard = (
       ),
     );
   }
-  // 六角的每条棱上一道磨亮的边（顶上那条被导轨立筋盖住，不画）
+  // Each of the six-point sides is sharpened.
   for (let k = 0; k < 6; k += 1) {
     const a = ((k + 0.5) / 6) * Math.PI * 2;
     if (Math.abs(a - Math.PI / 2) < 0.1) {
@@ -780,14 +780,14 @@ const handguard = (
       paint(rodZ(0.0009, u0 + 0.002, u1 - 0.002, Math.cos(a) * rr, Math.sin(a) * rr), TONE.edge),
     );
   }
-  // 左侧前段一截小导轨（挂灯、挂激光的位置），前端一个快拆背带扣
+  // A small track on the front left side (poster, position of laser) and a fast-discovery belt button on the front end
   ano.push(paint(block(0.0026, 0.0118, 0.072, -r - 0.0013, 0, 0.334, 0.0004), TONE.base));
   for (let u = 0.302; u < 0.368; u += 0.01) {
     ano.push(paint(block(0.0022, 0.0126, 0.0046, -r - 0.0036, 0, u, 0.0005), TONE.base));
   }
   gun.push(paint(pin(0.0046, 0.0034, -r - 0.0017, 0, 0.386, 18), TONE.steel));
   plain.push(paint(pin(0.0022, 0.0006, -r - 0.0035, 0, 0.386, 12), TONE.dark));
-  // 护木里面一层暗的衬管：斜槽看进去是深色，像真的开了孔
+  // A dark liner inside the handguard: it looks like it's dark. It looks like a real hole.
   plain.push(
     paint(
       lathe(
@@ -802,7 +802,7 @@ const handguard = (
       TONE.dark,
     ),
   );
-  // 导轨下面的立筋，把导轨架到护木上
+  // The stretch under the track. Put it on the hangguard.
   ano.push(
     paint(
       section(
@@ -819,7 +819,7 @@ const handguard = (
       TONE.base,
     ),
   );
-  // 前端板：六角外形，中间穿枪管
+  // Front end plate: hexagonal shape, intermediate barrel
   const hex: P2[] = [];
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6,
@@ -833,8 +833,8 @@ const handguard = (
   }
   gun.push(paint(section(hex, u1 - 0.004, u1 + 0.002, 0.0008, [bore]), TONE.steel));
   gun.push(paint(section(hex, u0 - 0.002, u0 + 0.003, 0.0008, [bore]), TONE.steel));
-  // 垂直前握把（托护木那只手握着它；位置和手指一起解出来，见 hand-model.ts）：
-  // 护木底下一块安装座，略往下张开的聚合物握把身，三道钨灰色防滑环，底部一块钢底盖
+  // Vertical forelock (the hand of Tohandguard holds it; the position is removed with the finger, see hand-model.ts):
+  // An installation below The Handguard, a slightly open polymer handle, three tungsten-grey smoothing rings, and a steel cap on the bottom.
   ano.push(paint(block(0.016, 0.006, 0.032, 0, -0.0235, 0.28, 0.0012), TONE.base));
   poly.push(
     paint(
@@ -855,7 +855,7 @@ const handguard = (
   gun.push(
     paint(new CylinderGeometry(0.0146, 0.0146, 0.004, 18).translate(0, -0.0975, -0.28), TONE.steel),
   );
-  // 止手块：护木底下靠前，往前斜
+  // 49. Block: Handguard leans forward and leans forward.
   poly.push(
     paint(
       side(
@@ -875,7 +875,7 @@ const handguard = (
   );
 };
 
-/** 枪管和制退器：制退器两侧各三个排气孔，前端倒角。 */
+/** Gun tube and retort: three vents on each side of the retort, front Coherence.*/
 const barrel = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   gun.push(
     paint(
@@ -893,7 +893,7 @@ const barrel = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
       TONE.steel,
     ),
   );
-  // 制退器：六角的外形，后端一圈锁紧螺母，三排侧孔、顶上两个孔，前端一圈齿冠
+  // Repressor: the shape of the hexagon, one circle of locks at the back, three rows of side holes, two holes on top, one crown at the front end
   gun.push(
     paint(
       lathe(
@@ -953,7 +953,7 @@ const barrel = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   );
 };
 
-/** 拉机柄：机匣左侧的一个折叠拉柄，前缘有防滑齿（单独一个网格，空仓换弹时被手拉着往后走）。 */
+/** charging handle: a folding handle on the left side of receiver, with smooth teeth at the front edge (a single 733 grid, empty silo reload being pulled back with Authorities). Export*/
 const chargingHandle = (gun: BufferGeometry[]) => {
   const [hx, hy, hz] = RIFLE.handlePos,
     u = -hz;
@@ -970,8 +970,8 @@ const chargingHandle = (gun: BufferGeometry[]) => {
 };
 
 /**
- * 红点：导轨上一块夹座，夹座上拱顶的封闭式镜身，前面一圈遮光罩，右侧调节钮、左侧电池仓、顶上一颗风偏钮。
- * 镜身的窗口和 RIFLE.window 一样大（镜片另画）。
+ * Red dots: a clamp on the track, a closed mirror on the arch on the handle, a circle of shades in the front, a right button, a left battery silo, a wind button on the top.
+ * The mirror window is as big as RIFLE.window.
  */
 const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const top = RIFLE.railTop,
@@ -985,10 +985,10 @@ const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeomet
   }
   const glass = RIFLE.window.map(([x, y]) => [x, y] as const).reverse();
   ano.push(paint(section(arch, 0.006, 0.036, 0.0004, [glass]), TONE.base));
-  // 遮光罩：稍大一圈的拱，前缘斜切
+  // Mask: a slightly larger arch, a prior slope
   const hood = arch.map(([x, y]) => [x * 1.04, 0.052 + (y - 0.052) * 1.04] as const);
   ano.push(paint(section(hood, 0.036, 0.043, 0.0004, [glass]), TONE.base));
-  // 遮光罩前缘一圈磨亮的边
+  // The bright side of the front line.
   gun.push(
     paint(
       section(
@@ -1001,7 +1001,7 @@ const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeomet
       TONE.steel,
     ),
   );
-  // 夹座：下宽上窄的梯形座，左侧一块夹爪和两颗内六角螺钉，右侧一根横穿螺栓配六角螺母和扳把
+  // P Openings: Annexes of the lower and narrow gradients, one claw on the left and two inner hexagonal screws, and one on the right with a cross-crossing bolt with a hexagonal nut and a trigger
   ano.push(
     paint(
       section(
@@ -1024,13 +1024,13 @@ const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeomet
   }
   gun.push(paint(pin(0.0042, 0.0055, 0.0186, top + 0.0032, 0.0215, 6), TONE.steel));
   gun.push(paint(block(0.0022, 0.0034, 0.014, 0.0222, top + 0.0032, 0.0165, 0.0006), TONE.steel));
-  // 调节钮和电池仓
+  // Control buttons and batteries.
   gun.push(paint(pin(0.0048, 0.004, 0.0225, 0.068, 0.02, 16), TONE.steel));
   gun.push(paint(pin(0.0058, 0.0045, -0.0228, 0.066, 0.02, 18), TONE.steel));
   gun.push(
     paint(new CylinderGeometry(0.0042, 0.0042, 0.004, 16).translate(0, 0.0892, -0.021), TONE.steel),
   );
-  // 顶上风偏钮一圈滚花、镜身两侧各两颗螺钉、后端一圈橡胶护圈
+  // The top wind listens to a roll, two screws on both sides of the mirror, a rubber collar on the back.
   for (let k = 0; k < 14; k += 1) {
     const a = (k / 14) * Math.PI * 2;
     gun.push(
@@ -1063,7 +1063,7 @@ const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeomet
       TONE.rubber,
     ),
   );
-  // 镜身后端一圈暗面，让窗口的边看得出厚度
+  // A dark side behind the mirror, so the side of the window can see thick. degrees
   plain.push(
     paint(
       section(
@@ -1079,8 +1079,8 @@ const optic = (ano: BufferGeometry[], gun: BufferGeometry[], plain: BufferGeomet
 };
 
 /**
- * 枪机：圆柱机体，前端细一圈的机头和一圈六个闭锁凸笋，顶上导气键和凸轮销，右侧抽壳钩。
- * 静止时机头顶进枪管尾；开火时整块沿 +z 后坐 RIFLE.boltTravel。
+ * Bolt: Illicit cylinders, a 95-percent front-end head and six closed-locked cones, from the top, guided air keys and cam, and right Participants.
+ * At a static time, the end of the barrel; at the time of the fire, the whole block followed the +z seat at RIFLE.boltTravel.
  */
 const BOLT_Y = 0.006;
 const bolt = (parts: BufferGeometry[]) => {
@@ -1116,14 +1116,14 @@ const bolt = (parts: BufferGeometry[]) => {
 };
 
 /**
- * 弹匣（以弹匣组为原点，往下共 0.212 m）：上段 6 cm 竖直，下段整体往前倾 0.2 rad（直的，不是弧）。
- * 下段两侧各一块椭圆凸起的握持面和两道横向防滑带，右侧上段一条余弹窗，底部一块随下段倾斜的托底板。
+ * Magazine (based on the Magazine group and a total of 0.212 m): 6 cm vertically in the previous paragraph and 0.2 Rad (direct, not arc) in the next part.
+ * An ellipse on both sides of the next paragraph holds the face and two horizontal slides, against a residual window on the upper side of the right, and against a tilted bottom of the lower part.
  */
 export const MAG = { len: 0.212, upper: 0.06, rake: 0.2, half: 0.0112, depth: 0.03 } as const;
 const magazine = (parts: BufferGeometry[]) => {
   const d = MAG.depth,
     lowerLen = MAG.len - MAG.upper,
-    /** 下段的局部几何（原点在折点、往 −y 延伸）转到弹匣坐标。 */
+    /** The local geometry of the following paragraph (the original point is at the fold, extending to -y) to the Magazine coordinates.*/
     tilt = (geo: BufferGeometry) => geo.rotateX(MAG.rake).translate(0, -MAG.upper, 0);
   parts.push(
     paint(
@@ -1164,7 +1164,7 @@ const magazine = (parts: BufferGeometry[]) => {
   for (const sx of [-1, 1]) {
     const x0 = sx > 0 ? MAG.half : -MAG.half - 0.0012,
       x1 = sx > 0 ? MAG.half + 0.0012 : -MAG.half;
-    // 椭圆握持面
+    // Ellipse Holder
     const oval: P2[] = [];
     for (let k = 0; k < 20; k += 1) {
       const a = (k / 20) * Math.PI * 2;
@@ -1193,7 +1193,7 @@ const magazine = (parts: BufferGeometry[]) => {
       );
     }
   }
-  // 右侧余弹窗：一条暗的竖缝，在弹匣露出机匣的那一截上
+  // Left bullet window on the right: a dark slit on the side where Magazine exposed receiver
   parts.push(
     paint(
       side(
@@ -1210,7 +1210,7 @@ const magazine = (parts: BufferGeometry[]) => {
       TONE.dark,
     ),
   );
-  // 托底板：随下段倾斜，前端多出一个拉手
+  // Threadboard: Tilt over the next paragraph, one more pull at the front end Hands.
   parts.push(
     paint(
       tilt(
@@ -1230,7 +1230,7 @@ const magazine = (parts: BufferGeometry[]) => {
       TONE.dim,
     ),
   );
-  // 供弹口：两条往里卷的唇
+  // Shots: 2 lips rolled in
   for (const sx of [-1, 1]) {
     parts.push(
       paint(
@@ -1253,8 +1253,8 @@ const magazine = (parts: BufferGeometry[]) => {
 };
 
 /**
- * 弹匣口那发子弹：按尺寸算出来的弹壳（底缘、抽壳槽、锥形弹身、肩、弹颈）和尖头弹头（切线卵形）。
- * 只在弹匣在枪上、换弹拿着新弹匣时露出来。
+ * The bullet in Magazine ' s mouth: casing by size (baseline, shell tank, cone, shoulder, neck) and pointy warheads (lined ovaries).
+ * Only when Magazine was on the gun and reload with the new Magazine.
  */
 const cartridgeProfile = (): { brass: P2[]; copper: P2[] } => {
   const base = -0.019,
@@ -1278,7 +1278,7 @@ const cartridgeProfile = (): { brass: P2[]; copper: P2[] } => {
     [neckR, shoulder],
     [neckR, neckEnd],
   ];
-  // 切线卵形：半径 R 的圆弧从弹颈处的 bulletR 收到尖
+  // Cutted: Radius R's arc received a tip from the bullet R at the neck
   const len = tip - neckEnd,
     R = (bulletR ** 2 + len ** 2) / (2 * bulletR),
     copper: P2[] = [];
@@ -1295,7 +1295,7 @@ const round = (parts: BufferGeometry[]) => {
   parts.push(paint(lathe(copper, 0, 0.005, 14), TONE.copper));
 };
 
-/** 整支枪的几何体（每次调用新建）。 */
+/** Geometry of the whole gun (new units every call).*/
 export function buildRifleModel(): RifleGeometries {
   const ano: BufferGeometry[] = [],
     gun: BufferGeometry[] = [],

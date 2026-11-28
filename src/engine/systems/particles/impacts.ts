@@ -1,20 +1,20 @@
 /**
- * 弹着点：子弹打在什么上，按材料断裂、变形的方式归类出效果，再加打中敌人的两种（机身、弱点）。
+ * Bullet impacts: material fracture/deformation classes plus enemy body vs weak-point hits.
  *
- * | 类别 | 材料标签 | 表现 |
+ * | Class | Material tags | Effect |
  * | --- | --- | --- |
- * | 脆性矿物 | concrete、asphalt、stone、brick，没列到的都算这一类 | 浅坑和裂纹，崩出渣子和石粉 |
- * | 薄金属 | metal、rust、paint（集装箱的波纹板 1.6–2 mm） | 打穿的小孔、崩掉一圈漆；火花 |
- * | 厚金属 | gunmetal、hull、steel | 凹坑、坑底磨亮；更多火花 |
- * | 木头 | wood、plank、pallet | 顺纹撕开的孔，木刺、木屑 |
- * | 织物 | rope、tarp、fabric | 撕开的小口、几丝纤维 |
- * | 橡胶 | rubber、tire | 小口子 |
- * | 塑料 | plastic、polymer | 小口子，崩几粒碎屑 |
- * | 玻璃 | glass | 星形裂纹，玻璃碴顺着子弹往前飞 |
- * | 水 | water、积水 | 水花和水柱 |
- * | 泥土 | dirt、sand、gravel | 深色的坑，土块和尘 |
+ * | Brittle mineral | concrete, asphalt, stone, brick (default) | Shallow pit/cracks, chips and dust |
+ * | Thin metal | metal, rust, paint (1.6–2 mm corrugation) | Through-hole, paint chip ring, sparks |
+ * | Thick metal | gunmetal, hull, steel | Dent with polished floor, more sparks |
+ * | Wood | wood, plank, pallet | Tear along grain, splinters |
+ * | Fabric | rope, tarp, fabric | Small rip, loose fibers |
+ * | Rubber | rubber, tire | Small tear |
+ * | Plastic | plastic, polymer | Small hole, chip bits |
+ * | Glass | glass | Star crack, forward glass shards |
+ * | Water | water, puddle | Splash and jet |
+ * | Dirt | dirt, sand, gravel | Dark crater, clods and dust |
  *
- * 碎屑的方向：正着打时沿表面法线崩出来，擦着打时偏向子弹反弹的方向（斜着打的弹坑，喷出物顺着子弹往前）。
+ * Debris direction: head-on ejects along surface normal; grazing biases toward bullet ricochet (oblique crater spray follows the round).
  */
 import { Frame } from './atlas';
 import type { DebrisKind } from './debris';
@@ -37,7 +37,7 @@ export type ImpactClass =
   | 'water'
   | 'dirt';
 
-/** 材料标签归到哪一类（标签可以带后缀，如 wood_pallet、paint_blue）。 */
+/** Material labels belong to categories (labels can be suffocated, e.g. food pallet, paper blue).*/
 export const classify = (surface: string): ImpactClass => {
   const s = surface.toLowerCase(),
     is = (...names: string[]) => names.some((n) => s === n || s.startsWith(`${n}_`));
@@ -54,24 +54,24 @@ export const classify = (surface: string): ImpactClass => {
 };
 
 /**
- * 电弧：等离子体约 7,000 K。它看上去偏蓝紫，是氮、氧和金属蒸气的谱线，不是黑体色；这里只取黑体色的白偏蓝。
- * 亮度：物理上远超显示范围（通道本身比 2,000 K 的火花亮几千倍），色调映射以后早就是纯白，取 150：
- * 再亮只会让泛光糊满半个屏幕。
+ * Arc: Plasma approximately 7,000 K. It looks blue and blue. It's a spectrum of nitrogen, oxygen and metal vapour, not in bold; only white blues in bold.
+ * Brightness: Physically far above Encouraged range (the channel itself is thousands of times brighter than the spark of 2,000 K), the color map is white enough to take 150 CLD:
+ * It'll only fill half the screen with light.
  */
 const ARC_K = 7_000;
 const ARC_RADIANCE = 150;
 /**
- * 打坏的电路短路时接触时通时断：每次起弧持续 10–30 ms，0.3 s 里重新起弧几次，一闪一闪的。
- * 起弧的次数、每次多久（s）、间隔（s）。
+ * Broken circuit short-circuit contact breaks: each arc lasts 10-30 ms, 0.3 s re-arguments, flashes.
+ * Number of arcs, how many times (s), spacing (s).
  */
 const ARC_STRIKES = [3, 6] as const;
 const ARC_LIFE = 0.025;
 const ARC_GAP = [0.03, 0.09] as const;
-/** 金属上的闪光：火花刚飞出时约 1,900 K 的黄白，亮 20 ms（和撞击的那一下闪光一样短）。 */
+/** Flash on metal: Yellow white, 20 ms (as short as the flash of impact) about 1,900 K at the moment the sparks first flew.*/
 const SPARK_FLASH_K = 1_900;
 const SPARK_FLASH_S = 0.02;
 
-/** 弹着点要用到的其他特效。 */
+/** Other special effects to be used at Race Point.*/
 export interface ImpactDeps {
   glow: ParticleStore;
   rand: () => number;
@@ -89,11 +89,11 @@ export interface ImpactDeps {
     toward: Vec,
     o: { count: number; speed: readonly [number, number]; half?: number },
   ) => void;
-  /** 一下闪光（点光源）：颜色（0xRRGGBB）、亮度、照多远（m）、多久（s）。 */
+  /** A flash (point source): Colour (0xRRRGBB), brightness, how far (m), how long (s).*/
   flash: (pos: Vec, color: number, intensity: number, distance: number, duration: number) => void;
 }
 
-/** 一次撞击的几何：撞在 p，表面法线 n，子弹方向 dir，碎屑主要飞的方向 out。 */
+/** Geometry of an impact: impact at p, surface line n, bullet direction dir, main direction of debris out.*/
 interface Hit {
   p: Vec;
   n: Vec;
@@ -101,7 +101,7 @@ interface Hit {
   out: Vec;
 }
 
-/** 在 a 和 b 之间按 t 插值再归一。 */
+/** between a and b by t plugs.*/
 const lean = (a: Vec, b: Vec, t: number): Vec => {
   const x = a.x + (b.x - a.x) * t,
     y = a.y + (b.y - a.y) * t,
@@ -116,10 +116,10 @@ export const createImpacts = (deps: ImpactDeps) => {
     arcRGB = emberColor(ARC_K, ARC_K).map((c) => c * ARC_RADIANCE),
     arcHex = kelvinHex(ARC_K),
     sparkHex = kelvinHex(SPARK_FLASH_K),
-    // 还没起的弧：位置、法线、什么时候起
+    // What's not yet up? Location, legal lines, when?
     pending: { p: Vec; n: Vec; at: number }[] = [];
   let time = 0,
-    // 点光源一共只有几盏，枪口焰、爆炸也要用：弹着点同时最多亮一盏，上一盏灭了才亮下一盏
+    // There's only a few light sources, and there's fire and blast: one at the same time at the same time.
     lightUntil = -1;
 
   const light = (p: Vec, color: number, intensity: number, distance: number, duration: number) => {
@@ -128,7 +128,7 @@ export const createImpacts = (deps: ImpactDeps) => {
     deps.flash(p, color, intensity, distance, duration);
   };
 
-  /** 一次起弧：从 p 出发三道折线（每道三段，每段随机拐），蓝白。 */
+  /** One arc: three folds from the p. (three bits, each randomly) and blue and white.*/
   const arc = (p: Vec, n: Vec) => {
     const glow = deps.glow,
       f = glow.f;
@@ -160,7 +160,7 @@ export const createImpacts = (deps: ImpactDeps) => {
     }
   };
 
-  /** 面罩：深色玻璃碎、火花，里面的电路一闪一闪地起弧（亮一盏灯，从第一次起弧亮到最后一次）。 */
+  /** Masks: Dark glass pieces, sparks, with a flash of the electrical circuits in it (lighting a light, from the first to the last).*/
   const weak = ({ p, n, out }: Hit) => {
     deps.debris('glass', p, out, { count: 7, speed: [2, 7], half: 0.9 });
     deps.sparks(p, n, 6);
@@ -174,7 +174,7 @@ export const createImpacts = (deps: ImpactDeps) => {
     light(at, arcHex, 3, 2.5, t - time);
   };
 
-  /** 复合外壳：崩出浅色碎片和白色粉末，下面是金属骨架，夹几颗火花。 */
+  /** Composite shell: Crash out of light fragments and white powder, followed by metal skeletons with sparks.*/
   const body = ({ p, out }: Hit) => {
     deps.debris('composite', p, out, { count: 5, speed: [3, 9], half: 0.8 });
     deps.smoke(p, {
@@ -188,13 +188,13 @@ export const createImpacts = (deps: ImpactDeps) => {
     deps.sparks(p, out, 3);
   };
 
-  /** 每类材料的效果。 */
+  /** The effects of each Servicing material.*/
   const RECIPES: Record<ImpactClass, (h: Hit) => void> = {
     water: ({ p }) => deps.splash(p, 1, true),
     metalThin: ({ p, n, dir, out }) => {
       deps.decal(p, n, 'bullet_metal', dir);
       deps.sparks(p, out, pick(10, 16));
-      // 崩掉的漆和锈：一小撮粉
+      // Declined paint and rust: a small piece of powder
       deps.dust(p, n, 0.25, [0.4, 0.3, 0.25]);
       light(p, sparkHex, 2, 1.5, SPARK_FLASH_S);
     },
@@ -206,7 +206,7 @@ export const createImpacts = (deps: ImpactDeps) => {
     wood: ({ p, n, dir, out }) => {
       deps.decal(p, n, 'bullet_wood', dir);
       deps.debris('wood', p, out, { count: pick(4, 7), speed: [3, 9], half: 0.7 });
-      // 木屑：浅黄的细粉
+      // Wood crumbs: light yellow fine powder
       deps.dust(p, n, 0.45, [0.6, 0.5, 0.36]);
     },
     fabric: ({ p, n, dir }) => {
@@ -223,7 +223,7 @@ export const createImpacts = (deps: ImpactDeps) => {
     },
     glass: ({ p, n, dir, out }) => {
       deps.decal(p, n, 'bullet_glass', dir);
-      // 玻璃碴大多顺着子弹往前（穿过去的那一面），一些往回崩
+      // (b) Introduce a global strategy for the reduction of the number of weapons in the region;
       deps.debris('glass', p, lean(dir, n, 0.2), { count: 6, speed: [2, 8], half: 0.6 });
       deps.debris('glass', p, out, { count: 3, speed: [1, 4], half: 0.9 });
       deps.dust(p, n, 0.2, [0.8, 0.82, 0.82]);
@@ -233,7 +233,7 @@ export const createImpacts = (deps: ImpactDeps) => {
       deps.debris('dirt', p, lean(n, out, 0.5), { count: 5, speed: [2, 7], half: 0.6 });
       deps.dust(p, n, 1.4, [0.36, 0.29, 0.21]);
     },
-    // 风化的混凝土反照率约 0.35–0.45，崩出来的粉比表面新、浅一点
+    // It's about 0.35-0.45 for weathered concrete.
     mineral: ({ p, n, dir, out }) => {
       deps.decal(p, n, 'bullet_concrete', dir);
       deps.debris('concrete', p, out, { count: pick(4, 7), speed: [3, 12], half: 0.8 });
@@ -243,12 +243,12 @@ export const createImpacts = (deps: ImpactDeps) => {
 
   return {
     /**
-     * 一发子弹打在 p（n 是表面的法线，dir 是子弹飞的方向，都是单位向量）。
-     * enemy：打中的是敌人（'body' 机身、'weak' 弱点面罩），这时不看 surface。
+     * One bullet at p (n is the surface line,  Recurrent is the direction Socio-Range.
+     * Enemy: It's the enemy who's hit.
      */
     hit(p: Vec, n: Vec, surface: string, dir: Vec, enemy: 'body' | 'weak' | null) {
       const dn = dir.x * n.x + dir.y * n.y + dir.z * n.z,
-        // 入射角的余弦（正着打是 1，擦着打接近 0）；碎屑从法线往反弹方向偏，擦得越斜偏得越多
+        // The cosine of the entry angle (right on 1 and close to 0 with a graft); the more the shredding is tilted from the line to the back.
         cosI = Math.min(1, Math.max(0, -dn)),
         bounce = { x: dir.x - 2 * dn * n.x, y: dir.y - 2 * dn * n.y, z: dir.z - 2 * dn * n.z },
         h: Hit = { p, n, dir, out: lean(n, bounce, 1 - cosI) };
@@ -256,7 +256,7 @@ export const createImpacts = (deps: ImpactDeps) => {
       else if (enemy === 'body') body(h);
       else RECIPES[classify(surface)](h);
     },
-    /** 推进 dt 秒，起该起的弧（在粒子层 step 之前调用，短短一下的弧才画得出来）。 */
+    /** Propulsion dt seconds, starting the arc (call before the particle layer step, short arc can be drawn).*/
     update(dt: number) {
       time += dt;
       for (let i = pending.length - 1; i >= 0; i -= 1) {

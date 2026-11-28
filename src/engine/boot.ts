@@ -96,7 +96,7 @@ declare global {
 }
 
 type ShowcaseModule = {
-  /** 取展示函数（registry.ts 用 assignModule 登记的是"取函数的函数"）。 */
+  /** Accessor for the showcase function (registry.ts assignModule stores a getter-of-getter). */
   showcase?: () => (ctx: GameContext) => unknown;
 };
 
@@ -167,7 +167,7 @@ const errorText = function errorText(value: unknown): string {
   return String(value);
 };
 
-/** blocking：铺满整个画面并挡住下面的菜单（显卡掉线时用，只能刷新）。 */
+/** blocking: full-screen overlay above menus (GPU lost—refresh only). */
 const showFatal = function showFatal(message: string, text: string, blocking = false): void {
   window.__fatal = message;
   log.error(`[fatal] ${message}`);
@@ -216,9 +216,9 @@ const bootDom = async function bootDom(message: string, progress: number): Promi
 const INTRO_SEEN_KEY = 'cordon.introSeen';
 
 /**
- * 标题页入场（game.css 的 title-in）：看过一次的回访放得更快；入场时按任意键或点一下就直接放完。
- * 点击照常生效（点在按钮上就是要点它）；按键只用来跳过，不传给按钮和游戏，免得想跳过时按 Enter 直接开局。
- * 要在启动画面淡出之前调用。
+ * Title intro (game.css title-in): faster on return visits; any key or click skips to the end during intro.
+ * Clicks still reach buttons; keys only skip (not forwarded) so Enter does not start the game while skipping.
+ * Call before the boot splash fades out.
  */
 const prepareTitleIntro = function prepareTitleIntro(): void {
   const html = document.documentElement;
@@ -227,7 +227,7 @@ const prepareTitleIntro = function prepareTitleIntro(): void {
     seen = Boolean(localStorage.getItem(INTRO_SEEN_KEY));
     localStorage.setItem(INTRO_SEEN_KEY, '1');
   } catch {
-    // 隐私模式下存储不可用：每次都按首次放
+    // Private mode: no storage—always play first-visit timing
   }
   html.classList.toggle('intro-seen', seen);
   if (
@@ -254,15 +254,15 @@ const prepareTitleIntro = function prepareTitleIntro(): void {
   };
   addEventListener('keydown', skipKey, true);
   addEventListener('pointerdown', skipPointer, true);
-  // 和 game.css 里入场的总时长一致：首次 0.15 s + 4 × 70 ms + 0.6 s，回访 4 × 30 ms + 0.4 s
+  // Match game.css intro duration: first 0.15s + 4×70ms + 0.6s; return 4×30ms + 0.4s
   setTimeout(end, seen ? 560 : 1050);
 };
 
 const boot = async function boot(): Promise<void> {
   const params = Object.fromEntries(new URLSearchParams(location.search));
-  // 每日一局：种子、地图都由日期决定，排在读存的地图之前
+  // Daily run: seed and map from date, before stored map preference
   applyDailyParams(params);
-  // 设置里选过的地图；URL 上写了 ?level= 时以 URL 为准
+  // Map from settings; URL ?level= wins when present
   if (!params['level']) {
     try {
       const stored = localStorage.getItem(LEVEL_STORAGE_KEY);
@@ -270,7 +270,7 @@ const boot = async function boot(): Promise<void> {
         params['level'] = stored;
       }
     } catch {
-      // 读不了 localStorage（隐私模式）就用默认地图
+      // No localStorage (private mode): default map
     }
   }
   // Opt-in only: ?bench or #bench. The previous `!params.bench` defaulted bench ON
@@ -385,10 +385,10 @@ const boot = async function boot(): Promise<void> {
     throw error;
   }
   const renderMod = asModule(ctx.render);
-  // 显卡掉线后为 true：主循环不再继续（启动途中掉线时，循环之后才会被启动，见下面 setAnimationLoop）
+  // true after GPU loss: main loop stops (loss during boot may occur before setAnimationLoop below)
   let gpuLost = false;
-  // 游戏中途显卡掉线：渲染器已停止提交，提示玩家刷新（没有自动重建设备）。
-  // 同时停掉主循环、静音，游戏停在当前状态，免得看不见画面时还在挨打；对局中先走一次暂停，显示暂停菜单
+  // Mid-game GPU loss: renderer stopped submitting—prompt refresh (no auto device rebuild).
+  // Stop loop, mute, freeze state so player is not hit blind; pause match to show pause menu
   (
     renderMod['gpu'] as { onDeviceLost?: (h: (reason: string) => void) => void } | undefined
   )?.onDeviceLost?.((reason) => {
@@ -435,7 +435,7 @@ const boot = async function boot(): Promise<void> {
         cast: false,
       },
     );
-    // 地面的展示场景（world/ground-setup.ts 的 groundShowcase）按名字找到它、换成真的地面
+    // Ground showcase (world/ground-setup.ts groundShowcase) finds this by name and swaps real ground
     plane.name = 'showcase-floor';
     scene.add(plane);
     ctx.level = {

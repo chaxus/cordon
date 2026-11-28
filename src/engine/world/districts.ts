@@ -1,6 +1,6 @@
 /**
- * 按 LevelDef 的片区数据摆放零件（world/levels/types.ts 的 DistrictPiece），用的是 props 的摆放工具。
- * 返回片区里建筑的室内范围，由 world/level.ts 并进 interiorBoxes。
+ * Place pieces from LevelDef district data (DistrictPiece in world/levels/types.ts) using prop placement helpers.
+ * Returns interior bounds for buildings in the district; world/level.ts merges them into interiorBoxes.
  */
 
 import type { Stage } from './stage';
@@ -36,7 +36,7 @@ export const buildDistrict = (kit: Stage, district: LevelDistrictDef): InteriorB
         kit.fenceRun(x, z, piece.to[0], piece.to[1], piece.seed);
         break;
       case 'light': {
-        // 颜色、衰减同 Berth 4 库棚的顶灯
+        // Color and falloff match Berth 4 shed ceiling lights
         const light = new PointLight(16_761_994, piece.intensity ?? 34, piece.distance ?? 13, 2);
         light.position.set(x, piece.y, z);
         light.castShadow = false;
@@ -54,7 +54,7 @@ export const buildDistrict = (kit: Stage, district: LevelDistrictDef): InteriorB
           half = piece.width / 2;
         for (let a = start; a < end - 0.01; a += step) {
           const b = Math.min(end, a + dash);
-          // 略高于地面，避免和地面闪烁；比任何能挡脚的高度都低得多
+          // Slightly above ground to avoid z-fighting; far below any foot-blocking height
           if (alongX) kit.slab(mat, a, 0.004, z - half, b, 0.012, z + half);
           else kit.slab(mat, x - half, 0.004, a, x + half, 0.012, b);
         }

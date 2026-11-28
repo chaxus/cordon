@@ -2,7 +2,7 @@
    Sections: tokens · page + boot · HUD · radio · touch controls · menus · panel · motion preferences. */
 :root {
   color-scheme: dark;
-  /* ranui 深色主题的中性灰阶；--signal 是要醒目的地方（纯白），警报仍用 --alarm */
+  /* ranui dark neutrals; --signal for emphasis (pure white); alerts use --alarm */
   --ink: #0a0a0b;
   --ink-2: #111113;
   --bone: #ededef;
@@ -15,7 +15,7 @@
   --line: rgba(237, 237, 239, 0.2);
   --plate: rgba(10, 10, 11, 0.6);
   --plate-solid: rgba(10, 10, 11, 0.9);
-  /* 烟熏玻璃：菜单层的面板和卡片共用 */
+  /* Smoked glass: shared by menu panels and cards */
   --glass-fill: rgba(10, 10, 11, 0.62);
   --glass-edge: rgba(237, 237, 239, 0.1);
   --glass-blur: blur(22px) saturate(115%);
@@ -74,7 +74,7 @@ body {
 }
 
 /* ---- boot ----
-   字标先从模糊里浮出来，下面一条细线是真实的加载进度（本机首次约 2.4 s，有缓存约 1.7 s） */
+   Wordmark rises from blur; thin bar is real load progress (~2.4s first visit, ~1.7s cached) */
 #boot {
   position: absolute;
   inset: 0;
@@ -154,7 +154,7 @@ body {
   -webkit-user-select: text;
   user-select: text;
 }
-/* 显卡掉线：铺满画面、挡住下面的菜单（只能刷新页面） */
+/* GPU lost: full-screen, blocks menus (refresh only) */
 #fatal.is-blocking {
   top: 0;
   max-height: none;
@@ -1410,7 +1410,7 @@ body {
   margin-top: 22px;
 }
 
-/* 菜单按钮是 ranui 的 r-button：外观只通过它公开的 --ran-btn-* token 设置 */
+/* Menu buttons are ranui r-button: style via public --ran-btn-* tokens only */
 .btn {
   --ran-btn-font-family: var(--ran-font-family);
   --ran-btn-font-size: 15px;
@@ -1425,7 +1425,7 @@ body {
   --ran-btn-color: var(--bone);
   --ran-btn-hover-border-color: rgba(237, 237, 239, 0.62);
   --ran-btn-hover-color: var(--bone);
-  /* 宿主默认 inline-flex，里面那层不随宿主拉宽；grid 让它填满宿主 */
+  /* Host is inline-flex; inner layer does not stretch—grid fills host */
   --ran-btn-display: inline-grid;
   --ran-btn-content-justify-content: center;
   --ran-btn-focus-outline: 2px solid var(--ran-color-focus);
@@ -1524,7 +1524,7 @@ body {
     display: block;
   }
 }
-/* 启动画面淡出时，标题页各块依次浮上来；回访更快，任意按键或点击直接放完，减少动态效果时不播 */
+/* Title blocks stagger in as boot fades; faster on return; skip on key/click; off with reduced motion */
 .m-topbar,
 .m-title-main > *,
 .m-legend {
@@ -1610,7 +1610,7 @@ kbd {
 }
 
 /* ---- cards: paused / dead / debrief ----
-   和设置面板同一套烟熏玻璃；字用 Geist，层级靠字号和灰阶，不靠颜色 */
+   Same smoked glass as settings; Geist type; hierarchy via size and gray, not color */
 .m-card {
   left: 50%;
   top: 50%;
@@ -1825,7 +1825,7 @@ kbd {
 }
 
 /* ---- settings / controls panel ----
-   烟熏玻璃：深色半透明 + 模糊 + 细颗粒，只用在菜单层，HUD 不用 */
+   Smoked glass: dark translucent + blur + grain; menus only, not HUD */
 .panel {
   position: absolute;
   top: calc(12px + var(--sat));
@@ -2081,7 +2081,7 @@ kbd {
 /* ---- intro location card ---- */
 .loc-card {
   position: absolute;
-  /* 只是装饰（aria-hidden），透明时也不能挡住下面的部署 / 重新部署按钮 */
+  /* Decorative (aria-hidden); even when transparent must not block deploy buttons */
   pointer-events: none;
   left: max(var(--gl), 5.5vw);
   bottom: calc(28vh + var(--sab));
@@ -2114,7 +2114,7 @@ kbd {
   color: var(--bone-dim);
 }
 .loc-card .loc-note {
-  /* 一张找到的纸条：等宽小字，比地名晚一点出现 */
+  /* Found note: monospace small type, appears after place name */
   display: block;
   margin-top: 10px;
   max-width: 48ch;
@@ -2173,7 +2173,7 @@ kbd {
   .m-eyebrow {
     font-size: 12px;
   }
-  /* 竖屏时文字压在天空上，读字的暗底从底部拉高 */
+  /* Portrait: text over sky; dark read plate rises from bottom */
   .menu[data-screen='title'] .m-veil {
     background: linear-gradient(
       0deg,

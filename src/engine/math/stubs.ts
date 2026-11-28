@@ -34,7 +34,7 @@ export class EventDispatcher {
   dispatchEvent(_event: unknown): void {}
 }
 
-/** 32 位图层掩码。位运算照 three r180 Layers（enableAll 得 -1，set 得无符号数，两者都原样保留）。 */
+/** 32-bit layer mask. Bit ops per three r180 Layers (enableAll → -1, set → unsigned, both preserved). */
 export class Layers {
   mask = 1 | 0;
   set(layer: number): void {
@@ -67,7 +67,7 @@ const X_AXIS = new Vector3(1, 0, 0);
 const Y_AXIS = new Vector3(0, 1, 0);
 const Z_AXIS = new Vector3(0, 0, 1);
 
-/** 场景节点。变换语义照 three r180 Object3D：rotation 与 quaternion 互相同步，矩阵按 position / quaternion / scale 组合。 */
+/** Scene node. Transform semantics like three r180 Object3D: rotation ↔ quaternion sync; matrix from position / quaternion / scale. */
 export class Object3D extends EventDispatcher {
   name = '';
   uuid = Math.random().toString(36).slice(2);
@@ -102,7 +102,7 @@ export class Object3D extends EventDispatcher {
     this.bindRotationSync();
   }
 
-  /** rotation ↔ quaternion 互相同步；syncing 防止两边回调来回触发。clone 换了新对象后要重新绑定。 */
+  /** rotation ↔ quaternion sync; syncing prevents callback loops. Rebind after clone. */
   private bindRotationSync(): void {
     let syncing = false;
     this.rotation._onChange(() => {
@@ -151,7 +151,7 @@ export class Object3D extends EventDispatcher {
     this.children.length = 0;
     return this;
   }
-  /** 改挂到 this 下并保持世界变换不变。 */
+  /** Reparent under this while preserving world transform. */
   attach(obj: Object3D): this {
     this.updateWorldMatrix(true, false);
     const m = new Matrix4().copy(this.matrixWorld).invert();
@@ -233,7 +233,7 @@ export class Object3D extends EventDispatcher {
       }
     }
   }
-  /** 物体的 +Z 朝向目标；相机和灯光是 -Z（three 的约定）。 */
+  /** Object +Z looks at target; cameras/lights use -Z (three). */
   lookAt(x: number | Vector3, y?: number, z?: number): void {
     const target = typeof x === 'object' ? x.clone() : new Vector3(x, y ?? 0, z ?? 0);
     this.updateWorldMatrix(true, false);
@@ -316,7 +316,7 @@ export class Object3D extends EventDispatcher {
     this.matrixWorld.decompose(new Vector3(), new Quaternion(), target);
     return target;
   }
-  /** 世界空间的 +Z 轴（相机类覆盖成 -Z）。 */
+  /** World +Z axis (cameras override to -Z). */
   getWorldDirection(target: Vector3): Vector3 {
     this.updateWorldMatrix(true, false);
     const e = this.matrixWorld.elements;
@@ -346,8 +346,8 @@ export class Object3D extends EventDispatcher {
     return undefined;
   }
   /**
-   * 不调用子类构造函数（InstancedMesh 等构造必须传参）：复制自身字段，变换对象换成新实例，
-   * geometry / material 等引用照 three 共享。
+   * Skips subclass ctor (InstancedMesh etc. require args): copy fields, fresh transform objects,
+   * shared geometry/material refs like three.
    */
   clone(recursive = true): this {
     const c = Object.assign(Object.create(Object.getPrototypeOf(this)), this) as this;
@@ -647,7 +647,7 @@ export class InstancedBufferAttribute extends BufferAttribute {
     super(array, itemSize, normalized);
     this.meshPerAttribute = meshPerAttribute;
   }
-  /** 照 three：数组按副本复制（基类 copy 共享数组引用，这里不能共享，否则克隆出的实例会改到原实例矩阵）。 */
+  /** Like three: copy array contents (base copy shares refs—cannot here or clones mutate the original). */
   override copy(source: BufferAttribute): this {
     super.copy(source);
     const arr = source.array as Float32Array;
@@ -664,7 +664,7 @@ export class InstancedBufferAttribute extends BufferAttribute {
   }
 }
 
-/** 几何体。变换、法线、包围体与克隆的语义照 three r180 BufferGeometry。 */
+/** Geometry. Transform, normals, bounds, clone semantics per three r180 BufferGeometry. */
 export class BufferGeometry {
   attributes: Record<string, BufferAttribute | InterleavedBufferAttribute> = {};
   index: BufferAttribute | null = null;
@@ -697,7 +697,7 @@ export class BufferGeometry {
     if (index === null) {
       this.index = null;
     } else if (Array.isArray(index)) {
-      // three 的 arrayNeedsUint32：任一下标 ≥ 65535 才用 Uint32
+      // three arrayNeedsUint32: Uint32 only if any index ≥ 65535
       let wide = false;
       for (const v of index as number[]) {
         if (v >= 65535) {
@@ -726,7 +726,7 @@ export class BufferGeometry {
   }
   dispose(): void {}
 
-  /** 面法线按三角形累加到顶点后归一化（有索引时共享顶点得到平滑法线）。 */
+  /** Accumulate face normals to vertices and normalize (indexed shares vertices for smooth normals). */
   computeVertexNormals(): void {
     const pos = this.attributes['position'];
     if (pos === undefined) {
@@ -812,7 +812,7 @@ export class BufferGeometry {
     }
     this.boundingSphere.set(center, Math.sqrt(maxSq));
   }
-  /** position 按 m 变换；normal 按 m 的逆转置变换并归一化；已算过的包围体重算。 */
+  /** Transform position by m; normals by inverse-transpose of m, normalize; recompute bounds if present. */
   applyMatrix4(matrix: Matrix4): this {
     const pos = this.attributes['position'];
     const v = new Vector3();
@@ -858,7 +858,7 @@ export class BufferGeometry {
   scale(x: number, y: number, z: number): this {
     return this.applyMatrix4(new Matrix4().makeScale(x, y, z));
   }
-  /** 让几何体的 +Z 朝向 vector（three 用一个临时 Object3D 实现）。 */
+  /** Aim geometry +Z at vector (three uses a temp Object3D). */
   lookAt(vector: Vector3): this {
     const obj = new Object3D();
     obj.lookAt(vector);
@@ -879,7 +879,7 @@ export class BufferGeometry {
     this.setAttribute('position', new BufferAttribute(new Float32Array(arr), 3));
     return this;
   }
-  /** 按索引展开成无索引几何体；本来无索引时返回自身（three 的约定）。 */
+  /** Expand indexed geo to non-indexed; return self if already non-indexed (three). */
   toNonIndexed(): BufferGeometry {
     const index = this.index;
     if (index === null) {
@@ -906,11 +906,11 @@ export class BufferGeometry {
     }
     return out;
   }
-  /** 保留子类（three：new this.constructor().copy(this)），子类 copy 会带上 parameters。 */
+  /** Preserve subclass (three: new this.constructor().copy(this)); subclass copy carries parameters. */
   clone(): this {
     return new (this.constructor as new () => this)().copy(this);
   }
-  /** 深拷贝属性、索引、分组与包围体（three 的约定）。 */
+  /** Deep-copy attributes, index, groups, bounds (three convention). */
   copy(source: BufferGeometry): this {
     this.index = null;
     this.attributes = {};
@@ -1005,7 +1005,7 @@ export class Material {
   onBeforeRender?: (...args: any[]) => void;
 
   dispose(): void {}
-  /** 深拷贝值类型字段与 uniforms（three 的 Material.clone / cloneUniforms），贴图等资源仍共享。 */
+  /** Deep-copy value fields and uniforms (three Material.clone / cloneUniforms); textures etc. still shared. */
   clone(): this {
     return (Object.create(Object.getPrototypeOf(this)) as this).copy(this);
   }
@@ -1041,7 +1041,7 @@ const cloneMaterialValue = (v: unknown): unknown => {
   return v;
 };
 
-/** three 的 cloneUniforms：值类型逐个 clone，数组浅拷贝，其余（贴图、渲染目标）共享。 */
+/** three cloneUniforms: clone value types, shallow-copy arrays, share textures/render targets. */
 const cloneUniforms = (src: Record<string, { value: any }>): Record<string, { value: any }> => {
   const out: Record<string, { value: any }> = {};
   for (const [k, u] of Object.entries(src ?? {})) {
@@ -1199,7 +1199,7 @@ export class InstancedMesh extends Mesh {
   morphTexture: DataTexture | null = null;
   override boundingBox: Box3 | null = null;
   override boundingSphere: Sphere | null = null;
-  /** 实例矩阵按 three r180 布局：每实例 16 个 float、列主序，初始为单位阵。 */
+  /** Instance matrices per three r180: 16 floats per instance, column-major, identity initially. */
   constructor(geometry: BufferGeometry, material: Material | Material[], count: number) {
     super(geometry, material);
     this.count = count;
@@ -1215,7 +1215,7 @@ export class InstancedMesh extends Mesh {
   getMatrixAt(index: number, matrix: Matrix4): void {
     matrix.fromArray(this.instanceMatrix.array as ArrayLike<number>, index * 16);
   }
-  /** 首次调用时才建 instanceColor（每实例 3 个 float，按 instanceMatrix.count 分配并填 1），同 three。 */
+  /** Lazy instanceColor on first use (3 floats per instance, sized to instanceMatrix.count, default 1), like three. */
   setColorAt(index: number, color: Color): void {
     if (this.instanceColor === null) {
       this.instanceColor = new InstancedBufferAttribute(
@@ -1236,7 +1236,7 @@ export class InstancedMesh extends Mesh {
       arr[index * 3 + 2] as number,
     );
   }
-  /** 局部空间包围盒：几何包围盒经每个实例矩阵变换后的并集，只看前 count 个实例。 */
+  /** Local AABB: union of geometry bbox transformed by each instance matrix, first count instances only. */
   computeBoundingBox(): void {
     const geometry = this.geometry;
     if (this.boundingBox === null) {
@@ -1282,7 +1282,7 @@ export class InstancedMesh extends Mesh {
     if (mesh.boundingSphere !== null) this.boundingSphere = mesh.boundingSphere.clone();
     return this;
   }
-  /** Object3D.clone 是浅拷贝；实例数据不能与原对象共用，这里补成独立副本。 */
+  /** Object3D.clone is shallow; instance buffers must not be shared—duplicate here. */
   override clone(recursive = true): this {
     const c = super.clone(recursive);
     c.instanceMatrix = this.instanceMatrix.clone();
@@ -1300,7 +1300,7 @@ export class InstancedMesh extends Mesh {
   }
 }
 
-/** 蒙皮网格。bind / updateMatrixWorld 对 bindMatrixInverse 的维护照 three r180（'attached' 跟随自身 matrixWorld，'detached' 取 bindMatrix 的逆）。 */
+/** Skinned mesh. bind / updateMatrixWorld maintain bindMatrixInverse like three r180 ('attached' follows matrixWorld, 'detached' uses bindMatrix inverse). */
 export class SkinnedMesh extends Mesh {
   readonly isSkinnedMesh = true;
   override type = 'SkinnedMesh';
@@ -1308,7 +1308,7 @@ export class SkinnedMesh extends Mesh {
   bindMatrix = new Matrix4();
   bindMatrixInverse = new Matrix4();
   skeleton: Skeleton | null = null;
-  /** 不传 bindMatrix 时：先更新自身世界矩阵、按骨骼当前姿态重算逆矩阵，再以自身 matrixWorld 作 bindMatrix。 */
+  /** Without bindMatrix: update world matrix, recompute inverses from current bone poses, use own matrixWorld as bindMatrix. */
   bind(skeleton: Skeleton, bindMatrix?: Matrix4): void {
     this.skeleton = skeleton;
     let m = bindMatrix;
@@ -1323,7 +1323,7 @@ export class SkinnedMesh extends Mesh {
   pose(): void {
     this.skeleton?.pose();
   }
-  /** 把每个顶点的 skinWeight 归一化为分量和为 1；全零权重置为 (1, 0, 0, 0)。 */
+  /** Normalize skin weights to sum 1; all-zero → (1,0,0,0). */
   normalizeSkinWeights(): void {
     const skinWeight = this.geometry.attributes['skinWeight'] as BufferAttribute;
     for (let i = 0; i < skinWeight.count; i += 1) {
@@ -1367,7 +1367,7 @@ export class SkinnedMesh extends Mesh {
     if (mesh.boundingSphere !== null) this.boundingSphere = mesh.boundingSphere.clone();
     return this;
   }
-  /** Object3D.clone 是浅拷贝；绑定矩阵不能与原对象共用。skeleton 照 three 共享。 */
+  /** Object3D.clone is shallow; bind matrices must not be shared. skeleton shared like three. */
   override clone(recursive = true): this {
     const c = super.clone(recursive);
     c.bindMatrix = this.bindMatrix.clone();
@@ -1433,7 +1433,7 @@ export class Skeleton {
   boneMatrices: Float32Array;
   boneTexture: DataTexture | null = null;
   frame = -1;
-  /** 照 three r180：不给 boneInverses 时按骨骼当前 matrixWorld 现算；数量对不上则全部换成单位阵。 */
+  /** Like three r180: compute boneInverses from current matrixWorld if missing; mismatch → identity inverses. */
   constructor(bones: Bone[] = [], boneInverses: Matrix4[] = []) {
     this.bones = bones.slice(0);
     this.boneInverses = boneInverses;
@@ -1447,7 +1447,7 @@ export class Skeleton {
       this.boneInverses = this.bones.map(() => new Matrix4());
     }
   }
-  /** 以骨骼当前 matrixWorld 为绑定姿态：boneInverses[i] = bones[i].matrixWorld 的逆。不会先更新世界矩阵。 */
+  /** Binding pose from current bone matrixWorld: boneInverses[i] = inverse of bones[i].matrixWorld. Does not update world matrices first. */
   calculateInverses(): void {
     this.boneInverses.length = 0;
     for (const bone of this.bones) {
@@ -1458,7 +1458,7 @@ export class Skeleton {
       this.boneInverses.push(inverse);
     }
   }
-  /** 回到绑定姿态：由 boneInverses 还原 matrixWorld，再反推各骨骼的局部矩阵与 position / quaternion / scale。 */
+  /** Return to bind pose: restore matrixWorld from boneInverses, then local TRS per bone. */
   pose(): void {
     for (let i = 0; i < this.bones.length; i += 1) {
       const bone = this.bones[i];
@@ -1477,7 +1477,7 @@ export class Skeleton {
       bone.matrix.decompose(bone.position, bone.quaternion, bone.scale);
     }
   }
-  /** 写 boneMatrices[i*16..] = bones[i].matrixWorld × boneInverses[i]（列主序）。读的是现成的 matrixWorld，调用前须先 updateMatrixWorld。 */
+  /** Write boneMatrices[i*16..] = bones[i].matrixWorld × boneInverses[i] (column-major). Uses current matrixWorld—call updateMatrixWorld first. */
   update(): void {
     const offset = new Matrix4();
     const identity = new Matrix4();
@@ -1490,11 +1490,11 @@ export class Skeleton {
       this.boneTexture.needsUpdate = true;
     }
   }
-  /** 照 three：共享 bones 与 boneInverses 数组。 */
+  /** Like three: share bones and boneInverses arrays. */
   clone(): Skeleton {
     return new Skeleton(this.bones, this.boneInverses);
   }
-  /** 把 boneMatrices 扩到边长为 4 的倍数的 RGBA float 方形纹理（每骨骼 4 像素），之后 boneMatrices 即纹理数据。 */
+  /** Expand boneMatrices into square RGBA float texture (side multiple of 4, 4 texels per bone); boneMatrices becomes texture data. */
   computeBoneTexture(): this {
     let size = Math.sqrt(this.bones.length * 4);
     size = Math.ceil(size / 4) * 4;
@@ -1554,7 +1554,7 @@ export class PerspectiveCamera extends Object3D {
     this.far = far;
     this.updateProjectionMatrix();
   }
-  /** 算法同 three r180 PerspectiveCamera.updateProjectionMatrix（含 zoom / view / filmOffset）。 */
+  /** Same as three r180 PerspectiveCamera.updateProjectionMatrix (zoom / view / filmOffset). */
   updateProjectionMatrix(): void {
     const near = this.near;
     let top = (near * Math.tan((Math.PI / 180) * 0.5 * this.fov)) / this.zoom;
@@ -1576,7 +1576,7 @@ export class PerspectiveCamera extends Object3D {
     this.projectionMatrix.makePerspective(left, left + width, top, top - height, near, this.far);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
-  /** 相机看向 -Z（three 的约定）。 */
+  /** Camera looks down -Z (three). */
   override getWorldDirection(target: Vector3): Vector3 {
     return super.getWorldDirection(target).negate();
   }
@@ -1641,7 +1641,7 @@ export class OrthographicCamera extends Object3D {
     this.far = far;
     this.updateProjectionMatrix();
   }
-  /** 算法同 three r180 OrthographicCamera.updateProjectionMatrix（不含 view 偏移）。 */
+  /** Same as three r180 OrthographicCamera.updateProjectionMatrix (no view offset). */
   updateProjectionMatrix(): void {
     const dx = (this.right - this.left) / (2 * this.zoom);
     const dy = (this.top - this.bottom) / (2 * this.zoom);
@@ -1650,7 +1650,7 @@ export class OrthographicCamera extends Object3D {
     this.projectionMatrix.makeOrthographic(cx - dx, cx + dx, cy + dy, cy - dy, this.near, this.far);
     this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
   }
-  /** 相机看向 -Z（three 的约定）。 */
+  /** Camera looks down -Z (three). */
   override getWorldDirection(target: Vector3): Vector3 {
     return super.getWorldDirection(target).negate();
   }
@@ -2235,7 +2235,7 @@ export class Box3 {
     this.max.addScalar(scalar);
     return this;
   }
-  /** 用几何体包围盒 × matrixWorld 扩展（three 的非 precise 路径），递归子节点。 */
+  /** Expand by geometry bbox × matrixWorld (three non-precise path), recurse children. */
   expandByObject(object: Object3D, _precise?: boolean): this {
     object.updateWorldMatrix(false, false);
     const geometry = (object as { geometry?: BufferGeometry }).geometry;
@@ -2311,7 +2311,7 @@ export class Box3 {
     this.max.max(box.max);
     return this;
   }
-  /** 变换 8 个角点后重新取包围盒。 */
+  /** Transform eight corners and refit bounding box. */
   applyMatrix4(m: Matrix4): this {
     if (this.isEmpty()) {
       return this;
@@ -2406,7 +2406,7 @@ export class Sphere {
     target.expandByScalar(this.radius);
     return target;
   }
-  /** 中心按 m 变换，半径乘 m 在三个轴上的最大缩放。 */
+  /** Transform center by m; radius × max axis scale of m. */
   applyMatrix4(m: Matrix4): this {
     const e = m.elements;
     const maxScaleSq = Math.max(
@@ -2422,7 +2422,7 @@ export class Sphere {
     this.center.add(offset);
     return this;
   }
-  /** 最小扩张：包含 point（算法同 three r180）。 */
+  /** Minimal expansion to contain point (three r180). */
   expandByPoint(point: Vector3): this {
     if (this.isEmpty()) {
       this.center.copy(point);
@@ -2532,7 +2532,7 @@ export class Plane {
   coplanarPoint(target: Vector3): Vector3 {
     return target.copy(this.normal).multiplyScalar(-this.constant);
   }
-  /** three Plane.applyMatrix4：共面点按 m 变换，法线按 m 左上 3×3 的逆转置变换。 */
+  /** three Plane.applyMatrix4: coplanar point by m, normal by inverse-transpose of upper 3×3 of m. */
   applyMatrix4(m: Matrix4, _optionalNormalMatrix?: unknown): this {
     const referencePoint = this.coplanarPoint(new Vector3()).applyMatrix4(m);
     const e = m.elements;
@@ -2546,7 +2546,7 @@ export class Plane {
     const c20 = a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1);
     const c21 = -(a(0, 0) * a(1, 2) - a(0, 2) * a(1, 0));
     const c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
-    // 逆转置 = 余子式矩阵 / det，det 的正负只影响长度，下面会归一化
+    // Inverse-transpose = cofactor matrix / det; sign of det only affects length, normalized below
     const n = this.normal;
     const x = c00 * n.x + c01 * n.y + c02 * n.z;
     const y = c10 * n.x + c11 * n.y + c12 * n.z;

@@ -43,7 +43,7 @@ const world = (over: Partial<MotionWorld> = {}): MotionWorld => ({
 });
 
 describe('lurcher motion', () => {
-  it('加速到速度上限，按朝向走', () => {
+  it('accelerates to speed cap and moves along facing', () => {
     const l = lurcher({ maxSpeed: LURCHER.runSpeed }),
       m = createLurcherMotion(l, world());
     for (let i = 0; i < 120; i += 1) m.update(DT, intent());
@@ -52,18 +52,18 @@ describe('lurcher motion', () => {
     expect(Math.abs(l.pos.x)).toBeLessThan(1e-6);
   });
 
-  it('扑出去时同样的小角度修正转得快一倍（先截上限再翻倍）', () => {
+  it('lunge doubles yaw correction rate after clamping (same small error)', () => {
     const turn = (lunging: boolean) => {
       const l = lurcher({ wantYaw: 0.3 }),
         m = createLurcherMotion(l, world());
-      // 第一帧的角速度和想要的角速度成正比（再往后会转过头往回摆）
+      // first frame yaw rate proportional to error (then overshoots and oscillates)
       m.update(DT, intent({ lunging }));
       return l.yawRate;
     };
     expect(turn(true)).toBeCloseTo(turn(false) * MOTION.lungeTurn, 6);
   });
 
-  it('前方有东西挡着：不往前走，往一边转，卡久了告诉决策层', () => {
+  it('blocked ahead: no forward move, yaw aside, report stuck to brain', () => {
     let stuck = 0;
     const l = lurcher({ maxSpeed: LURCHER.runSpeed, speed: 3 }),
       m = createLurcherMotion(
@@ -80,7 +80,7 @@ describe('lurcher motion', () => {
     expect(stuck).toBeGreaterThan(0);
   });
 
-  it('炮塔每秒最多转 turretRate', () => {
+  it('turret yaw rate capped at turretRate per second', () => {
     const l = lurcher(),
       m = createLurcherMotion(l, world());
     m.aim(0.1, intent({ aimAt: new Vector3(10, 0, 0) }));

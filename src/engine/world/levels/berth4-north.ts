@@ -1,7 +1,7 @@
 /**
- * Berth 4 北侧的集装箱堆场（x −38..24，z 28..90），从堆场北面围栏上的北门（x −7..−3，levels/berth4-yard.ts）进入，正对第一组箱排的横向通道。
- * 四组背靠背的 40 英尺箱排，组间是 9 m 的通道；每组缺一个位置，横向通道因此错开、形成迷宫。
- * 最南一排只码一层，南侧有楼梯上去，缺口用走道连起来，成了一条箱顶通道。
+ * The container yard on the north side of Berth 4 (x −38..24, z 28..90), enter from the north gate (x −7..−3, levels/berth4-yard.ts) on the north fence of the yard, facing the transverse passage of the first group of box rows.
+ * There are four groups of 40-foot box rows back to back, with 9 m of passages between the groups; each group lacks a position, so the lateral passages are staggered to form a maze.
+ * The southernmost row only has one floor. There are stairs on the south side to go up. The gaps are connected by walkways to form a box-top passage.
  */
 
 import type {
@@ -14,16 +14,16 @@ import type {
 
 const LEN_40 = 12.19;
 const WIDTH = 2.44;
-/** 后排相对前排的 z 间距：箱宽 2.44 再留 6 cm 缝，免得相邻的箱子穿模。 */
+/** The z-distance between the back row and the front row: box width 2.44, leaving a gap of 6 cm to prevent adjacent boxes from passing through the mold. */
 const ROW_PITCH = 2.5;
-/** 单层箱顶上放走道的高度。 */
+/** The height of the walkway on top of a single-layer box. */
 const TOP_1 = 2.54;
-/** 40 英尺箱长 12.19，间距 12.28 留出 9 cm 缝。 */
+/** 40ft box length 12.19, spacing 12.28 leaving 9cm seam. */
 const SLOTS_X = [-28.5, -16.22, -3.94, 8.34] as const;
 const EAST_20_X = 17.5;
-/** 每组前一排的 z；后一排紧贴在它北边。 */
+/** The z in the first row of each group; the next row immediately to the north of it. */
 const PAIRS_Z = [36, 50, 64, 78] as const;
-/** 每组缺的那个位置（SLOTS_X 的下标），横向通道错开。 */
+/** At the missing position of each group (the subscript of SLOTS_X), the lateral channels are staggered. */
 const GAP_SLOT = [2, 1, 3, 0] as const;
 const COLORS = ['green', 'grey', 'orange', 'white', 'blue', 'teal', 'red', 'yellow'] as const;
 
@@ -43,10 +43,10 @@ const tallStack = (pair: number, slot: number): DistrictPiece => {
 
 const pieces: DistrictPiece[] = [];
 
-// 外围：西、北、东三面（南面是堆场的北围栏，levels/berth4-yard.ts）
+// Periphery: west, north and east (the south is the north fence of the yard, levels/berth4-yard.ts)
 pieces.push(
   { kind: 'fence', from: [-38, 28], to: [-38, 90], seed: 600 },
-  // 北围栏在 x −16..−8 留口，通往作业区（berth4-works.ts）
+  // The north fence leaves an opening at x −16..−8, leading to the work area (berth4-works.ts)
   { kind: 'fence', from: [-38, 90], to: [-16, 90], seed: 650 },
   { kind: 'fence', from: [-8, 90], to: [24, 90], seed: 670 },
   { kind: 'fence', from: [24, 90], to: [24, 28], seed: 700 },
@@ -55,7 +55,7 @@ pieces.push(
 PAIRS_Z.forEach((z, pair) => {
   SLOTS_X.forEach((x, slot) => {
     if (slot === GAP_SLOT[pair]) return;
-    // 第一组的前排只码一层，当作箱顶通道
+    // The front row of the first group only has one level of code, which is used as a channel on the top of the box.
     const front: Array<readonly [40, string]> =
       pair === 0
         ? [[40, color(slot + 2)]]
@@ -76,7 +76,7 @@ PAIRS_Z.forEach((z, pair) => {
   });
 });
 
-// 通道中线：黄色虚线（每组箱排北边那条通道）
+// Channel center line: yellow dotted line (the channel to the north of each group of box rows)
 for (const z of PAIRS_Z.slice(0, 3)) {
   const mid = z + ROW_PITCH + WIDTH / 2 + 4.5;
   pieces.push({
@@ -89,7 +89,7 @@ for (const z of PAIRS_Z.slice(0, 3)) {
   });
 }
 
-// 箱顶通道：楼梯在第一排南侧的空地上，朝北爬上箱顶；第一组的缺口用四段走道接起来
+// Channel on the top of the box: The stairs are in the open space on the south side of the first row, and climb up to the top of the box toward the north; the gaps in the first group are connected by four sections of walkways.
 pieces.push({
   kind: 'stairs',
   at: [SLOTS_X[0], PAIRS_Z[0] - WIDTH / 2 - 1.5],
@@ -108,7 +108,7 @@ pieces.push({
   }
 }
 
-// 灯杆放在东西两侧的边通道里
+// Light poles are placed in the side passages on the east and west sides
 for (const [x, z] of [
   [-36.5, 44],
   [22.5, 44],
@@ -123,7 +123,7 @@ for (const [x, z] of [
   });
 }
 
-// 通道里的掩体
+// Bunker in the passage
 const loose: Array<readonly [string, number, number, number]> = [
   ['jersey_barrier', -22, 43.5, 0.05],
   ['pallet_stack', 4, 44.6, 0.2],
@@ -145,7 +145,7 @@ export const BERTH4_NORTH_STACKS: LevelDistrictDef = { id: 'north_stacks', piece
 
 export const BERTH4_NORTH_ZONE: LevelZoneDef = { name: 'stacks', min: [-38, 30], max: [24, 90] };
 
-/** 敌人出生点：地面的在各条通道里，空中的在箱排上方。 */
+/** Enemy spawn points: Those on the ground are in various passages, and those in the air are above the rows of boxes. */
 export const BERTH4_NORTH_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'ground', zone: 'stacks', pos: [-30, 0, 44] },
   { type: 'ground', zone: 'stacks', pos: [12, 0, 45] },
@@ -159,7 +159,7 @@ export const BERTH4_NORTH_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'air', zone: 'stacks', pos: [-10, 10, 80] },
 ];
 
-/** 掩体点：每组箱排朝南、朝北两面靠通道的位置。 */
+/** Bunker point: The location of each group of box rows facing the south and north facing the passage. */
 export const BERTH4_NORTH_COVER: readonly Vec3Tuple[] = PAIRS_Z.flatMap((z, pair) =>
   SLOTS_X.filter((_, slot) => slot !== GAP_SLOT[pair]).flatMap((x): Vec3Tuple[] => [
     [x - 3, 0, z - WIDTH / 2 - 0.7],

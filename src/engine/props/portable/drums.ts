@@ -1,5 +1,5 @@
 /**
- * 桶和罐：200 升钢桶、20 升油桶、气瓶架、吨桶（IBC）。
+ * Drums and tanks: 200 liter steel drums, 20 liter oil drums, gas bottle racks, tonnage barrels (IBC).
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -22,7 +22,7 @@ import {
   type RGB,
 } from '../kit';
 
-/** 钢桶的颜色 → 材质库里的漆。 */
+/** The color of the steel barrel → the paint in the material library. */
 const DRUM_PAINT: Record<string, string> = {
   blue: 'paint_blue',
   red: 'paint_red',
@@ -38,14 +38,14 @@ const WHITE: RGB = [1, 1, 1];
 const RUST: RGB = [0.52, 0.3, 0.17];
 
 /**
- * 200 升闭口钢桶（ISO 15750 的外形）：外径 585 mm、高 880 mm。
- * 上下两道卷边（桶底桶顶和桶身卷在一起的厚边），桶身两道滚箍（往外鼓的加强圈），每段之间几道浅的压筋；
- * 桶顶比卷边低一点，两个螺口（2 寸和 3/4 寸）在同一条直径上。
+ * 200 liter closed-top steel drum (ISO 15750 profile): outer diameter 585 mm, height 880 mm.
+ * There are two rolled edges on the upper and lower sides (thick edges at the bottom of the barrel, the top of the barrel and the barrel body rolled together), two rolling hoops on the barrel body (reinforcement rings that bulge outward), and several shallow ribs between each section;
+ * The top of the barrel is a little lower than the crimp, and the two screws (2-inch and 3/4-inch) are on the same diameter.
  */
 const R = 0.2925;
 const H = 0.88;
 
-/** 桶身的回转轮廓：从桶底中心往外，沿外壁往上，到桶顶。 */
+/** The rotation profile of the barrel: outward from the center of the bottom of the barrel, upward along the outer wall, to the top of the barrel. */
 const drumProfile = (): P2[] => {
   const p: P2[] = [
     [0.0, 0.004],
@@ -56,7 +56,7 @@ const drumProfile = (): P2[] => {
     [R + 0.001, 0.028],
     [R - 0.004, 0.034],
   ];
-  // 桶身：两道滚箍在 1/3 和 2/3 高度，箍之间各一道浅压筋
+  // Barrel body: two rolling hoops at 1/3 and 2/3 height, with a shallow compression rib between the hoops
   const hoops = [H / 3, (2 * H) / 3],
     ribs = [0.17, 0.5, 0.79],
     events = [
@@ -78,7 +78,7 @@ const drumProfile = (): P2[] => {
     [R - 0.006, H],
     [R - 0.014, H - 0.006],
     [R - 0.02, H - 0.016],
-    // 桶顶：比卷边低 16 mm，中间略微鼓起
+    // Top of barrel: 16 mm lower than rolled edge, slightly bulging in the middle
     [R - 0.03, H - 0.016],
     [0.1, H - 0.014],
     [0.0, H - 0.012],
@@ -86,7 +86,7 @@ const drumProfile = (): P2[] => {
   return p;
 };
 
-/** 桶身做一点凹坑：按角度和高度取几个高斯坑，往里压。 */
+/** Make some dimples on the barrel body: take a few Gaussian dimples according to the angle and height, and press them inward. */
 const dent = (geo: ReturnType<typeof lathe>, seed: number) => {
   const pos = geo.getAttribute('position');
   if (!pos) {
@@ -107,7 +107,7 @@ const dent = (geo: ReturnType<typeof lathe>, seed: number) => {
       y = pos.getY(i),
       z = pos.getZ(i),
       rad = Math.hypot(x, z);
-    // 只压桶身的外壁（卷边和桶顶不动）
+    // Only press the outer wall of the barrel (the curling edge and the top of the barrel will not move)
     if (rad < R - 0.01 || y < 0.04 || y > H - 0.04) {
       continue;
     }
@@ -121,7 +121,7 @@ const dent = (geo: ReturnType<typeof lathe>, seed: number) => {
     const k = (rad - push) / rad;
     pos.setXYZ(i, x * k, y, z * k);
   }
-  // 回转体接缝两侧的顶点分开存，按位置合并法线，免得桶身上留一条竖亮线
+  // The vertices on both sides of the joint of the rotary body are stored separately, and the normals are merged according to the position to avoid leaving a vertical bright line on the barrel.
   return smooth(geo);
 };
 
@@ -136,7 +136,7 @@ const buildDrum = (ctx: GameContext, color: string, variant: number) => {
     blotchColor: RUST,
     grain: 0.07,
   });
-  // 两个螺口：法兰（钢）和螺塞（六角），在桶顶同一条直径上
+  // Two screw ports: flange (steel) and screw plug (hexagonal), on the same diameter on the top of the barrel
   const top = H - 0.014;
   for (const [r, at] of [
     [0.034, 0.205],
@@ -154,7 +154,7 @@ const buildDrum = (ctx: GameContext, color: string, variant: number) => {
       ground: 0,
     });
   }
-  // 喷涂：货名和危险品编号（真实的 UN 号；不是危险品的写 NON-HAZ），字贴着桶身弯；浅色桶用黑字
+  // Spray painting: product name and dangerous goods number (real UN number; non-dangerous goods write NON-HAZ), the words are attached to the barrel body; light-colored barrels use black characters
   const face = (deg: number, y: number) => {
     const a = (deg * Math.PI) / 180,
       rr = R - 0.001;
@@ -185,8 +185,8 @@ registerPropPhysics('barrel', (ctx: GameContext, opts: PropOpts = {}) => {
 });
 
 /**
- * 20 升油桶（北约式）：宽 345、高 470、厚 165 mm。两片冲压壳在中间焊成一圈凸边，两侧各压一个大 X 形加强筋；
- * 顶上三个并排的提手，前角一个带卡扣的加油口。
+ * 20 liter oil drum (NATO style): width 345, height 470, thickness 165 mm. Two stamped shells are welded to form a convex edge in the middle, and a large X-shaped reinforcement is pressed on each side;
+ * There are three side-by-side handles on the top, and a fuel port with a buckle on the front corner.
  */
 const buildJerryCan = (ctx: GameContext, color: string, variant: number) => {
   const b = new PropBuilder(ctx, variant * 41 + 9),
@@ -202,14 +202,14 @@ const buildJerryCan = (ctx: GameContext, color: string, variant: number) => {
       streaks: 0.3,
     };
   b.add(paint, pose(bevelBox(W, Hb, T, 0.022), { p: [0, Hb / 2, 0] }), WHITE, wear);
-  // 焊边：一圈比壳大一点的薄框
+  // Weld edge: a thin frame slightly larger than the shell
   b.add(
     paint,
     pose(bevelBox(W + 0.008, Hb + 0.008, 0.012, 0.004), { p: [0, Hb / 2, 0] }),
     [0.92, 0.92, 0.92],
     wear,
   );
-  // 两侧的 X 形筋
+  // X-shaped ribs on both sides
   const diag = Math.hypot(W - 0.07, Hb - 0.07),
     ang = Math.atan2(Hb - 0.07, W - 0.07);
   for (const s of [-1, 1]) {
@@ -225,13 +225,13 @@ const buildJerryCan = (ctx: GameContext, color: string, variant: number) => {
       );
     }
   }
-  // 三个提手：立柱加横梁
+  // Three handles: column and beam
   for (const x of [-0.09, 0, 0.09]) {
     b.add(paint, pose(bevelBox(0.02, 0.05, 0.03, 0.005), { p: [x, Hb + 0.025, 0] }), WHITE, wear);
     b.add(paint, rod([x - 0.012, Hb + 0.05, 0], [x + 0.012, Hb + 0.05, 0], 0.012, 8), WHITE, wear);
   }
   b.add(paint, rod([-0.11, Hb + 0.05, 0], [0.11, Hb + 0.05, 0], 0.011, 8), WHITE, wear);
-  // 加油口：斜着的短管、盖子和卡扣
+  // Oil filler port: slanted short tube, cap and buckle
   const sx = W / 2 - 0.04;
   b.add(
     'steel_worn',
@@ -270,8 +270,8 @@ registerPropPhysics('jerry_can', (ctx: GameContext, opts: PropOpts = {}) => {
 });
 
 /**
- * 气瓶：外径 220 mm、高 1.35 m 的钢瓶，瓶肩是半球，肩上刷气体的识别色（EN 1089-3：氧白、氮黑、二氧化碳灰、
- * 乙炔栗色），顶上瓶阀和护帽。
+ * Gas cylinder: A steel cylinder with an outer diameter of 220 mm and a height of 1.35 m. The shoulder of the bottle is a hemisphere, and the identification color of the gas is painted on the shoulder (EN 1089-3: oxygen white, nitrogen black, carbon dioxide gray,
+ * Acetylene maroon), top with bottle valve and protective cap.
  */
 const GASES: { body: string; shoulder: string; tone: RGB; name: string }[] = [
   { body: 'paint_grey', shoulder: 'paint_white', tone: WHITE, name: 'OXYGEN' },
@@ -309,7 +309,7 @@ const addCylinder = (b: PropBuilder, x: number, z: number, gas: (typeof GASES)[n
     wear,
   );
   b.add(gas.shoulder, pose(lathe(shoulder, 18), { p: [x, 0, z] }), gas.tone, wear);
-  // 底座环、瓶阀、护帽
+  // Base ring, bottle valve, protective cap
   b.add('steel_dark', pose(cyl(r + 0.004, r + 0.006, 0.05, 28), { p: [x, 0.025, z] }), WHITE, {
     ground: 0.3,
   });
@@ -324,7 +324,7 @@ const addCylinder = (b: PropBuilder, x: number, z: number, gas: (typeof GASES)[n
     'steel_dark',
     pose(
       lathe(
-        // 轮廓从下往上走（回转体的面朝轮廓前进方向的右手边，也就是朝外）
+        // The outline moves from bottom to top (the face of the rotary body faces the right-hand side of the forward direction of the outline, that is, outward)
         [
           [0.05, h - 0.13],
           [0.065, h - 0.12],
@@ -344,8 +344,8 @@ const addCylinder = (b: PropBuilder, x: number, z: number, gas: (typeof GASES)[n
 };
 
 /**
- * 气瓶架：一块底板、两根立柱（后面斜撑）、三道横梁，三个气瓶并排靠着，腰上和肩下各一根链子从一根立柱绕过瓶子前面
- * 拉到另一根。立柱顶上一块小牌子贴易燃标志。
+ * Gas bottle rack: a base plate, two uprights (diagonal support at the back), three cross beams, three gas bottles leaning side by side, one chain on the waist and one under the shoulder from one of the uprights around the front of the bottle
+ * Pull to the other one. There is a flammable sign on a small sign on the top of the pillar.
  */
 const buildGasCylinders = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 43 + 2),
@@ -368,8 +368,8 @@ const buildGasCylinders = (ctx: GameContext, variant: number) => {
     b.add('steel_galv', pose(bevelBox(0.85, 0.04, 0.03, 0.004), { p: [0, y, back] }), WHITE, frame);
   }
   xs.forEach((x, i) => addCylinder(b, x, 0, GASES[(i + variant) % GASES.length]!));
-  // 链子：从立柱出来，绕到瓶子前面（离瓶面 1 cm）横着拉过去，再回到另一根立柱
-  // 链子中线离瓶心 13.5 cm：链环（半宽 1.7 cm）的内沿也在瓶面外面
+  // Chain: come out from the upright, go around to the front of the bottle (1 cm away from the bottle surface), pull it sideways, and then return to the other upright.
+  // The center line of the chain is 13.5 cm from the center of the bottle: the inner edge of the link (half width 1.7 cm) is also outside the bottle surface
   const front = 0.135;
   for (const y of [0.6, 1.1]) {
     const n = 26;
@@ -382,7 +382,7 @@ const buildGasCylinders = (ctx: GameContext, variant: number) => {
         'steel_bare',
         pose(ring(0.014, 0.003, 6, 3), {
           p: [x, y - edge * 0.015, z],
-          // 相邻两节互相垂直：一节平躺，下一节绕链子走向（x）立起来
+          // Two adjacent sections are perpendicular to each other: one lies flat, and the next section stands up around the chain direction (x)
           r: [(k % 2) * (Math.PI / 2), 0, 0],
         }),
         [0.85, 0.85, 0.85],
@@ -390,7 +390,7 @@ const buildGasCylinders = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 立柱顶上的牌子
+  // The sign on the top of the pillar
   b.add(
     'paint_white',
     pose(box(0.16, 0.16, 0.006), { p: [post - 0.05, 1.36, back + 0.03] }),
@@ -418,8 +418,8 @@ registerPropPhysics('gas_cylinders', (ctx: GameContext, opts: PropOpts = {}) => 
 });
 
 /**
- * 吨桶（IBC，1000 升）：1200 × 1000 的钢托盘底座，上面一个半透明白色塑料内胆（倒圆角、四周压几道横筋），
- * 外面一圈镀锌管焊的网格笼。顶上一个大螺盖，正面底下一个带手柄的球阀。笼子上挂一块铭牌。
+ * Ton barrel (IBC, 1000 liters): 1200 × 1000 steel pallet base, with a translucent white plastic liner on top (rounded corners, several horizontal ribs pressed around),
+ * The outer circle is a grid cage welded with galvanized pipes. There is a large screw cap on the top and a ball valve with a handle on the bottom front. Hang a nameplate on the cage.
  */
 const buildIbc = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 47 + 5),
@@ -434,7 +434,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
       blotch: 0.3,
       blotchColor: [0.55, 0.45, 0.35] as RGB,
     };
-  // 底座：钢板面，四角和长边中间六只脚，脚底下沿短边（z）各一条滑橇，叉车从四面都能插
+  // Base: Steel plate surface, six feet at the four corners and in the middle of the long side, and one skid along the short side (z) under the foot. Forklifts can be inserted from all sides.
   b.add('steel_galv', pose(box(W, 0.035, D), { p: [0, base - 0.0175, 0] }), WHITE, galv);
   for (const x of [-W / 2 + 0.06, 0, W / 2 - 0.06]) {
     b.add(
@@ -452,7 +452,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 内胆（倒角 6 cm）
+  // Inner bladder (chamfer 6 cm)
   const bevel = 0.06;
   const fill = 0.55 + (variant % 3) * 0.15,
     tankW = W - 0.08,
@@ -469,7 +469,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
       blotchColor: [0.8, 0.75, 0.6],
     },
   );
-  // 液面：内胆上透出来的一条暗带（两条交叉的带子，避开内胆的圆角）
+  // Liquid level: a dark band showing through the liner (two crossed bands, avoiding the rounded corners of the liner)
   for (const [bw, bd] of [
     [tankW + 0.004, tankD - 2 * bevel],
     [tankW - 2 * bevel, tankD + 0.004],
@@ -481,7 +481,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
       { ground: 0 },
     );
   }
-  // 顶盖和阀门
+  // Top cover and valve
   b.add(
     'paint_white',
     pose(cyl(0.09, 0.09, 0.04, 24), { p: [0, TOP - 0.02, 0] }),
@@ -510,7 +510,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 网格笼：四面竖管、几道横管、顶上一圈和两根横梁
+  // Grid cage: four vertical pipes, several horizontal pipes, a top ring and two beams
   const tube = 0.0135,
     levels = [base + 0.02, base + 0.27, base + 0.52, base + 0.77, TOP - 0.01];
   for (const y of levels) {
@@ -558,7 +558,7 @@ const buildIbc = (ctx: GameContext, variant: number) => {
     WHITE,
     { ground: 0 },
   );
-  // 内胆正面的刻度和容量（模压在塑料上，颜色浅）
+  // Scale and capacity on the front of the liner (molded on plastic, light color)
   b.label(
     `${['DEMIN WATER', 'GLYCOL', 'ADBLUE'][variant % 3]} · 1000 L`,
     0.045,

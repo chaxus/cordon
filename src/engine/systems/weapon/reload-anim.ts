@@ -1,25 +1,25 @@
 /**
- * 换弹动画：托护木那只手、弹匣、枪身三条轨道，每条是一串关键帧，用三次 Hermite 曲线连起来。
+ * Animation of reload: Tohandguard's hand, Magazine, gun body, three tracks, each of which is a set of key frames, linked three times by Hermite curve.
  *
- * 和"每段之间缓入缓出"的做法不同：中间的关键帧切线按前后两帧算（Catmull-Rom），手经过一个点时不停，
- * 一路连贯地走；只有标了 hold 的帧（抓住弹匣、压到位的一瞬）切线为 0，真的顿一下。
+ * It's not the same thing as "slowing out of each segment": the key line in the middle is in two frames (Catmull-Rom) and it goes by a point.
+ * Walk coherently; it's only zero with a hold-up frame.
  *
- * 姿势用 6 个数表示：位置 xyz，加上相对静止姿势的旋转向量（轴 × 角度）。旋转向量可以逐分量插值，
- * 转角不大时（这里都小于 120°）和球面插值几乎一样，又能和位置共用一套曲线。
+ * The position is expressed in six digits: position xyz, plus the rotation vector (axis x angle) of relative static position. Nutritional Rotation vectors can be inserted by fraction.
+ * When the corner is small (all of which are less than 120°) it is almost the same as the sphere plug, and it shares a curve.
  */
 import { Quaternion, Vector3 } from '../../three/binds';
 
-/** 一个关键帧：时间（秒）、值、是否在这里停住。 */
+/** A key frame: time (seconds), value, whether to stop here.*/
 export interface Key {
   t: number;
   v: readonly number[];
   hold?: boolean;
 }
 
-/** 弹匣在某一刻的归属：在枪里、在手里、正在掉。 */
+/** Magazine belonged at one point: in the gun, in the hand, falling.*/
 export type MagState = 'gun' | 'hand' | 'drop';
 
-/** 空弹匣掉落：开始时间、初速度、重力加速度、角速度（都在换弹倾斜后的枪坐标里，米 / 秒、弧度 / 秒）。 */
+/** Empty Magazine falls: start time, initial velocity, gravitational acceleration, angular velocity (all in the gun coordinates, millisecond 1500, radians / second) after the slope of reload.*/
 export interface MagDrop {
   t: number;
   v: readonly [number, number, number];
@@ -27,31 +27,31 @@ export interface MagDrop {
   spin: readonly [number, number, number];
 }
 
-/** 一次换弹的完整编排。时间都由动作的距离和手速算出来（见 lay）。 */
+/** A complete reload. Time is measured by the distance verifier and hand speedEB (see play).*/
 export interface ReloadPlan {
-  /** 总时长（秒）。 */
+  /** Total duration (seconds).*/
   T: number;
-  /** 手的轨道（6 维姿势，见文件头）。 */
+  /** Track ofmproved hands (6-D position, see file header).*/
   hand: readonly Key[];
-  /** 枪身的轨道：位置偏移 xyz、旋转偏移 xyz（弧度，加在原本的姿势上）。 */
+  /** Orbital of the body: position deviation xyz, rotation deviation x*/
   rifle: readonly Key[];
-  /** 弹匣归属的切换点：[时间, 状态]，按时间排好。 */
+  /** Magazine belongs to a switching point: [time, state], set by time.*/
   mag: readonly (readonly [number, MagState])[];
-  /** 事件时间：拔出、新弹匣入位、拍底、（空仓）松开拉机柄。 */
+  /** Event time: Pull out, new Magazine in position, bottom shot, unwinding charaging handle.*/
   cues: { magout: number; magin: number; tap: number; bolt?: number };
-  /** 各事件时弹匣 / 手沿"往上插"方向的速度（米 / 秒，往上为正），create.ts 按动量折成枪的反冲。 */
+  /** Form.ts fold into the back of a gun by weight.*/
   speeds: { magout: number; magin: number; tap: number };
-  /** 弹匣口那发子弹重新出现的时间（手在画面外拿到新弹匣的时候）。 */
+  /** The time of the re-emergence of the magazine bullet (when the hand outside the scene got the new magazine).*/
   fresh: number;
-  /** 空仓：空弹匣怎么掉。 */
+  /** Aerial: How did the empty magazine drop?*/
   drop?: MagDrop;
-  /** 空仓：拉机柄。手勾住、拉到底（停住）、松手的时间，以及拉柄起点和拉到底时手的 z。 */
+  /** Air silo:charging handle. (b) The time when the hand grabs, pulls (stops), releases, and the starting point of the handle and the z of the clock pulls.*/
   rack?: { grab: number; pulled: number; release: number; z0: number; z1: number };
 }
 
 /**
- * 在关键帧之间做三次 Hermite 插值，结果写进 out。
- * 切线：hold 帧和首尾帧为 0；其他帧取前后两帧的差除以时间差（非均匀 Catmull-Rom）。
+ * underline: Three Hermit 117 times between key frames Materialization
+ * Cutting lines: hold frame and initial frame 0; other frames remove the difference between the two frames and divide the time difference (not even Catmull-Rom).
  */
 export function sampleKeys(keys: readonly Key[], t: number, out: number[]): number[] {
   const n = keys.length,
@@ -101,7 +101,7 @@ function copyInto(v: readonly number[], out: number[], dim: number): number[] {
   return out;
 }
 
-/** 某一刻弹匣归属哪里。 */
+/** Where Magazine belongs at some point.*/
 export function magStateAt(plan: ReloadPlan, t: number): MagState {
   let state: MagState = 'gun';
   for (const [at, s] of plan.mag) {
@@ -114,7 +114,7 @@ export function magStateAt(plan: ReloadPlan, t: number): MagState {
 
 const tmpAxis = new Vector3();
 
-/** 四元数 → 相对 rest 的旋转向量（rest⁻¹·q 的轴 × 角度）。 */
+/** The four-digit rotation vector relative to rest (axis x angle of rest−1 q).*/
 export function rotationVector(rest: Quaternion, q: Quaternion): [number, number, number] {
   const rel = rest.clone().invert().multiply(q);
   if (rel.w < 0) {
@@ -128,7 +128,7 @@ export function rotationVector(rest: Quaternion, q: Quaternion): [number, number
   return [(rel.x / s) * angle, (rel.y / s) * angle, (rel.z / s) * angle];
 }
 
-/** 旋转向量 → 四元数（rest · exp(r)），写进 out。 */
+/** Rotation vector four-digit (rest. ext. (r)), write out.*/
 export function fromRotationVector(
   rest: Quaternion,
   r: readonly number[],
@@ -142,18 +142,18 @@ export function fromRotationVector(
   return out.setFromAxisAngle(tmpAxis, angle).premultiply(rest);
 }
 
-/** 一个手部姿势：位置 + 朝向。 */
+/** A hand position: position + direction.*/
 export interface HandPose {
   p: Vector3;
   q: Quaternion;
 }
 
-/** 手部姿势 → 6 维向量（旋转相对 rest）。 */
+/** Hand position 6 (rest relative).*/
 function poseVector(rest: Quaternion, pose: HandPose): number[] {
   return [pose.p.x, pose.p.y, pose.p.z, ...rotationVector(rest, pose.q)];
 }
 
-/** 绕 origin、沿 axis 转 angle：位置和朝向一起转（弹匣以弹匣井口为支点前后摆）。 */
+/** Around origin, along axis angle: position and direction together (magazine with Magazinem PP).*/
 function pivot(pose: HandPose, origin: Vector3, axis: Vector3, angle: number): HandPose {
   const turn = new Quaternion().setFromAxisAngle(axis, angle);
   return {
@@ -171,19 +171,19 @@ function shift(pose: HandPose, ...moves: [Vector3, number][]): HandPose {
 }
 
 /**
- * 手的平均速度（米 / 秒）：伸手、拿着弹匣大幅移动、对准插入、拍底、甩开；转腕的角速度（弧度 / 秒）；一段最短时间。
- * 按熟练射手的手速取（伸手 0.9 m/s 左右，对准插入时慢下来）。
+ * Average speed of hand (m / s): Reach out, hold Magazine in motion, point to penetration, patting, swinging; angular speed (radians / s); minimum time.
+ * At the hand speed of the skilled shooter (spreading around 0.9 m/s and slows down when inserted).
  */
 const SPEED = { reach: 0.9, carry: 1.25, fine: 0.4, slap: 1.4, flick: 1.2 } as const;
 const TURN_RATE = 5;
 const MIN_SEGMENT = 0.04;
 /**
- * 停顿的单位（秒）：一拍约 0.08 s，是眼睛能看出"停了一下"的最短时间。各处停顿按动作写成拍数：
- * 确认抓住 / 勾住 1 拍，到位 / 拍底 / 拉到底半拍，在挂包里掏弹匣 3 拍。
+ * Subsidies (seconds): about 0.08 s, which is the shortest time that an eye can see a stop. # And # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #  Translate # # # # # # # # # # # # # #  Officials # # # # # # # # # #  #  by , # # #  #  Higher   # , ,  # # ,  ,             
+ * Confirm to grab Nonetheless 1 shot, put in place / Bottom / Bottom / Half shot, take Mag Promotionine 3 in the bag.
  */
 const BEAT = 0.08;
 
-/** 一步：走到 to，用 speed 的速度；到了以后停 hold 秒；tag 记下到达时间（和 tag + '>' 离开时间）。 */
+/** Step: Go to to, use the speed of Speed; stop hold seconds later; tag notes arrival time (and tag + '> ' leave time).*/
 interface Step {
   to: HandPose;
   speed: number;
@@ -191,7 +191,7 @@ interface Step {
   tag?: string;
 }
 
-/** 把一串动作排成关键帧：每段时长 = max(距离 / 速度, 转角 / 角速度, 最短时间)。 */
+/** Lines of actions into key frames: each segment is = max (range/ speed, corner / angle velocity, minimum time).*/
 function lay(rest: Quaternion, start: HandPose, steps: readonly Step[]) {
   const keys: Key[] = [{ t: 0, v: poseVector(rest, start), hold: true }],
     at: Record<string, number> = {},
@@ -227,57 +227,57 @@ function lay(rest: Quaternion, start: HandPose, steps: readonly Step[]) {
   return { keys, time, speed: (tag: string) => mean[tag] ?? 0, end: t };
 }
 
-/** 编排用到的基准（由 create.ts 按步枪、手和相机算好传进来，都在枪的坐标里）。 */
+/** The benchmark (by creating.ts) is calculated by rifle, hand and camera and is in the coordinates of the gun.*/
 export interface ReloadRig {
-  /** 托前握把的静止姿势。 */
+  /** Hold the grip in a static position.*/
   rest: HandPose;
-  /** 握住在位弹匣的姿势（弹匣在手里时，相对手的位置不变）。 */
+  /** The position of Magazine (the relative position of the hand remains unchanged when Magazine is in hand).*/
   grip: HandPose;
-  /** 勾住拉机柄的姿势。 */
+  /** Get in Annex I.*/
   handle: HandPose;
-  /** 弹匣井口（弹匣前后摆的支点）。 */
+  /** Magazinemag well.*/
   well: Vector3;
-  /** 弹匣拔出的方向（单位向量，朝下）和要拔出的距离（弹匣上段的直段长度，出了井口才能摆）。 */
+  /** Magazine pulls out of the direction (unit vector, down) and distance to be removed (magazine's direct length of the upper part, which can only be done by Mag well).*/
   magAxis: Vector3;
   magPull: number;
-  /** 弹匣下段的前倾角（弧度）：插新弹匣时按它前倾，前缘先进。 */
+  /** Front angle (radians Equality) for the lower part of Magazine: press the front leaning when new Magazine is inserted.*/
   magRake: number;
-  /** 枪的左方（单位向量）：手从这一侧来去。 */
+  /** Left side of the gun (unit vector): hands coming from this side HREOC.*/
   left: Vector3;
-  /** 画面外换弹匣的位置（胸前挂包）。 */
+  /** Image by Magazine.*/
   pouch: Vector3;
-  /** 拉机柄行程（米）。 */
+  /** charging handle process (m).*/
   rackTravel: number;
-  /** 枪身的两个展示姿势：把弹匣井转向镜头、把左侧转向镜头（rifle 轨道的 6 个数）。 */
+  /** Two positions on the gun: turn the Magazine well to the lens, turn the left to the lens (six in the rifle orbit).*/
   showWell: readonly number[];
   showLeft: readonly number[];
-  /** 空弹匣掉落时，重力在倾斜后的枪坐标里的方向（单位向量）。 */
+  /** When the empty Magazine falls, gravity is in the direction of the coordinates of the gun, which is tilted.*/
   down: Vector3;
 }
 
 const ZERO = [0, 0, 0, 0, 0, 0];
-/** 手到挂包时手指往上翻的角度（弧度，约 50°）。 */
+/** An angle (radians, approximately 50°) at which the finger turns up when the hand reaches the package.*/
 const POUCH_TURN = 0.9;
-/** 空仓时按释放钮的时机：手去挂包路上的这个比例处。枪在这一刻翻到展示姿势、停住，空弹匣掉的时候枪不再转。 */
+/** When the airlock assembles, press the release button: hand to the ratio on the leash. The gun turned over at this moment to show the position, stopped and stopped when the empty Magazine fell.*/
 const RELEASE_SHARE = 0.45;
 
-/** 按基准编出两种换弹：战术换弹（弹匣里还有子弹）和空仓换弹。 */
+/** Two types of reload have been compiled by benchmark: tactical reload (with bullets in Magazine) and empty silo reload.*/
 export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty: ReloadPlan } {
   const { rest, grip, magAxis: down, left, well } = rig,
     xAxis = new Vector3(1, 0, 0),
     back = new Vector3(0, 0, 1),
-    // 从弹匣下方偏左靠近
+    // Approaching left below Magazine.
     approach = shift(grip, [down, rig.magPull * 0.8], [left, 0.03]),
     out = shift(grip, [down, rig.magPull]),
-    // 从挂包里掏弹匣是手指朝上、前臂朝下：手到挂包时绕枪的横轴把手指往上翻，袖子沉到画面下面去
+    // Magazine was drawn from the bag with his finger up concludeer, with his forearms down: the cross-axis of the hand to the gun with the hand to the pack turned his finger up, and his sleeve sunk below the scene. Go on.
     pouch: HandPose = {
       p: rig.pouch.clone(),
       q: new Quaternion().setFromAxisAngle(xAxis, POUCH_TURN).multiply(out.q),
     },
-    // 新弹匣前倾着上来，前缘先挂进井口，再绕井口往后摆正
+    // New magazine leans up, the front edge goes up into the mag well, then the mag well goes back.
     tip = pivot(shift(grip, [down, rig.magPull * 0.65]), well, xAxis, rig.magRake * 1.5),
     rock = pivot(shift(grip, [down, rig.magPull * 0.2]), well, xAxis, rig.magRake * 0.5),
-    // 拍底前手掌往下收 5 cm 再拍上去
+    // Back and forth.
     heel = shift(grip, [down, 0.05]),
     clear = shift(grip, [left, 0.05], [down, 0.02]);
   const insert: Step[] = [
@@ -291,7 +291,7 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
   const tl = lay(rest.q, rest, [
     { to: approach, speed: SPEED.reach },
     { to: grip, speed: SPEED.fine, hold: BEAT, tag: 'grip' },
-    // 出了井口才能往别处带：这一点停住（切线为 0），拔出的那一段是沿弹匣轴的直线
+    // It Figured out the mag well to take it elsewhere: it stopped. administer the line along the Magazine axis.
     { to: out, speed: SPEED.fine, hold: BEAT / 2, tag: 'out' },
     { to: pouch, speed: SPEED.carry, hold: BEAT * 3, tag: 'pouch' },
     ...insert,
@@ -316,7 +316,7 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
     fresh: tl.time('pouch'),
   };
 
-  // 空仓：空弹匣按下释放钮就自己掉；手直接去挂包拿新的，插好后去拉机柄
+  // Air silos: empty Magazine presses the release button and drops itself; hand goes straight to the bag to get a new one, then plugs it in and goes to chargiing handle
   const hook = shift(rig.handle, [left, 0.04], [down, 0.02]),
     pulled = shift(rig.handle, [back, rig.rackTravel]),
     flick = shift(pulled, [left, 0.05]);
@@ -344,7 +344,7 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
     ],
     mag: [
       [releaseAt, 'drop'],
-      // 手离开挂包时新弹匣才出现在手里（此前手在画面外）
+      // New Magazine appeared when his hand left the bag.
       [te.time('pouch>'), 'hand'],
       [te.time('seat'), 'gun'],
     ],
@@ -356,7 +356,7 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
     },
     speeds: { magout: 0, magin: te.speed('seat'), tap: te.speed('slap') },
     fresh: te.time('pouch>'),
-    // 弹匣靠自重滑出井口，释放钮的弹簧给一点往外的初速度；重心在前，掉的时候往前翻
+    // Magazine slides out of the Mag well, releasing the spring of the button to give a little beginning speed to the outside; the focus is on the front, ICTR falls
     drop: {
       t: releaseAt,
       v: [down.x * 0.3, down.y * 0.3, down.z * 0.3],

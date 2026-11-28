@@ -1,5 +1,5 @@
 /**
- * 小建筑和仓储货架：门卫亭、托盘货架。
+ * Small building and storage racking: guard booths, pallet racking.
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -21,9 +21,9 @@ const WHITE: RGB = [1, 1, 1];
 const seedOf = (opts: PropOpts, n: number) => Math.abs(opts.seed ?? 0) % n;
 
 /**
- * 门卫亭（预制钢板亭，2.4 × 2.0 m 的箱体）：竖向压型钢板墙（每 0.25 m 一道筋），0.95 到 2.1 m 一圈带窗，
- * 黑色铝窗框；正面左边一个门洞，门是下半钢板、上半玻璃；平顶外挑、一圈滴水边，门上一盏壁灯；
- * 背墙挂一台空调外机。亭里靠右墙一张桌子（两条腿）、桌上一台显示器朝着椅子，透过窗看得见。
+ * Guard pavilion (prefabricated steel pavilion, 2.4 × 2.0 m box): vertical profiled steel wall (a bar every 0.25 m), 0.95 to 2.1 m circle with windows,
+ * Black aluminum window frame; a door opening on the left side of the front, with a lower half steel plate and an upper half glass; a flat roof with an overhang, a dripping edge, and a wall lamp above the door;
+ * An air conditioner outdoor unit is hung on the back wall. In the pavilion, there is a table (two legs) against the right wall, and a monitor on the table facing the chair, which can be seen through the window.
  */
 const buildGuardBooth = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 131 + 4),
@@ -50,8 +50,8 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
   );
   type Opening = { u0: number; u1: number; y0: number; y1: number; glass: boolean };
   /**
-   * 一面墙：沿 u 长 len，中心 (cx, cz)，alongX 表示沿 x；开口列表（窗和门洞）以外的部分是墙板。
-   * 沿 x 的墙两头各多出半个墙厚，把墙角包住。
+   * A wall: length len along u, center (cx, cz), alongX means along x; parts beyond the list of openings (windows and door openings) are wall panels.
+   * Add half an extra wall thickness at both ends of the wall along x to cover the corners.
    */
   const wall = (len: number, cx: number, cz: number, alongX: boolean, openings: Opening[]) => {
     const place = (u: number, y: number, w: number, h: number, depth = t) =>
@@ -59,7 +59,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
         ? pose(box(w, h, depth, 0.5), { p: [cx + u, y, cz] })
         : pose(box(depth, h, w, 0.5), { p: [cx, y, cz + u] });
     const y0 = plinth;
-    // 墙板：把墙按开口切成竖条，每条里开口上下的部分是墙
+    // Wall panels: Cut the wall into vertical strips according to the openings. The parts above and below the openings in each strip are the walls.
     const cuts = [...new Set([-len / 2, len / 2, ...openings.flatMap((o) => [o.u0, o.u1])])].sort(
       (a, c) => a - c,
     );
@@ -79,7 +79,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
           b.add('paint_white', place(mid, (a + c) / 2, u1 - u0, c - a), WHITE, paint);
         }
       }
-      // 压型筋：只在墙板上
+      // Profiled ribs: only on wall panels
       for (let u = Math.ceil(u0 / 0.25) * 0.25; u < u1 - 0.02; u += 0.25) {
         for (const [a, c] of spans) {
           if (c - a > 0.1) {
@@ -130,7 +130,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
   wall(W + t, 0, -D / 2, true, [{ u0: -W / 2 + 0.25, u1: 0.35, y0: sill, y1: head, glass: true }]);
   wall(D - t, -W / 2, 0, false, [{ u0: -0.55, u1: 0.55, y0: sill, y1: head, glass: true }]);
   wall(D - t, W / 2, 0, false, [{ u0: -0.2, u1: 0.6, y0: sill, y1: head, glass: true }]);
-  // 门：下半钢板、上半玻璃，竖把手；门上一块小牌子
+  // Door: lower half steel plate, upper half glass, vertical handle; a small sign on the door
   const dx = (doorU[0] + doorU[1]) / 2,
     dw = doorU[1] - doorU[0] - 0.05,
     dz = D / 2 + 0.005;
@@ -154,7 +154,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
     frame,
   );
   b.label('STAFF ONLY', 0.05, { p: [dx, 0.75, dz + 0.021] }, { color: 'white', distress: 0.2 });
-  // 屋顶：外挑 0.12 m 的平板、一圈滴水边
+  // Roof: flat plate with an overhang of 0.12 m, a drip edge
   b.add(
     'steel_galv',
     pose(bevelBox(W + 0.24, 0.07, D + 0.24, 0.01), { p: [0, H + 0.035, 0] }),
@@ -167,7 +167,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
     [0.8, 0.8, 0.8],
     paint,
   );
-  // 门上的壁灯
+  // wall lamp on door
   b.add(
     'steel_dark',
     pose(bevelBox(0.26, 0.09, 0.18, 0.01), { p: [dx + 0.18, head + 0.26, D / 2 + 0.12] }),
@@ -179,14 +179,14 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
     0xffe8c0,
     7,
   );
-  // 门头上方的字：凸在压型筋外面
+  // The words above the door: protruding outside the profiled ribs
   b.label(
     ['SECURITY CHECKPOINT', 'VISITOR CONTROL', 'PIER 9 SECURITY'][variant % 3]!,
     0.09,
     { p: [0.45, head + 0.2, D / 2 + t / 2 + 0.024] },
     { color: 'navy', distress: 0.25 },
   );
-  // 空调外机：背墙外面，离地 0.55 m 托架上
+  // Air conditioner outdoor unit: outside the back wall, on a bracket 0.55 m above the ground
   const acX = 0.75;
   b.add(
     'paint_white',
@@ -211,7 +211,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
       frame,
     );
   }
-  // 亭里：靠右墙的桌子（两条腿）、桌上的显示器朝着坐在桌前的人（−x 方向）
+  // Pavilion: The table (two legs) against the right wall, the monitor on the table faces the person sitting at the table (−x direction)
   const deskX = W / 2 - 0.35,
     deskTop = 0.73;
   b.add('wood_dark', pose(box(0.55, 0.035, 1.1, 1), { p: [deskX, deskTop, 0.1] }), WHITE, {
@@ -252,7 +252,7 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
     0x7fa8d0,
     0.8,
   );
-  // 椅子：桌前（−x 一侧）
+  // Chair: in front of the table (−x side)
   const chairX = deskX - 0.55;
   b.add(
     'polymer_black',
@@ -279,8 +279,8 @@ const buildGuardBooth = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 一托货（北美 1200 × 1000 托盘，1.0 m 沿 x、1.2 m 沿 z 跨在前后两根横梁上）：三根纵梁、七条面板；
- * 上面是缠膜的纸箱（两层错缝）或四个 200 升钢桶。y 是托盘底面。
+ * One pallet (North America 1200 × 1000 pallets, 1.0 m along x, 1.2 m along z across two front and rear beams): three longitudinal beams, seven panels;
+ * Above are film-wrapped cartons (two layers staggered) or four 200-liter steel drums. y is the bottom surface of the pallet.
  */
 const palletLoad = (b: PropBuilder, x: number, y: number, kind: number) => {
   const wood: RGB = [0.95, 0.88, 0.75],
@@ -337,8 +337,8 @@ const palletLoad = (b: PropBuilder, x: number, y: number, kind: number) => {
 };
 
 /**
- * 托盘货架（一个货位）：两片蓝色立柱框（每片前后两根 110 × 85 mm 冲孔立柱，中间 Z 形斜撑），
- * 三层 135 mm 高的橙色横梁（离地 0.18、1.55、2.92 m），每层两托货；立柱脚是底板加地脚螺栓，前柱脚套一个黄色护脚。
+ * Pallet rack (one cargo space): two blue column frames (two 110 × 85 mm punched columns at the front and rear of each piece, Z-shaped diagonal brace in the middle),
+ * There are three layers of 135 mm high orange beams (0.18, 1.55, and 2.92 m above the ground), with two pallets on each layer; the column feet are the base plate plus anchor bolts, and the front column foot is covered with a yellow foot guard.
  */
 const buildShelfRack = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 137 + 6),
@@ -388,7 +388,7 @@ const buildShelfRack = (ctx: GameContext, variant: number) => {
     for (const y of [0.2, 4.1]) {
       b.add('paint_blue', rod([x, y, -(D / 2 - upD)], [x, y, D / 2 - upD], 0.016, 6), WHITE, blue);
     }
-    // 护脚：前柱脚外面一个三面包住的钢护套（正面加两侧），离立柱 15 mm，高 0.45 m
+    // Foot protection: a steel sheath covering three sides of the front column foot (front plus two sides), 15 mm from the column, 0.45 m high
     {
       const zf = D / 2 - upD / 2,
         gw = upW + 0.06,
@@ -427,7 +427,7 @@ const buildShelfRack = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 货物：每层两托，按变体和层数换种类，个别空位；托盘底面压在横梁顶上
+  // Cargo: two pallets per layer, change types according to variant and number of layers, individual spaces are vacant; the bottom of the pallet is pressed on the top of the beam
   levels.forEach((y, li) => {
     for (const [i, x] of [-0.6, 0.6].entries()) {
       const k = (variant + li * 2 + i) % 4;

@@ -1,28 +1,28 @@
 /**
- * 九号码头的终局（LevelDef.mast）：交互点都完成后，信号桅杆的护板打开。
- * - 打：三颗核心各有血量，子弹先于敌人和场景判定（combat.ts 的 targets）；
- * - 探照灯：没发现人时绕塔慢转，扫到玩家（在光束的水平夹角里、距离够、看得见）就锁住跟着照，
- *   锁住期间隔几秒从桅杆附近叫来一架探照机；看不见人一阵子就松开，接着转；
- * - 核心全打掉：桅杆倒下，开始限时撤离；时间到还没上艇就失败（上艇的那几秒倒计时暂停）。
- * 这里只管状态和判定，刷怪、文字、结算由 game.ts 通过 hooks 处理。
+ * At the end of Port 9 (Demf.mest): after completion of the crossover, the signal canal is open.
+ * - Beating: three cores each have blood levels, bullets ahead of enemy and scene determination (combat.ts targets);
+ * - searchlights: When no one is found, slowly turn around the tower, and when you sweep to the player ( Visiting in the beam's horizontal horn, distance enough, visible), you lock up and follow.
+ *   A spotter was called Employer from near the mast in a few seconds during the lock-up period; it was released from sight for a while and then turned;
+ * - The core was completely destroyed: the mast fell down and the departure Consultancy began; the time had elapsed before the launch (the countdown of the seconds on board was suspended).
+ * Here's the status and determination, brush, text, settlement is handled by game.ts through hooks.
  */
 import { Vector3 } from '../three/binds';
 
-/** 探照灯的参数：转速、俯角、发现的距离和夹角、锁住后叫探照机的间隔。 */
+/** Parameters for searchlights: Rotation speed, tipping, distance to be found and angles to be inserted, distance to be called spotter under lock.*/
 export const MAST_TUNE = {
-  /** 核心的命中半径（m）：比柱子本身粗一点，打舱口附近也算。 */
+  /** The core hit radius (m): A little thicker than the pole itself and counting near the hatch.*/
   coreHitR: 0.36,
   sweepSpeed: 0.42,
-  /** 没锁住时光束落在离塔多远的地上（m）。 */
+  /** It's not locked up on the ground how far from the tower (m).*/
   sweepReach: 22,
   seeRange: 55,
-  /** 光束的水平半角（弧度）：玩家方位和光束方向差在这以内才算被照到。 */
+  /** The horizontal half-angular (radians) of beams: the difference between the player's position and the beam's direction is measured within this area.*/
   seeHalfAngle: 0.15,
-  /** 锁住后第一次叫探照机前的秒数、之后的间隔、整场最多叫几次。 */
+  /** The number of seconds before the tabter for the first time after locking up, the intervals thereafter, and the whole scene, at most several times.*/
   firstCall: 1.4,
   callEvery: 7,
   maxCalls: 6,
-  /** 看不见人多少秒后松开。 */
+  /** We can't see how many seconds we'll be free. Among other 3)*/
   loseAfter: 2.2,
 } as const;
 
@@ -38,17 +38,17 @@ export interface MastLevel {
 }
 
 export interface MastHooks {
-  /** 看不看得见（场景遮挡）。 */
+  /** Can't you see?*/
   lineOfSight(from: Vector3, to: Vector3): boolean;
-  /** 探照灯锁住了玩家（每次锁住调一次）。 */
+  /** The light locks the player (one time at a time).*/
   onSpotted(): void;
-  /** 叫一架探照机到 pos。 */
+  /** Call a spotter to pos.*/
   callSpotter(pos: Vector3): void;
-  /** 打掉一颗核心：left 是还剩几颗，pos 是它的位置。 */
+  /** One core: left is a few left, and the pas is its location.*/
   onCore(left: number, pos: Vector3): void;
-  /** 核心全打掉，桅杆倒下，开始撤离。 */
+  /** The core was all knocked out, Governance was down and the evacuation began.*/
   onDown(): void;
-  /** 撤离时间到了。 */
+  /** It's time to evacuate.*/
   onTimeout(): void;
 }
 
@@ -60,7 +60,7 @@ const setCore = (mast: MastLevel, index: number, alive: boolean): void => {
 };
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** 世界方向的 yaw：沿 +z 为 0，往 +x 为正（同 Object3D.rotation.y 转 +z）。 */
+/** yaw in world direction: 0 for +z and positive for +x (and +z for Objective 3D. Finally, +z for +z).*/
 const yawTo = (from: Vector3, to: Vector3): number => Math.atan2(to.x - from.x, to.z - from.z);
 
 export const createMastFight = function createMastFight(mast: MastLevel, hooks: MastHooks) {
@@ -107,7 +107,7 @@ export const createMastFight = function createMastFight(mast: MastLevel, hooks: 
       state.phase = 'fight';
       setState(mast, 'exposed');
     },
-    /** 子弹判定：最近一颗还在的核心（只在交战阶段），没打中返回 null。 */
+    /** The bullet determined that one of the most recent cores (only in the warring phase) had failed to return to Null.*/
     raycast(origin: Vector3, dir: Vector3, maxDist: number) {
       if (state.phase !== 'fight') {
         return null;
@@ -144,7 +144,7 @@ export const createMastFight = function createMastFight(mast: MastLevel, hooks: 
         hit: (amount: number): boolean => fight.damage(best, amount),
       };
     },
-    /** 给第 index 颗核心扣血，返回这一下打没打掉。 */
+    /** Put blood on the core of the index and go back to this down.*/
     damage(index: number, amount: number): boolean {
       if (state.phase !== 'fight' || !(hp[index]! > 0)) {
         return false;
@@ -164,7 +164,7 @@ export const createMastFight = function createMastFight(mast: MastLevel, hooks: 
       }
       return true;
     },
-    /** boarding：玩家正在上艇（那几秒不扣撤离时间）。 */
+    /** Boarding: Players are on board the boat (in those seconds, no time for evacuation).*/
     update(dt: number, player: { pos: Vector3; alive: boolean }, boarding: boolean): void {
       if (state.phase === 'escape') {
         if (!boarding && player.alive) {
@@ -185,7 +185,7 @@ export const createMastFight = function createMastFight(mast: MastLevel, hooks: 
         flat = Math.hypot(dx, dz),
         bearing = yawTo(mast.head, eye),
         inRange = player.alive && flat < MAST_TUNE.seeRange && flat > 2,
-        // 从灯头往人的方向挪出塔身的碰撞体再看，免得视线先撞上桅杆自己
+        // Get out of the turret and look at it before you hit the mast.
         seen =
           inRange &&
           hooks.lineOfSight(
@@ -201,7 +201,7 @@ export const createMastFight = function createMastFight(mast: MastLevel, hooks: 
         if (state.unseenT > MAST_TUNE.loseAfter) {
           state.locked = false;
         } else {
-          // 锁住时跟着人转（有一点滞后，像电机），光束压到人身上
+          // It's locked around people. The beam's on people.
           const follow = 1 - Math.exp(-4 * dt);
           state.yaw += wrapAngle(bearing - state.yaw) * follow;
           state.pitch += (Math.atan2(mast.head.y - eye.y, flat) - state.pitch) * follow;

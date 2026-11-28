@@ -1,28 +1,27 @@
-// 敌人 AI 的评测台：一个脚本玩家在关卡开局处守着打，跑几局（不同的种子），统计敌人给的压力和玩家的战果。
-// 改敌人 AI 前后各跑一遍，按种子配对比较各项指标，确认难度没有变（docs/content-gap-and-roadmap.md "敌人 AI"）。
-// 
+// Enemy AI eval bench: scripted player holds spawn, several runs (seeds), measures pressure and outcomes.
+// Run before/after AI changes; compare paired by seed (docs/content-gap-and-roadmap.md "enemy AI").
 //
-//   node scripts/ai-eval.mjs                                   # 本地 dev（5174），6 局，每局 150 s（导演照常）
-//   node scripts/ai-eval.mjs --focus lurcher --runs 12         # 9b 前置：只扑击机、关导演、玩家会躲，更多局
-//   node scripts/ai-eval.mjs --focus spotter --runs 12         # 9c 用：只探照机
+//   node scripts/ai-eval.mjs                                   # local dev (5174), 6 runs, 150s each (director on)
+//   node scripts/ai-eval.mjs --focus lurcher --runs 12         # 9b prep: lurchers only, director off, player dodges
+//   node scripts/ai-eval.mjs --focus spotter --runs 12         # 9c: spotters only
 //   node scripts/ai-eval.mjs --runs 8 --seconds 90 --level berth4
 //   node scripts/ai-eval.mjs --variant main=http://127.0.0.1:4194/ --variant new=http://127.0.0.1:4180/
-//   node scripts/ai-eval.mjs ... --out /tmp/eval.json          # 每局的原始结果另存一份（默认存到系统临时目录）
-// 要本机装了 Chrome（Playwright 的 channel: 'chrome'，开 WebGPU）。
+//   node scripts/ai-eval.mjs ... --out /tmp/eval.json          # save raw per-run JSON (default: system temp dir)
+// Requires local Chrome (Playwright channel: 'chrome', WebGPU on).
 //
-// 默认场景：正常开一局（autostart），关卡自己的导演照常出怪；另外场上的活敌人少于 KEEP 个（两种各一半）时，
-// 脚本在关卡自己的出生点补一个。开局和每次补怪都把 300 m 内没交战的敌人引到玩家处查看 → 持续交火。
+// Default: autostart match, level director spawns as usual; if live enemies < KEEP (half of each type),
+// script respawns one at level spawns. Each start/top-up pulls idle enemies within 300m to player → sustained fire.
 //
-// --focus lurcher|spotter：加上 &aieval=1&aifocus=…（game.ts）。关导演增援与波次，开局只放聚焦那种；
-// KEEP 只补同一种；脚本玩家会往最近掩体点躲（挨打后更积极）。用来量 9b/9c，并压同种子分叉
-// （9a 遗留：异步加载让导演出怪时机漂；关掉导演后出怪只跟脚本种子 + 游戏时间）。
+// --focus lurcher|spotter: adds &aieval=1&aifocus=… (game.ts). Director waves/reinforcements off; only focus type at start;
+// KEEP refills same type; bot runs to cover (more after hit). For 9b/9c metrics and less seed fork noise
+// (9a legacy: async load skews director timing; with director off spawns follow script seed + game time).
 //
-// 可重复：固定步长 &dt=1/60；脚本随机（手抖、横移、补怪点、躲掩体）都由种子决定；&seed 也定 runVariations，
-// 敌人的随机跟 &eseed，导航取随机点（巡逻、找位置）跟 runVariations 的种子（physics/index.ts）。
-// 只比较同一种子的两局。残留噪声：资源异步加载仍可能影响首帧前的 rng 消耗 —— 聚焦模式比默认小得多。
+// Repeatable: fixed &dt=1/60; bot RNG (jitter, strafe, respawn, cover) from seed; &seed sets runVariations,
+// enemy rng uses &eseed; nav random points use runVariations seed (physics/index.ts).
+// Compare only same-seed pairs. Residual noise: async assets may burn rng before first frame—focus mode is quieter.
 //
-// 脚本玩家：打最近可见敌人；准星指数追踪 + OU 手抖；点射；横移；聚焦时挨打后朝掩体走。不会死。
-// 指标：dmgPerMin、killsPerMin、ttk、life、hitDist、enemyShotsPerMin（详见 9a changelog）。
+// Bot: nearest visible enemy; exponential aim + OU jitter; bursts; strafe; focus mode cover after hit. Cannot die.
+// Metrics: dmgPerMin, killsPerMin, ttk, life, hitDist, enemyShotsPerMin (see 9a changelog).
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,11 +48,11 @@ const bad = (why) => {
   console.error(why);
   process.exit(2);
 };
-if (!(opt.runs >= 1) || !(opt.seconds > 0)) bad('--runs 要是正整数，--seconds 要是正数');
+if (!(opt.runs >= 1) || !(opt.seconds > 0)) bad('--runs must be a positive integer, --seconds a positive number');
 if (opt.focus && opt.focus !== 'lurcher' && opt.focus !== 'spotter') {
-  bad('--focus 只能是 lurcher 或 spotter');
+  bad('--focus must be lurcher or spotter');
 }
-for (const v of opt.variants) if (!v.name || !v.url) bad('--variant 要写成 名字=地址');
+for (const v of opt.variants) if (!v.name || !v.url) bad('--variant must be name=url');
 if (!opt.variants.length) opt.variants.push({ name: 'local', url: 'http://127.0.0.1:5174/' });
 opt.out ||= join(tmpdir(), `ai-eval-${Date.now()}.json`);
 
@@ -67,16 +66,16 @@ const BOT = {
   STRAY: opt.focus ? 14 : 6,
   KEEP: 4,
   RANGE: 60,
-  /** 聚焦模式：挨打后这几秒优先往掩体跑。 */
+  /** Focus mode: seconds after hit to prefer running to cover. */
   COVER_AFTER_HIT: 2.5,
   focus: opt.focus || '',
 };
-/** 固定的游戏步长（s）。 */
+/** Fixed game step (s). */
 const STEP = 1 / 60;
 const withParams = (url, kv) => url + (url.includes('?') ? '&' : '?') + kv;
 
 /**
- * 在页面里跑的脚本玩家和计数（页面加载前注入，序列化后执行，不能引用外面的变量）。
+ * In-page bot + counters (injected before load; serialized; cannot close over outer scope).
  */
 const botInPage = ([bot, seed, seconds]) => {
   const ready = setInterval(() => {
@@ -278,7 +277,7 @@ const botInPage = ([bot, seed, seconds]) => {
         strafe = -strafe;
       }
 
-      // 聚焦：挨打后往最近掩体点跑（仍在 STRAY 内）；否则横移
+      // Focus: run to nearest cover after hit (still within STRAY); else strafe
       if (focus && S.coverT > 0) {
         const cover = nearestCover();
         if (cover) {
@@ -439,10 +438,10 @@ for (const v of opt.variants) {
   const line = keys
     .map((k) => {
       const s = meanSd(rs.map((x) => x[k]).filter(Number.isFinite));
-      return `${k} ${fmt(s.m)}±${fmt(s.sd)}${s.n < rs.length ? ` (${s.n} 局)` : ''}`;
+      return `${k} ${fmt(s.m)}±${fmt(s.sd)}${s.n < rs.length ? ` (${s.n} runs)` : ''}`;
     })
     .join('  ');
-  console.log(`${v.name.padEnd(8)} ${line}  [${rs.length}/${opt.runs} 局成功]`);
+  console.log(`${v.name.padEnd(8)} ${line}  [${rs.length}/${opt.runs} runs ok]`);
 }
 const [base, ...others] = opt.variants;
 for (const v of others) {
@@ -454,9 +453,9 @@ for (const v of others) {
         if (b && Number.isFinite(a[k]) && Number.isFinite(b[k])) d.push(b[k] - a[k]);
       }
       const s = meanSd(d);
-      return `${k} ${fmt(s.m)} [${fmt(s.m - ci95(s))}, ${fmt(s.m + ci95(s))}] (${s.n} 对)`;
+      return `${k} ${fmt(s.m)} [${fmt(s.m - ci95(s))}, ${fmt(s.m + ci95(s))}] (${s.n} pairs)`;
     })
     .join('  ');
   console.log(`${v.name} − ${base.name}: ${line}`);
 }
-console.log(`原始结果：${opt.out}`);
+console.log(`raw results: ${opt.out}`);

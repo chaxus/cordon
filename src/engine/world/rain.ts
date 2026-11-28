@@ -1,13 +1,13 @@
 /**
- * 雨：相机周围的雨丝、离相机最近几栋房子的屋檐滴水、雨滴落到地面 / 海面 / 屋顶溅起的水花，还有雷。
+ * Rain: raindrops around the camera, water dripping from the eaves of the houses closest to the camera, splashes from raindrops falling to the ground/sea/roof, and thunder.
  *
- * - 雨滴大小按 Marshall–Palmer 分布，下落速度按 Atlas 等人的收尾速度，雨丝长 = 速度 × 曝光时间（gpu/wgsl/custom/rain-shared.wgsl）；
- * - 风带着慢慢起伏的阵风，水平位移在这里每帧积分，阵风变化时雨滴不跳；
- * - 水花和雨丝用同一份种子：每处水花就是画出来的那颗雨滴落到地面、海面或屋顶的那一下；
- * - 室内（天窗下面除外）不下雨，地面、海面以下不画；
- * - 开局 10–25 s 打第一次雷，以后每 30–60 s 一次（GameEvents.Thunder，天空闪光在 render/index.ts、雷声在 systems/audio.ts），
- *   雨丝、滴水和水花跟着闪。
- * 雨量（setRain）平滑地变过去。
+ * - The raindrop size is distributed according to Marshall–Palmer distribution, the falling speed is according to the closing speed of Atlas et al., and the length of the raindrop = speed × exposure time (gpu/wgsl/custom/rain-shared.wgsl);
+ * - The wind carries slowly undulating gusts. The horizontal displacement is integrated here every frame. The raindrops do not jump when the gust changes;
+ * - The same seeds are used for water splashes and raindrops: each water splash is the moment when the painted raindrop falls on the ground, sea surface or roof;
+ * - It does not rain indoors (except under the skylight), and there is no painting below the ground or sea surface;
+ * - The first thunder occurs 10–25 s at the beginning, and every 30–60 s thereafter (GameEvents.Thunder, sky flash is in render/index.ts, thunder is in systems/audio.ts),
+ * Raindrops, drops and splashes followed.
+ * The amount of rain (setRain) changes smoothly.
  */
 import {
   AdditiveBlending,
@@ -26,13 +26,13 @@ import type { Camera, Texture } from 'three';
 import { sunConfig, skyPalette } from '../core/prelude';
 import { GameEvents } from '../core/events';
 
-/** 一个室内范围（level.interiorBoxes 的一项）。 */
+/** An interior range (an item of level.interiorBoxes). */
 export interface RainBox {
   min?: { x: number; y?: number; z: number };
   max?: { x: number; y?: number; z: number };
-  /** 双坡屋顶的檐口高（屋脊沿 x、在 z 方向正中，高 max.y）；没有就是平屋顶。 */
+  /** The eaves height of a double-slope roof (the ridge is along x, in the middle of the z direction, the height is max.y); if not, it means a flat roof. */
   eave?: number;
-  /** 水从哪里滴下：离墙面多远（out）、多高（y）；没有就从屋面边上滴（离墙 5 cm、屋面高）。 */
+  /** Where does the water drip from: how far away from the wall (out) and how high (y); if not, it drips from the edge of the roof (5 cm from the wall, height of the roof). */
   drip?: { out: number; y: number };
 }
 interface RainSkylight {
@@ -48,43 +48,43 @@ interface RainHost {
   level?: { interiorBoxes?: ReadonlyArray<RainBox>; skylights?: RainSkylight[] };
   events: { emit: (name: string, payload?: unknown) => void };
 }
-/** 高度贴图和它盖住的范围、地面此刻的水位（world/apron-field.ts，和地面着色器共用一个 uniform），水花在水洼里更亮。 */
+/** The height map and the range it covers, as well as the water level on the ground at the moment (world/apron-field.ts, shares a uniform with the ground shader), the water splash is brighter in the puddle. */
 interface RainGround {
   mask: Texture;
   maskRect: { x0: number; z0: number; w: number; h: number };
   water: { value: Vector4 };
-  /** 岸线 x（以外是海）、地面高、海面高。 */
+  /** Shoreline x (beyond is the sea), ground height, sea surface height. */
   quayX: number;
   groundY: number;
   seaY: number;
 }
 type Uniforms = Record<string, { value: unknown }>;
 
-/** 着色器的室内范围槽位（rain-shared.wgsl 的 BOX_SLOTS）；房子更多时挑离相机最近的几个。 */
+/** Shader's indoor range slots (BOX_SLOTS in rain-shared.wgsl); when there are more houses, pick the ones closest to the camera. */
 const RAIN_BOX_SLOTS = 4;
-/** 天窗的槽位（rain-shared.wgsl 的 SKY_SLOTS）。 */
+/** Slots for skylights (SKY_SLOTS in rain-shared.wgsl). */
 const SKY_SLOTS = 8;
 /**
- * 跟着相机的雨滴盒子（m）：水平 28 m 见方（半宽 14 m：4.5 mm 宽的雨丝在 14 m 外约 0.2 个像素，已经淡完；水花也只画到这么远）；
- * 高 14 m，相机上下各 7 m，往上盖过库棚的檐口，往下盖过海面。
+ * Raindrop box following the camera (m): 28 m square horizontally (half-width 14 m: 4.5 mm wide raindrops are about 0.2 pixels away from 14 m and have faded out; water splashes can only be drawn so far);
+ * It is 14 m high and the camera is 7 m above and below. It covers the eaves of the shed at the top and covers the sea at the bottom.
  */
 const RAIN_BOX = [28, 14, 28] as const;
-/** 屋檐滴水点的个数。 */
+/** The number of dripping points on the eaves. */
 const DRIP_COUNT = 300;
-/** 雨量走向目标值的时间常数（s）。 */
+/** The time constant (s) of the rainfall trend towards the target value. */
 const RAIN_EASE_S = 4;
-/** 雨强（mm/h）换成着色器的雨量（0–1 对应 1–40 mm/h，rain-shared.wgsl 的 MAX_RATE）。 */
+/** Rain intensity (mm/h) is replaced by the shader's rainfall amount (0–1 corresponds to 1–40 mm/h, MAX_RATE of rain-shared.wgsl). */
 const rainLevelOf = (mmPerHour: number) => (mmPerHour - 1) / 39;
-/** 开局的雨：25 mm/h，短时暴雨（游戏一开始就在下大雨）。 */
+/** Rain at the beginning: 25 mm/h, short-term heavy rain (it rains heavily at the beginning of the game). */
 const START_LEVEL = rainLevelOf(25);
-/** 平时的风（m/s，世界 x、z）：从东南往西北吹，约 2.6 m/s（蒲福 2 级，轻风）。 */
+/** Normal wind (m/s, world x,z): blowing from southeast to northwest, about 2.6 m/s (Beaufort 2, light breeze). */
 const WIND = [-2.4, 1.0] as const;
-/** 雨的时间每 600 s 绕回一次：时间一直涨，f32 的精度会不够，雨会一顿一顿地动；绕回那一下所有雨滴换位置，在雨里看不出来。 */
+/** The time of the rain wraps around once every 600 s: if the time keeps rising, the accuracy of f32 will not be enough, and the rain will move moment by moment; when it wraps around, all the raindrops will change positions, and they will not be visible in the rain. */
 const TIME_WRAP = 600;
 
 const rainPick = [-1, -1, -1, -1];
 const rainPickDist = [0, 0, 0, 0];
-/** 离 (x, z) 最近的 4 个室内范围的下标，近的在前（相机站在里面的距离为 0），不够 4 个的槽位是 −1。返回的数组会被下次调用改写。 */
+/** The indexes of the 4 indoor ranges closest to (x, z), the closest ones are in front (the distance the camera stands inside is 0), and the slots with less than 4 slots are −1. The returned array will be overwritten by the next call. */
 export const nearestRainBoxes = (
   boxes: ReadonlyArray<RainBox>,
   x: number,
@@ -112,14 +112,14 @@ export const nearestRainBoxes = (
   return rainPick;
 };
 
-/** count 组 0–1 的随机数（每组 4 个），作为每个实例的种子。 */
+/** count Groups 0–1 of random numbers (4 per group) to seed each instance. */
 const randomSeeds = (count: number, rand: () => number) => {
   const seeds = new Float32Array(count * 4);
   for (let i = 0; i < seeds.length; i += 1) seeds[i] = rand();
   return new InstancedBufferAttribute(seeds, 4);
 };
 
-/** 一个四边形（x −0.5..0.5，y 0..1）按 seeds 画多个实例。 */
+/** Draw multiple instances of a quadrilateral (x −0.5..0.5, y 0..1) by seeds. */
 const seededQuads = (seeds: InstancedBufferAttribute) => {
   const geo = new InstancedBufferGeometry();
   geo.setAttribute(
@@ -133,7 +133,7 @@ const seededQuads = (seeds: InstancedBufferAttribute) => {
   return geo;
 };
 
-/** 加法混合、不写深度、不进阴影的一层。renderOrder：水花先画、滴水和雨丝后画（都是加法混合，顺序只为每帧一致）。 */
+/** A layer that is additive blending, does not write depth, and does not add shadows. renderOrder: Water splashes are drawn first, dripping water and raindrops are drawn later (all additive mixing, the order is only consistent for each frame). */
 const rainLayer = (
   geo: InstancedBufferGeometry,
   uniforms: Uniforms,
@@ -159,8 +159,8 @@ const rainLayer = (
 };
 
 /**
- * 一次闪电：一道云地闪通常有 2–4 次回击，相隔几十到一百多毫秒，每次亮一下很快暗下去（人眼看到约 60 ms 的余辉）。
- * 返回打雷后 t 秒时雨的亮度。
+ * A lightning flash: A cloud-to-ground flash usually has 2-4 return strikes, separated by dozens to more than a hundred milliseconds. Each time it lights up and dims quickly (the human eye sees an afterglow of about 60 ms).
+ * Returns the brightness of rain t seconds after thunder.
  */
 const lightning = (rand: () => number, power: number) => {
   const strokes: number[] = [0];
@@ -173,7 +173,7 @@ const lightning = (rand: () => number, power: number) => {
     ) * 0.5;
 };
 
-/** 阵风：平时风的倍数和偏转（弧度），几条不成整数比的正弦叠起来，几秒到几十秒起伏一次，峰值约平时的 1.4 倍。 */
+/** Gust: The multiple and deflection (radical degree) of the normal wind, several sinusoids with unequal ratios are stacked up, fluctuate every few seconds to tens of seconds, and the peak value is about 1.4 times the normal wind. */
 const gust = (t: number) => ({
   scale:
     1 +
@@ -183,7 +183,7 @@ const gust = (t: number) => ({
   turn: 0.18 * Math.sin(t * 0.13 + 2.1) + 0.06 * Math.sin(t * 0.57),
 });
 
-/** 三层共用的 uniform 和各自的网格。 */
+/** The uniforms shared by the three layers and their respective grids. */
 const buildRain = (ground: RainGround, density: number, rand: () => number) => {
   const shared = {
       uTime: { value: 0 },
@@ -192,10 +192,10 @@ const buildRain = (ground: RainGround, density: number, rand: () => number) => {
       uBoxMin: { value: Array.from({ length: RAIN_BOX_SLOTS }, () => new Vector4()) },
       uBoxMax: { value: Array.from({ length: RAIN_BOX_SLOTS }, () => new Vector4()) },
       uSunDir: { value: sunConfig.dir.clone() },
-      // g 0.87 的前向散射很尖：离太阳 20° 时只有峰值的二十分之一。乘 2.4，让 20° 上的雨丝在逆光里亮得发白，
-      // 正对太阳的那几条过曝成亮线（对着截图定的）
+      // The forward scatter at g 0.87 is sharp: only one-twentieth of the peak value at 20° from the Sun. Multiply by 2.4 to make the raindrops at 20° shine white in the backlight.
+      // The few lines facing the sun are overexposed into bright lines (determined against the screenshot)
       uSunCol: { value: sunConfig.color.clone().multiplyScalar(2.4) },
-      // 雨滴还反射整片天空：取雾色的三成，背光时雨丝、水花在暗处也看得见（对着截图定的）
+      // The raindrops also reflect the entire sky: taking 30% of the fog color, the raindrops and water splashes can be seen in the dark when the backlight is used (determined against the screenshot)
       uAmb: { value: skyPalette.fog.clone().multiplyScalar(0.3) },
       uGround: { value: new Vector3(ground.quayX, ground.groundY, ground.seaY) },
       uWind: { value: new Vector3(WIND[0], 0, WIND[1]) },
@@ -205,7 +205,7 @@ const buildRain = (ground: RainGround, density: number, rand: () => number) => {
     sky = Array.from({ length: SKY_SLOTS }, () => new Vector4(0, 0, -1, -1)),
     drip = Array.from({ length: RAIN_BOX_SLOTS }, () => new Vector4()),
     { x0, z0, w, h } = ground.maskRect,
-    // 雨丝和水花共用一份种子：同一下标是同一颗雨滴
+    // Raindrops and waterdrops share the same seed: the same subscript is the same raindrop
     drops = randomSeeds(Math.round(9e3 * density), rand),
     streaks = rainLayer(seededQuads(drops), { ...shared, uSky: { value: sky } }, 'rain', 900),
     drips = rainLayer(
@@ -228,7 +228,7 @@ const buildRain = (ground: RainGround, density: number, rand: () => number) => {
   return { shared, sky, drip, streaks, drips, splash };
 };
 
-/** 把离相机最近几栋房子的室内范围、滴水点和天窗写进 uniform。 */
+/** Write the indoor range, dripping points and skylights of the houses closest to the camera into uniform. */
 const syncInteriors = (
   ctx: RainHost,
   u: { boxMin: Vector4[]; boxMax: Vector4[]; drip: Vector4[]; sky: Vector4[] },
@@ -256,10 +256,10 @@ const syncInteriors = (
   }
 };
 
-/** 建雨。streaks、drips、splash 三个网格加进场景；update 每帧调。 */
+/** Jianyu. Three grids of streaks, drips, and splash are added to the scene; update is adjusted every frame. */
 export const createRain = (ctx: RainHost, ground: RainGround) => {
   const rand = ctx.rng?.fork ? ctx.rng.fork() : Math.random,
-    // 画质给的雨丝密度（boot.ts 按天气乘过，0–1.6）
+    // Raindrop density given by image quality (boot.ts multiplied by weather, 0–1.6)
     density = Math.min(1.6, Math.max(0, ctx.quality?.rain ?? 1)),
     { shared, sky, drip, streaks, drips, splash } = buildRain(ground, density, rand),
     boxMin = shared.uBoxMin.value,
@@ -280,7 +280,7 @@ export const createRain = (ctx: RainHost, ground: RainGround) => {
       wx = (WIND[0] * c - WIND[1] * s) * scale,
       wz = (WIND[0] * s + WIND[1] * c) * scale;
     shared.uWind.value.set(wx, 0, wz);
-    // 着色器按盒子大小取周期，取模不改变画面，免得位移越积越大丢精度
+    // The shader takes the period according to the box size, and takes the modulus without changing the picture, so as to prevent the displacement from accumulating and losing accuracy.
     driftX = (driftX + wx * dt) % RAIN_BOX[0];
     driftZ = (driftZ + wz * dt) % RAIN_BOX[2];
     shared.uDrift.value.set(driftX, driftZ);
@@ -290,7 +290,7 @@ export const createRain = (ctx: RainHost, ground: RainGround) => {
     flashT += dt;
     if (thunderIn <= 0) {
       thunderIn = 30 + rand() * 30;
-      // 远雷多、近雷少
+      // There are more thunders far away and less thunders near.
       const power = 0.25 + 0.75 * rand() ** 2;
       flash = lightning(rand, power);
       flashT = 0;
@@ -303,7 +303,7 @@ export const createRain = (ctx: RainHost, ground: RainGround) => {
     streaks,
     drips,
     splash,
-    /** 雨量目标（0–1），当前雨量按 RAIN_EASE_S 的时间常数平滑地走过去。 */
+    /** Rainfall target (0–1), the current rainfall passes smoothly according to the time constant of RAIN_EASE_S. */
     setRain(value: number): void {
       target = Math.min(1, Math.max(0, value));
     },

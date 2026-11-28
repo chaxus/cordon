@@ -1,28 +1,28 @@
 /**
- * 最好成绩：每张图、每种压力档位各存一份最快用时和最高评级，存在 localStorage。
- * 纯逻辑不碰 DOM（读写 localStorage 的两个函数除外），方便单测。
+ * Personal bests: fastest time and highest grade per map and pressure tier in localStorage.
+ * Pure logic except the two localStorage helpers; unit-testable.
  */
 
-/** bestScore 是后加的（变异卡带来了分数），旧条目读出来时按 0。 */
+/** bestScore was added later (mutation score); missing on old entries reads as 0. */
 export type RecordEntry = { bestTime: number; bestTier: number; bestScore: number; runs: number };
 export type RecordBook = Record<string, RecordEntry>;
 export type RunResult = { time: number; tier: number; score: number };
 export type RecordOutcome = {
-  /** 记下这一局之后的成绩。 */
+  /** Entry after recording this run. */
   entry: RecordEntry;
-  /** 这一局之前的成绩；第一次通关是 null。 */
+  /** Previous entry; null on first clear. */
   prev: RecordEntry | null;
   newTime: boolean;
   newTier: boolean;
   newScore: boolean;
 };
 
-/** v2：评级改成 grading.ts 的 D–S（0–4），和 v1 的 0–5 档不混用。 */
+/** v2: grades use grading.ts D–S (0–4); not mixed with v1’s 0–5 scale. */
 export const RECORDS_KEY = 'cordon.records.v2';
-/** 评级最高档（grading.ts 的 S）。 */
+/** Top letter grade (grading.ts S). */
 export const MAX_TIER = 4;
 
-/** 一张图、一种压力档位一份。 */
+/** One entry per map and pressure tier. */
 export const recordKey = (levelId: string, pressure: string): string => `${levelId}:${pressure}`;
 
 const isEntry = (value: unknown): value is RecordEntry => {
@@ -39,7 +39,7 @@ const isEntry = (value: unknown): value is RecordEntry => {
   );
 };
 
-/** 把存档里读出来的东西洗干净：形状不对的条目丢掉。 */
+/** Sanitize parsed save: drop malformed entries. */
 export const parseRecordBook = (raw: string | null): RecordBook => {
   if (!raw) return {};
   try {
@@ -61,7 +61,7 @@ export const parseRecordBook = (raw: string | null): RecordBook => {
   }
 };
 
-/** 记一局：用时更短、评级更高、分数更高才算新纪录，三项分开算；第一次通关都算。 */
+/** Record a run: new records for faster time, higher tier, or higher score independently; first clear always counts. */
 export const applyRun = (
   book: RecordBook,
   key: string,
@@ -80,19 +80,19 @@ export const applyRun = (
   return { book: { ...book, [key]: entry }, outcome: { entry, prev, newTime, newTier, newScore } };
 };
 
-/** 读存档、记一局、写回；存不了时照样返回这一局的比较结果。 */
+/** Load, apply, save; still returns comparison if storage fails. */
 export const recordRun = (key: string, run: RunResult): RecordOutcome => {
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(RECORDS_KEY);
   } catch {
-    // 读不了就当没有记录
+    // Unreadable storage — treat as empty
   }
   const { book, outcome } = applyRun(parseRecordBook(raw), key, run);
   try {
     localStorage.setItem(RECORDS_KEY, JSON.stringify(book));
   } catch {
-    // 存不了只影响下次
+    // Save failure only affects next session
   }
   return outcome;
 };

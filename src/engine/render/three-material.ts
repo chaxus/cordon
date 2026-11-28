@@ -1,13 +1,13 @@
 /**
- * three 材质的约定，翻译成渲染器要的数据：自定义材质 uniform 放在哪、three 的混合常量对应哪种 WebGPU 混合。
- * 只给 render/extract.ts 用；gpu/ 不认识 three 的常量。
+ * three material conventions mapped to renderer data: where custom uniforms live, three blend constants → WebGPU blend.
+ * extract.ts only; gpu/ does not know three constants.
  */
 
 import type { UniformSource } from '../gpu/custom';
 
 /**
- * userData.shaderUniforms（MeshStandard / MeshBasic 补丁材质自己持有的 uniform）优先，否则 material.uniforms（ShaderMaterial）。
- * 顺序不能反：shim 的 Material 自带一个空的 uniforms 对象。
+ * Prefer userData.shaderUniforms (patched MeshStandard / MeshBasic) over material.uniforms (ShaderMaterial).
+ * Order matters: shim Material always has an empty uniforms object.
  */
 export const uniformSource = (m: {
   userData?: Record<string, unknown>;
@@ -17,7 +17,7 @@ export const uniformSource = (m: {
   (m.uniforms as UniformSource | undefined) ??
   {};
 
-/** three 混合模式 / 因子 → WebGPU（NormalBlending 1，AdditiveBlending 2，CustomBlending 5）。 */
+/** three blend mode/factors → WebGPU (NormalBlending 1, AdditiveBlending 2, CustomBlending 5). */
 const FACTOR: Record<number, GPUBlendFactor> = {
   200: 'zero',
   201: 'one',
@@ -57,7 +57,7 @@ export const blendState = (m: BlendLike): GPUBlendState | undefined => {
       },
     };
   }
-  // three NormalBlending + premultipliedAlpha：颜色 One / OneMinusSrcAlpha
+  // three NormalBlending + premultipliedAlpha: color One / OneMinusSrcAlpha
   if (m.transparent && m.premultipliedAlpha) {
     return {
       color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },

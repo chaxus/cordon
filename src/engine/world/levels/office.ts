@@ -1,17 +1,17 @@
 /**
- * 第二张图：港务办公区（同一段码头，x −38..30，z −30..28）。几栋楼围出院子和小巷，近距离、上下楼打。
- * - 港务长楼（三层，码头一侧）：中继 A 在顶层；
- * - 西侧两栋办公楼（两层）：中继 B 在南楼一层；
- * - 车库（单层，大门朝南）：中继 C 在里面；
- * - 档案室（单层）在院子中间，两头开门，是穿过院子的近路。
- * 吊机的腿在 x 18.5 / 28.5、z ±5.4（world/level-kit.ts，各关卡共用的码头布景），楼都放在 x 16 以西。
- * 撤离仍是码头梯边的接应船（29, 0, 20）。
+ * The second picture: Port office area (same section of pier, x −38..30, z −30..28). Several buildings surrounded the courtyard and alleys, and they were beaten at close range and up and down the stairs.
+ * - Harbor Master's Building (third floor, dock side): Relay A is on the top floor;
+ * - Two office buildings (two floors) on the west side: Relay B is on the first floor of the south building;
+ * - Garage (single storey, door facing south): trunk C inside;
+ * - The archives room (single floor) is in the middle of the courtyard, with doors opening at both ends. It is a shortcut through the courtyard.
+ * The legs of the crane are at x 18.5 / 28.5, z ±5.4 (world/level-kit.ts, dock scenery shared by all levels), and the buildings are placed west of x 16.
+ * Evacuation is still the response boat at the dock ladder (29, 0, 20).
  */
 
 import type { BuildingOpening, DistrictPiece, LevelDef, LevelSpawnDef, Vec3Tuple } from './types';
 
 const HALF_PI = Math.PI / 2;
-/** 与 world/building.ts 的 STOREY_HEIGHT 相同。 */
+/** Same as STOREY_HEIGHT of world/building.ts. */
 const STOREY = 2.6;
 
 const pieces: DistrictPiece[] = [];
@@ -31,7 +31,7 @@ const place = (
   });
 };
 
-/** 楼上各层在给定几面开一圈窗（窗台离楼板 1 m，同控制楼）。 */
+/** Each floor upstairs opens a circle of windows on given sides (the window sill is 1 m away from the floor, the same as the control building). */
 const windowBands = (
   storeys: number,
   sides: ReadonlyArray<BuildingOpening['side']>,
@@ -46,7 +46,7 @@ const windowBands = (
   return out;
 };
 
-/** 门至少 2.2 m 宽：导航网格把墙外扩 0.5 m，再窄猎犬就进不来（同北端作业区）。 */
+/** The door should be at least 2.2 m wide: the navigation grid should extend the wall by 0.5 m. If it is narrower, the hound will not be able to get in (same as the north end work area). */
 const door = (
   side: BuildingOpening['side'],
   at: number,
@@ -60,7 +60,7 @@ const door = (
   y1: height,
 });
 
-// 外围：南北两面拉到码头边，西面留大门（同 Berth 4 的西门位置），东面是码头
+// Periphery: The north and south sides are drawn to the pier, with the gate on the west (same as the west gate of Berth 4), and the pier on the east
 pieces.push(
   { kind: 'fence', from: [-38, -30], to: [30, -30], seed: 2100 },
   { kind: 'fence', from: [-38, 28], to: [30, 28], seed: 2150 },
@@ -71,7 +71,7 @@ place('guard_booth', -35.2, 0.35, 0);
 place('gate_arm', -36.3, 5, HALF_PI, { open: 1 });
 place('sign_post', -33.2, 9.6, HALF_PI, { sign: 'no_entry' });
 
-// 港务长楼：三层，北面和西面有门，楼上北、东、西三面开窗（南墙边是楼梯）
+// Harbor Master's Building: three floors, with doors on the north and west sides, and windows on the north, east and west sides of the upper floor (there are stairs on the south wall)
 const HQ = { at: [6, -14] as const, size: [14, 12] as const, storeys: 3 };
 pieces.push({
   kind: 'building',
@@ -81,7 +81,7 @@ pieces.push({
   openings: [door('n', -3), door('w', 3), ...windowBands(HQ.storeys, ['n', 'e', 'w'], 6)],
 });
 
-// 西侧两栋办公楼：两层，朝院子开门
+// Two office buildings on the west side: two floors, opening to the courtyard
 const OFFICE_S = { at: [-24, -14] as const, size: [12, 10] as const, storeys: 2 };
 const OFFICE_N = { at: [-24, 14] as const, size: [12, 10] as const, storeys: 2 };
 pieces.push(
@@ -101,7 +101,7 @@ pieces.push(
   },
 );
 
-// 车库：单层 5 m，南面一扇大门，西侧小门
+// Garage: single floor 5 m, one large door on the south and small door on the west
 const GARAGE = { at: [4, 16] as const, size: [14, 9] as const, height: 5 };
 pieces.push({
   kind: 'building',
@@ -111,7 +111,7 @@ pieces.push({
   openings: [door('s', 0, 6, 4.2), door('w', 1)],
 });
 
-// 档案室：院子中间，东西两头开门
+// Archives Room: In the middle of the courtyard, with doors at the east and west ends
 const ARCHIVE = { at: [-8, -2] as const, size: [9, 7] as const, height: 3.5 };
 pieces.push({
   kind: 'building',
@@ -121,7 +121,7 @@ pieces.push({
   openings: [door('e', 0), door('w', 0), { side: 'n', at: 0, width: 4, y0: 1.2, y1: 2.4 }],
 });
 
-// 室内的灯：港务长楼每层一盏，办公楼每层一盏，车库、档案室各一盏（全场 9 盏，上限 16）
+// Indoor lights: one on each floor of the Harbor Master's Building, one on each floor of the office building, one each in the garage and archives (9 lights in total, maximum 16)
 for (let s = 0; s < HQ.storeys; s += 1) {
   pieces.push({
     kind: 'light',
@@ -147,8 +147,8 @@ pieces.push(
   { kind: 'light', at: ARCHIVE.at, y: ARCHIVE.height - 0.4, intensity: 12, distance: 7 },
 );
 
-// 屋里的摆设
-// 货架都是 4.2 m 高，会穿过层高 2.6 m 的楼板，屋里只放矮的摆设；贴北墙，别挡住南墙边的楼梯口
+// Furnishings in the house
+// The shelves are all 4.2 m high and will pass through the floor with a floor height of 2.6 m. Only short furnishings are placed in the room; they are attached to the north wall and do not block the stairwell on the south wall.
 place('crate_stack', -27.5, -10.6, 0);
 place('cardboard_boxes', -20.5, -16.5, 0.3);
 place('toolbox_cart', 0, 18, 0.4);
@@ -158,7 +158,7 @@ place('pallet_stack', -9.5, 0.4, 0);
 place('crate_stack', -5.5, -4.3, 0);
 place('cardboard_boxes', 10, -9.5, 0.2);
 
-// 院子和巷子里的掩体
+// Bunkers in yards and alleys
 for (const [name, x, z, yaw] of [
   ['jersey_barrier', -14, -12, HALF_PI],
   ['jersey_barrier', -14, 10, HALF_PI + 0.05],
@@ -173,7 +173,7 @@ for (const [name, x, z, yaw] of [
 ] as const) {
   place(name, x, z, yaw);
 }
-// 码头边几个集装箱，挡住开阔的码头，也是撤离路上的掩体
+// Several containers beside the dock block the open dock and serve as bunkers on the evacuation route.
 pieces.push(
   {
     kind: 'stack',
@@ -195,7 +195,7 @@ for (const [x, z] of [
 ] as const) {
   place('light_mast', x, z);
 }
-// 院子的车道线
+// Yard driveway lines
 pieces.push({ kind: 'line', from: [-36, 5], to: [14, 5], width: 0.12, color: 'white', dash: 2 });
 
 const SPAWNS: readonly LevelSpawnDef[] = [
@@ -279,7 +279,7 @@ export const OFFICE_LEVEL: LevelDef = {
     stairsFoot: [HQ.at[0] - 1.5, 0, HQ.at[1] - HQ.size[1] / 2 + 0.95],
     roof: [HQ.at[0], 2 * STOREY, HQ.at[1] + 2],
   },
-  // 中继在屋里：随机挪动可能把它推进墙里
+  // The relay is in the house: random movement could push it into the wall
   relayJitterM: 0,
   mission: {
     introSeconds: 3.5,

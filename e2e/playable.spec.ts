@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 const FATAL_PAGE =
   /ChunkLoadError|Loading chunk \d+ failed|Failed to fetch dynamically imported module/i;
 
-// 运行时只有 WebGPU：headless Chrome 需要显式开启才拿得到 adapter
+// Runtime is WebGPU-only: headless Chrome needs these flags to obtain an adapter.
 const webGpuArgs = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'];
 
 test.use({

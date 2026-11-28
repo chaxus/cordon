@@ -1,11 +1,11 @@
 /**
- * 关卡的搭建工具（Stage）：关卡、片区、建筑往这里放东西。
+ * Level building helper (Stage): levels, districts, and buildings place content here.
  *
- * - 静态的东西（墙、地面、道具）挂在 staticRoot，关卡最后按格子合并成大网格；会动的挂在 dynRoot。
- * - place 摆一个道具：按 ctx.props 建出来，摆好位置，把它的碰撞盒换算到世界坐标交给物理。
- * - box / slab 是不带做旧的方块（墙、楼板、线条），col 是只有碰撞的盒子。
- * - stack 摆集装箱堆，stairs / catwalk 摆楼梯和走道；这三种站上去是钢板，记在 metalRects 里给脚步声用。
- * - fenceRun 沿一条直线摆铁丝网围栏。
+ * - Static geometry (walls, floors, props) parents to staticRoot and is cell-merged at level finalize; animated content uses dynRoot.
+ * - place: builds via ctx.props, positions it, and registers colliders in world space for physics.
+ * - box / slab: plain blocks without vertex wear (walls, slabs, markings); col is collision-only boxes.
+ * - stack, stairs, and catwalk place container stacks, stairs, and catwalks; walkable tops register as steel in metalRects for footstep audio.
+ * - fenceRun places chain-link fencing along a straight segment.
  */
 import type { Material, Object3D } from '../three/binds';
 import { Group, Mesh, Object3D as Node, Vector3 } from '../three/binds';
@@ -14,21 +14,21 @@ import { asModule, matsOf, propSpec, type PropOpts } from '../props/runtime';
 import { bevelBox, box as boxGeo } from '../props/kit';
 import { CONTAINER_SILL } from '../props/structures/containers';
 
-/** 一个碰撞盒（道具局部坐标）。 */
+/** One collider box (prop-local coordinates). */
 interface LocalBox {
   min: number[];
   max: number[];
   surface?: string;
 }
 
-/** 摆放时的开关：dynamic 挂到动态根；noCol 不登记碰撞；colOpts 传给物理（如 playerOnly）。 */
+/** Placement flags: dynamic parents to dynRoot; noCol skips collider registration; colOpts pass through to physics (e.g. playerOnly). */
 export interface PlaceFlags {
   dynamic?: boolean;
   noCol?: boolean;
   colOpts?: object;
 }
 
-/** 方块的选项：bevel 倒角宽；cast / recv 投影、受影（默认都开）；parent 挂到别的节点下。 */
+/** Block options: bevel width; cast / recv shadow cast/receive (default on); parent attaches under another node. */
 export interface BlockOpts {
   bevel?: number;
   cast?: boolean;
@@ -36,15 +36,15 @@ export interface BlockOpts {
   parent?: Object3D;
 }
 
-/** 集装箱堆里的一层：箱型（20 / 40 / 'hc'）、颜色、选项（flip 掉头、reefer 挂冷藏机组、dx / dz 偏移）。 */
+/** One layer in a container stack: size (20 / 40 / 'hc'), color, options (flip, reefer genset, dx / dz offset). */
 export type StackItem = [string | number, string, PropOpts?];
 
-/** 这些道具没有碰撞（锥桶、油桶小到可以踢开，由别的系统处理）。 */
+/** Props with no colliders (cones, small jerry cans kicked by other systems). */
 const NO_COLLIDE = new Set(['traffic_cone', 'jerry_can']);
-/** 又薄又贴地的碰撞不登记，人直接跨过去（托盘、地上的板子）：顶不高过 WALK_TOP，自身不厚过 WALK_THICK。 */
+/** Thin ground-hugging colliders are skipped so the player walks over them (pallets, floor plates): top ≤ WALK_TOP, thickness ≤ WALK_THICK. */
 const WALK_TOP = 0.2;
 const WALK_THICK = 0.16;
-/** 位置和层数 → 一个正整数（整数哈希），用作道具的 seed。 */
+/** Position and stack level → positive integer hash used as the prop seed. */
 const hashSeed = (x: number, z: number, level: number): number => {
   let h = Math.imul(Math.round(x * 100), 0x27d4eb2d) ^ Math.imul(Math.round(z * 100), 0x165667b1);
   h = Math.imul(h ^ (h >>> 15) ^ (level + 1), 0x85ebca6b);
@@ -55,7 +55,7 @@ const CONTAINER: Record<string, string> = {
   '40': 'container40',
   hc: 'container40hc',
 };
-/** 冷藏机组的厚（physics 尺寸表里 reefer_unit 的 x）。 */
+/** Reefer genset depth (reefer_unit x in the physics size table). */
 const REEFER = propSpec('reefer_unit');
 
 export const createStage = (ctx: GameContext) => {
@@ -64,7 +64,7 @@ export const createStage = (ctx: GameContext) => {
     metalRects: [number, number, number, number][] = [],
     updaters: ((dt: number) => void)[] = [],
     placed: { name: string; x: number; y: number; z: number; yaw: number }[] = [],
-    // 关卡里随机的东西跟着这一局的种子走（同一个种子摆出来一样）
+    // Level randomness uses this run's RNG fork (same seed → same placement)
     rand: () => number = ctx.rng?.fork ? ctx.rng.fork() : Math.random,
     mats = matsOf(ctx);
   staticRoot.name = 'level-static';
@@ -72,7 +72,7 @@ export const createStage = (ctx: GameContext) => {
 
   const M = (name: string, extra?: object): Material =>
       extra ? mats.get(name, extra) : mats.get(name),
-    // 室内用的材质：不受天光、雨水影响
+    // Interior materials: no skylight or rain wetting
     MI = (name: string, extra?: object): Material => mats.get(name, { interior: true, ...extra }),
     matOf = (m: Material | string) => (typeof m === 'string' ? M(m) : m);
 
@@ -83,7 +83,7 @@ export const createStage = (ctx: GameContext) => {
     }
   };
 
-  /** 方块：中心在 (x, y, z)，尺寸 sx × sy × sz。 */
+  /** Box centred at (x, y, z), size sx × sy × sz. */
   const box = (
     mat: Material | string,
     sx: number,
@@ -94,7 +94,7 @@ export const createStage = (ctx: GameContext) => {
     z: number,
     opts: BlockOpts = {},
   ): Mesh => {
-    // 不分段：这些方块不做顶点做旧，只要 uv 按米铺
+    // No segmentation: no vertex wear on these blocks, UVs tiled per metre
     const geo = opts.bevel ? bevelBox(sx, sy, sz, opts.bevel) : boxGeo(sx, sy, sz, Infinity),
       mesh = new Mesh(geo, matOf(mat));
     mesh.castShadow = opts.cast !== false;
@@ -104,7 +104,7 @@ export const createStage = (ctx: GameContext) => {
     return mesh;
   };
 
-  /** 方块：两个对角 (x0, y0, z0)、(x1, y1, z1)，先后顺序不限。 */
+  /** Box from opposite corners (x0, y0, z0) and (x1, y1, z1); order does not matter. */
   const slab = (
     mat: Material | string,
     x0: number,
@@ -126,7 +126,7 @@ export const createStage = (ctx: GameContext) => {
       opts,
     );
 
-  /** 只有碰撞的盒子：两个对角，surface 是脚步声和弹孔用的表面。 */
+  /** Collision-only box from two corners; surface is used for footsteps and bullet impacts. */
   const col = (
     x0: number,
     y0: number,
@@ -145,8 +145,9 @@ export const createStage = (ctx: GameContext) => {
   };
 
   /**
-   * 道具的碰撞盒换到世界坐标。物理只有轴对齐的盒子，所以斜着摆的长盒子沿长边切成近似正方的几段，
-   * 每段取转过之后的外包盒再按斜的程度收窄（45° 收 30%）：比外包盒贴身，段与段之间不留缝。
+   * Transform prop colliders to world space. Physics only has axis-aligned boxes, so a long box at a yaw
+   * is sliced along its long edge into near-square segments; each segment uses the rotated AABB tightened
+   * by skew (30% at 45°) so segments meet without gaps.
    */
   const v = new Vector3(),
     corner = new Vector3();
@@ -159,7 +160,7 @@ export const createStage = (ctx: GameContext) => {
       const lo = new Vector3(b.min[0], b.min[1], b.min[2]),
         hi = new Vector3(b.max[0], b.max[1], b.max[2]),
         opts = { surface: b.surface ?? 'metal', ...flags.colOpts };
-      // 在世界里的高低（只有绕 y 转，摆的高度加上去）
+      // World-space vertical extent (yaw only; placement height applied)
       const bottom = obj.position.y + lo.y,
         top = obj.position.y + hi.y;
       if (top <= WALK_TOP && top - bottom <= WALK_THICK) {
@@ -186,7 +187,7 @@ export const createStage = (ctx: GameContext) => {
         short = Math.max(0.2, Math.min(sx, sz)),
         n = Math.min(12, Math.max(1, Math.ceil(Math.max(sx, sz) / short))),
         piece = (longX ? sx : sz) / n,
-        // 一段转过 yaw 之后的外包半宽；斜得越厉害收得越多（45° 时收 30%，正好盖住这一段的大部分）
+        // Half-extent after yaw; tighter when more diagonal (30% at 45° to cover most of the segment)
         a = (longX ? piece : sx) / 2,
         d = (longX ? sz : piece) / 2,
         shrink = 1 - (0.3 * Math.min(c, s)) / Math.max(c, s),
@@ -204,7 +205,7 @@ export const createStage = (ctx: GameContext) => {
     }
   };
 
-  /** 摆一个道具：在 (x, y, z)，绕 y 转 yaw。返回建好的对象。 */
+  /** Place a prop at (x, y, z) with yaw about y; returns the built object. */
   const place = (
     name: string,
     x: number,
@@ -228,14 +229,14 @@ export const createStage = (ctx: GameContext) => {
       collide(obj, yaw, flags);
     }
     if (typeof obj.userData['update'] === 'function') {
-      // 每帧现取：道具可能在运行中换掉自己的 update
+      // Re-fetch each frame: props may replace their update at runtime
       updaters.push((dt) => (obj.userData['update'] as ((dt: number) => void) | undefined)?.(dt));
     }
     placed.push({ name, x, y, z, yaw });
     return obj;
   };
 
-  /** 道具占的地面记成钢板（按它的尺寸和朝向）。 */
+  /** Register prop footprint as steel plate (size and yaw). */
   const markMetal = (obj: Object3D, x: number, z: number, yaw: number) => {
     const size = (obj.userData['size'] ?? [1, 1, 1]) as number[],
       c = Math.abs(Math.cos(yaw)),
@@ -251,7 +252,7 @@ export const createStage = (ctx: GameContext) => {
     return obj;
   };
 
-  /** 走道平台：rails 是 [左，右] 两侧要不要栏杆。 */
+  /** Catwalk platform; rails is [left, right] guard rails on each side. */
   const catwalk = (
     x: number,
     z: number,
@@ -268,9 +269,9 @@ export const createStage = (ctx: GameContext) => {
   };
 
   /**
-   * 集装箱堆：从下往上一层层摞，每层随手放歪一点（jitter 是歪的程度，0 摆正）。
-   * 箱子的变体（seed）和新旧（wear）按位置和层数算，不随这一局的随机数走：同一个堆，每局都是同一批箱子。
-   * 冷藏箱（reefer）在 −x 一头挂冷藏机组，机组背面贴着箱子的前端墙、底边和箱底的侧梁顶齐平。
+   * Container stack: layers bottom-up with optional jitter (0 = aligned).
+   * Seed and wear derive from position and level, not run RNG—the same stack is identical every run.
+   * Reefer boxes attach a genset on the −x end, flush with the front wall and sill beam.
    */
   const stack = (x: number, z: number, items: StackItem[], yaw = 0, jitter = 1) => {
     const objs: Object3D[] = [];
@@ -281,7 +282,7 @@ export const createStage = (ctx: GameContext) => {
         off = (k: number) => (level ? (rand() * 2 - 1) * k * jitter : 0),
         cx = x + (opts.dx ?? 0) + off(0.06),
         cz = z + (opts.dz ?? 0) + off(0.04),
-        // 落地的一层也没法摆得绝对正：转角各层都抖，往上抖得更多
+        // Bottom layer is never perfectly straight; corner jitter grows with height
         turn = yaw + (rand() * 2 - 1) * (level ? 0.02 : 0.012) * jitter + (opts.flip ? Math.PI : 0),
         obj = place(
           kind,
@@ -314,20 +315,20 @@ export const createStage = (ctx: GameContext) => {
     return { top: y, objs };
   };
 
-  /** 已经立了围栏柱（或门柱）的地方，按 10 cm 取整：两段围栏相接、围栏接门柱时不重复立柱。 */
+  /** Fence posts already placed, keyed at 10 cm: avoid duplicate posts where runs meet or meet gate posts. */
   const posts = new Set<string>(),
     postKey = (x: number, z: number) => `${Math.round(x * 10)},${Math.round(z * 10)}`,
     notePost = (x: number, z: number) => void posts.add(postKey(x, z));
 
   /**
-   * 铁丝网围栏：从 (x0, z0) 到 (x1, z1) 等分成几格 fence_panel（每格最多拉长 15%，最少压到 0.7 倍），
-   * 每个分界处一根立柱，已经有柱子的地方不再立。碰撞是一道薄墙，外加一道只挡玩家的高墙（不让翻过去）。
+   * Chain-link fence from (x0, z0) to (x1, z1) split into fence_panel sections (stretch up to 15%, min 0.7×),
+   * a post at each junction unless one already exists. Collision: thin wall plus tall player-only barrier.
    */
   const fenceRun = (x0: number, z0: number, x1: number, z1: number, seed: number) => {
     const len = Math.hypot(x1 - x0, z1 - z0),
       [panelL, panelH] = propSpec('fence_panel'),
       n = Math.max(1, Math.ceil(len / (panelL * 1.15))),
-      // 格子的局部 +x 顺着围栏走：左边那根柱子在起点一侧
+      // Panel local +x along the run; left post on the start side
       yaw = Math.atan2(-(z1 - z0), x1 - x0),
       at = (t: number): [number, number] => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t],
       free = (t: number) => !posts.has(postKey(...at(t)));
@@ -335,7 +336,7 @@ export const createStage = (ctx: GameContext) => {
       const [cx, cz] = at((k + 0.5) / n),
         left = free(k / n),
         right = k === n - 1 && free(1),
-        // 只要右边那根：把这一格掉个头，左边就到了终点一侧
+        // Only the right post: flip panel so the left post lands on the end side
         flip = right && !left,
         mode = left && right ? 'both' : left || right ? 'left' : 'none',
         panel = place(
@@ -351,7 +352,7 @@ export const createStage = (ctx: GameContext) => {
       if (left) notePost(...at(k / n));
       if (right) notePost(...at(1));
     }
-    // 斜着的围栏按 1.5 m 一段登记碰撞
+    // Diagonal runs register collision in 1.5 m segments
     const parts = Math.abs(x1 - x0) < 0.01 || Math.abs(z1 - z0) < 0.01 ? 1 : Math.ceil(len / 1.5);
     for (let k = 0; k < parts; k += 1) {
       const [ax, az] = at(k / parts),
@@ -404,5 +405,5 @@ export const createStage = (ctx: GameContext) => {
   };
 };
 
-/** 关卡的搭建工具。 */
+/** Level building helper. */
 export type Stage = ReturnType<typeof createStage>;

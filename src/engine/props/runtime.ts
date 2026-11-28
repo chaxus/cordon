@@ -16,7 +16,7 @@ export interface PropOpts {
   courses?: number;
   lit?: boolean;
   posts?: string;
-  /** gate_post：0 时不带接门头的卡座。 */
+  /** gate_post: When 0, there is no card holder for connecting the door head. */
   catch?: number;
   sign?: string;
   rails?: string;

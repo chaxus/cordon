@@ -12,7 +12,7 @@ import { QUAY } from './quay';
 const yard = { rect: { x0: -44, z0: -40, w: 76, h: 80 }, quayX: 30, yard: true };
 const office = { ...yard, yard: false };
 
-/** 水位为 level 时，场地上多大比例的地面是水洼。 */
+/** When the water level is level, what proportion of the ground on the site is puddles. */
 const wetShare = (opts: typeof yard, level: number) => {
   let wet = 0,
     all = 0;
@@ -23,7 +23,7 @@ const wetShare = (opts: typeof yard, level: number) => {
     }
   return wet / all;
 };
-/** 雨量 rain 下了 seconds 秒以后的水位（开局按 start 的平衡起步）。 */
+/** The amount of rainfall is the water level after seconds seconds (the start is based on the balance of start). */
 const levelAfter = (start: number, rain: number, seconds: number) => {
   const water = createWater(start);
   for (let t = 0; t < seconds; t += 1 / 30) water.update(1 / 30, rain);
@@ -39,7 +39,7 @@ describe('apron water', () => {
     expect(drizzle).toBeLessThan(0.04);
     expect(opening).toBeGreaterThan(drizzle);
     expect(downpour).toBeGreaterThan(0.12);
-    // office 没有积水坑：小雨几乎是干的，开局有零星水洼
+    // There are no puddles in the office: the light rain is almost dry, and there are scattered puddles at the beginning.
     expect(wetShare(office, levelAfter(0, 0, 600))).toBeLessThan(0.005);
     expect(wetShare(office, createWater(0.6).level)).toBeGreaterThan(0.005);
   });

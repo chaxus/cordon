@@ -1,6 +1,6 @@
 /**
- * 红点瞄具的镜片：贴在镜身窗口里的一片玻璃，着色器画分划、镀膜反光和雨天镜片上的水珠
- * （gpu/wgsl/custom/reflex.wgsl）。
+ * Red-dot optic lens: glass in the sight window; shader draws reticle, coating glare, and rain beads
+ * (gpu/wgsl/custom/reflex.wgsl).
  */
 import {
   BufferGeometry,
@@ -12,18 +12,18 @@ import {
 import { skyPalette } from '../../core/prelude';
 import { RIFLE } from './rifle-model';
 
-/** 镜片在镜身里的深度（往前的距离 u）：镜身从 0.006 到 0.036，镜片放在中间偏前，前后都露出一点内壁。 */
+/** Lens depth inside the housing (forward u): body spans 0.006–0.036; lens sits slightly forward of center so inner walls show. */
 const LENS_U = 0.024;
 
 /**
- * LED 的亮度（HDR 线性值）。后处理的泛光从 1.0 开始起作用，分划线细、只占几个像素，
- * 要比阈值高一个数量级才在白天的天空前面清楚、带一圈光晕：取 10。
+ * LED brightness (HDR linear). Post bloom kicks in at 1.0; the reticle is thin (few pixels) and needs
+ * an order of magnitude above threshold to read on a bright sky with a halo — use 10.
  */
 const GLOW = 10;
 
 /**
- * 镜片网格：窗口是凸多边形，从中心点扇形三角化；uv 按窗口的外接框归一（0..1，v 朝上）。
- * 轮廓放大 0.5%，压住镜身窗口的边，免得边上漏缝。
+ * Lens mesh: convex window polygon, fan-triangulated from center; uv normalized to window bounds (0..1, v up).
+ * Outline scaled 1.005× to cover the housing edge without gaps.
  */
 export function buildReflexLens(rain: { value: number }): Mesh {
   const pts = RIFLE.window.map(([x, y]) => [x * 1.005, RIFLE.sightY + (y - RIFLE.sightY) * 1.005]);
@@ -68,10 +68,10 @@ export function buildReflexLens(rain: { value: number }): Mesh {
       uHor: { value: skyPalette.horizonAway.clone() },
     },
   });
-  // 渲染器按这个标记选自定义 WGSL（render/extract.ts、gpu/custom-specs.ts）
+  // Renderer picks custom WGSL via this tag (render/extract.ts, gpu/custom-specs.ts)
   mat.userData['gpuSpec'] = 'reflex';
   const mesh = new Mesh(geo, mat);
-  // 画在枪身和刻字之后、枪口焰之前
+  // After receiver and markings, before muzzle flash
   mesh.renderOrder = 6;
   mesh.frustumCulled = false;
   return mesh;

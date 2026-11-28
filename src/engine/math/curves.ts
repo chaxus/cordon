@@ -1,10 +1,10 @@
 /**
- * 曲线、路径、形状与三角化：照 three r180 的 extras/core、extras/curves、ShapeUtils、Earcut 逐行移植（MIT）。
- * 旧代码依赖点序与三角形顺序，改动前先跑 curves.parity.test.ts。
+ * Curves, paths, shapes, triangulation: ported from three r180 extras/core, extras/curves, ShapeUtils, Earcut (MIT).
+ * Legacy code depends on point/triangle order—run curves.parity.test.ts before edits.
  */
 import { Color, Vector2, Vector3 } from './vector';
 
-/** 曲线点类型需要的最小向量接口（Vector2 / Vector3 都满足）。 */
+/** Minimal vector interface for curve points (Vector2 / Vector3). */
 export interface CurveVector<V> {
   x: number;
   y: number;
@@ -22,10 +22,10 @@ export interface CurveVector<V> {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-/** 列主序 4×4 矩阵，float64；shim 的 Matrix4 存 Float32Array，会让 Frenet 标架偏离 three 约 1e-8。 */
+/** Column-major 4×4 float64; shim Matrix4 uses Float32Array, Frenet frames ~1e-8 off three. */
 type Mat4 = { elements: number[] };
 
-/** 照 three Matrix4.makeRotationAxis（shim 的 Matrix4 没有这个方法，且精度不够）。 */
+/** Like three Matrix4.makeRotationAxis (missing on shim Matrix4, insufficient precision). */
 function makeRotationAxis(m: Mat4, axis: Vector3, angle: number): Mat4 {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
@@ -53,7 +53,7 @@ function makeRotationAxis(m: Mat4, axis: Vector3, angle: number): Mat4 {
   return m;
 }
 
-/** 照 three MathUtils.generateUUID 的格式（不依赖 crypto，非安全上下文也能用）。 */
+/** Like three MathUtils.generateUUID format (no crypto; works in non-secure contexts). */
 function generateUUID(): string {
   const hex = (n: number): string =>
     Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -88,14 +88,14 @@ export interface FrenetFrames {
   binormals: Vector3[];
 }
 
-/** 曲线基类，子类实现 getPoint(t)。 */
+/** Curve base class; subclasses implement getPoint(t). */
 export class Curve<T extends CurveVector<T> = Vector3> {
   type = 'Curve';
   arcLengthDivisions = 200;
   needsUpdate = false;
   cacheArcLengths: number[] | null = null;
 
-  /** 子类必须覆盖；基类照 three 只打警告。 */
+  /** Subclasses must override; base logs warning like three. */
   getPoint(_t: number, _optionalTarget?: T): T {
     console.warn('THREE.Curve: .getPoint() not implemented.');
     return undefined as unknown as T;
@@ -156,7 +156,7 @@ export class Curve<T extends CurveVector<T> = Vector3> {
     this.getLengths();
   }
 
-  /** 弧长参数 u（0..1）映射到曲线参数 t；给 distance 时按绝对弧长。 */
+  /** Arc-length u (0..1) → curve t; with distance uses absolute arc length. */
   getUtoTmapping(u: number, distance: number | null = null): number {
     const arcLengths = this.getLengths();
     let i = 0;
@@ -207,7 +207,7 @@ export class Curve<T extends CurveVector<T> = Vector3> {
     return this.getTangent(t, optionalTarget);
   }
 
-  /** 平行移动标架（TubeGeometry、ExtrudeGeometry 的 extrudePath 用），只对 3D 曲线有意义。 */
+  /** Parallel transport frame (TubeGeometry, ExtrudeGeometry extrudePath); 3D curves only. */
   computeFrenetFrames(segments: number, closed = false): FrenetFrames {
     const normal = new Vector3();
     const tangents: Vector3[] = [];
@@ -281,7 +281,7 @@ export class Curve<T extends CurveVector<T> = Vector3> {
   }
 }
 
-// ---------- 2D / 3D 曲线 ----------
+// ---------- 2D / 3D curves ----------
 
 export class EllipseCurve extends Curve<Vector2> {
   readonly isEllipseCurve = true;
@@ -595,7 +595,7 @@ export class SplineCurve extends Curve<Vector2> {
   }
 }
 
-/** 三次多项式系数，CatmullRomCurve3 每个分量一份（模块级复用，同 three）。 */
+/** Cubic poly coeffs, one per CatmullRomCurve3 component (module scratch, like three). */
 class CubicPoly {
   private c0 = 0;
   private c1 = 0;
@@ -732,7 +732,7 @@ type CurveFlags = {
   points?: unknown[];
 };
 
-/** 首尾相接的曲线序列。 */
+/** Closed sequence of curves. */
 export class CurvePath<T extends CurveVector<T> = Vector3> extends Curve<T> {
   override type = 'CurvePath';
   curves: Curve<T>[] = [];
@@ -743,7 +743,7 @@ export class CurvePath<T extends CurveVector<T> = Vector3> extends Curve<T> {
     this.curves.push(curve);
   }
 
-  /** 首尾不重合时补一段直线。 */
+  /** Append straight segment if ends do not meet. */
   closePath(): this {
     const startPoint = this.curves[0]!.getPoint(0);
     const endPoint = this.curves[this.curves.length - 1]!.getPoint(1);
@@ -757,7 +757,7 @@ export class CurvePath<T extends CurveVector<T> = Vector3> extends Curve<T> {
     return this;
   }
 
-  /** t 超出范围或没有曲线时照 three 返回 null。 */
+  /** Return null when t out of range or no curves, like three. */
   override getPoint(t: number, optionalTarget?: T): T {
     const d = t * this.getLength();
     const curveLengths = this.getCurveLengths();
@@ -846,7 +846,7 @@ export class CurvePath<T extends CurveVector<T> = Vector3> extends Curve<T> {
   }
 }
 
-/** 2D 路径，接口同 canvas 的 moveTo / lineTo / arc…。 */
+/** 2D path with canvas-like moveTo / lineTo / arc… */
 export class Path extends CurvePath<Vector2> {
   override type = 'Path';
   currentPoint = new Vector2();
@@ -967,7 +967,7 @@ export class Path extends CurvePath<Vector2> {
     return this;
   }
 
-  /** 已有曲线且椭圆起点不在当前点时，照 three 先补一段直线。 */
+  /** Existing curve and ellipse start not at current point: add line first, like three. */
   absellipse(
     aX: number,
     aY: number,
@@ -1007,7 +1007,7 @@ export class Path extends CurvePath<Vector2> {
   }
 }
 
-/** 带洞的平面形状。 */
+/** Planar shape with holes. */
 export class Shape extends Path {
   override type = 'Shape';
   uuid: string = generateUUID();
@@ -1043,9 +1043,9 @@ export class Shape extends Path {
 
 type Point2 = { x: number; y: number };
 
-/** 平面多边形工具：面积、绕向、带洞三角化。 */
+/** Planar polygon utils: area, winding, triangulation with holes. */
 export class ShapeUtils {
-  /** 有向面积，顺时针为负。 */
+  /** Signed area; clockwise negative. */
   static area(contour: ArrayLike<Point2>): number {
     const n = contour.length;
     let a = 0.0;
@@ -1059,7 +1059,7 @@ export class ShapeUtils {
     return ShapeUtils.area(pts) < 0;
   }
 
-  /** 照 three：会就地去掉 contour 和各个洞首尾重复的点（数组被修改）。返回三元组索引，洞的点接在外轮廓之后编号。 */
+  /** Like three: drop duplicate contour/hole endpoints in place. Returns triangle indices; holes indexed after outer. */
   static triangulateShape(contour: Point2[], holes: Point2[][]): number[][] {
     const vertices: number[] = [];
     const holeIndices: number[] = [];
@@ -1096,7 +1096,7 @@ function addContour(vertices: number[], contour: ArrayLike<Point2>): void {
   }
 }
 
-/** earcut 3.x（three r180 内置版本）的移植，结点用环形双向链表。 */
+/** earcut 3.x port (three r180 built-in); nodes in a circular doubly-linked list. */
 export class Earcut {
   static triangulate(
     data: ArrayLike<number>,
@@ -1135,7 +1135,7 @@ function earcut(
   let invSize = 0;
   if (hasHoles) outerNode = eliminateHoles(data, holeIndices, outerNode, dim);
 
-  // 点多时用 z-order 哈希加速找耳
+  // Many points: z-order hash accelerates ear finding
   if (data.length > 80 * dim) {
     minX = Infinity;
     minY = Infinity;
@@ -1468,7 +1468,7 @@ function indexCurve(start: ENode, minX: number, minY: number, invSize: number): 
   sortLinked(p);
 }
 
-/** z-order 链上的归并排序（Simon Tatham 的链表归并）。 */
+/** Merge sort on z-order chain (Simon Tatham linked-list merge). */
 function sortLinked(head: ENode): ENode | null {
   let list: ENode | null = head;
   let numMerges: number;
@@ -1691,7 +1691,7 @@ function removeNode(p: ENode): void {
   if (p.nextZ) p.nextZ.prevZ = p.prevZ;
 }
 
-/** prev / next 由调用方立即接好，这里先用自身占位。 */
+/** prev/next wired by caller; self placeholders until then. */
 function createNode(i: number, x: number, y: number): ENode {
   const node = { i, x, y, z: 0, prevZ: null, nextZ: null, steiner: false } as unknown as ENode;
   node.prev = node;
@@ -1710,7 +1710,7 @@ function signedArea(data: ArrayLike<number>, start: number, end: number, dim: nu
 
 // ---------- ShapePath ----------
 
-/** SVG 一类的多子路径，toShapes 按绕向区分实体与洞。 */
+/** SVG-like multi-subpath; toShapes splits solids vs holes by winding. */
 export class ShapePath {
   type = 'ShapePath';
   color = new Color();

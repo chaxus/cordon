@@ -1,6 +1,6 @@
 import { readDefined } from '../core/prelude';
 /**
- * 2D Canvas 模板绘图、字体度量与做旧工具（供 decals.ts 使用）。
+ * 2D Canvas stencil drawing, font metrics, and weathering helpers (used by decals.ts).
  */
 
 interface DrawTextOpts {

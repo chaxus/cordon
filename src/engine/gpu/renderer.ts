@@ -1,6 +1,6 @@
 /**
- * WebGPU-only Cordon renderer：绘制游戏模块搭出的场景图（level / backdrop / ground / props / 敌人 / 视图模型）。
- * 每帧：收集场景 → 2 级 CSM 阴影 → 天空 + 世界 HDR → 视图模型（独立深度）→ 后处理链（post.ts）。
+ * WebGPU-only Cordon renderer: draws the scene graph from game modules (level / backdrop / ground / props / enemies / viewmodel).
+ * Each frame: collect scene → 2-level CSM shadows → sky + world HDR → viewmodel (separate depth) → post chain (post.ts).
  */
 
 import { toWebGpuProjection } from './camera-matrices';
@@ -42,7 +42,7 @@ export type GpuPostState = {
   exposure: number;
 };
 
-/** 太阳、天空调色（core/prelude sunConfig / skyPalette）与环境光强度，全部为线性值。 */
+/** Sun, sky palette (core/prelude sunConfig / skyPalette), and ambient intensity — all linear. */
 export type GpuLighting = {
   sunDir: readonly [number, number, number];
   sunColor: readonly [number, number, number];
@@ -50,15 +50,15 @@ export type GpuLighting = {
   zenith: readonly [number, number, number];
   horizon: readonly [number, number, number];
   horizonAway: readonly [number, number, number];
-  /** 雾色（skyPalette.fog）：体积光的环境散射。 */
+  /** Fog color (skyPalette.fog): environmental scatter for volumetrics. */
   fog: readonly [number, number, number];
-  /** 闪电方向（天空 uFlashDir）。 */
+  /** Lightning direction (sky uFlashDir). */
   flashDir: readonly [number, number, number];
-  /** scene.environmentIntensity（旧版 envIntensityOutdoors）。 */
+  /** scene.environmentIntensity (legacy envIntensityOutdoors). */
   envIntensity: number;
-  /** 视图模型的环境光倍数（旧版 api.viewFill）。 */
+  /** Viewmodel ambient multiplier (legacy api.viewFill). */
   viewFill: number;
-  /** 天空的天气和色调（gpu/sky.ts SkyParams），不写用默认（天空不变）。 */
+  /** Sky weather and tint (gpu/sky.ts SkyParams); omit for defaults (sky unchanged). */
   skyWeather?: readonly [number, number, number];
   skyTint?: readonly [number, number, number];
 };
@@ -68,25 +68,25 @@ export type GpuRenderer = {
   readonly device: GPUDevice;
   readonly canvas: HTMLCanvasElement;
   readonly status: GpuRestoreStatus;
-  /** 设置光照；天空参数变了会重新捕获环境图（setSkyNoise 之后调用）。 */
+  /** Set lighting; sky param changes re-capture env map (call after setSkyNoise). */
   setLighting: (lighting: GpuLighting) => void;
-  /** 天空云层的噪声贴图（core/prelude makeBlueNoiseTexture 的 RGBA 数据）。 */
+  /** Sky cloud noise texture (RGBA from core/prelude makeBlueNoiseTexture). */
   setSkyNoise: (rgba: Uint8Array, size: number) => void;
   /**
-   * 室内探针（旧版 captureInteriorProbe）：在室内盒中心拍一张场景立方体图并预过滤，
-   * 给 userData.interior 材质，相机在盒内时也给视图模型。传 null 清除。
+   * Interior probe (legacy captureInteriorProbe): capture prefiltered scene cubemap at box center for
+   * userData.interior materials and viewmodel when camera is inside. Pass null to clear.
    */
-  /** 资源变化（render/resources.ts 的 take()）：在 frame / setInteriorBox 之前交给渲染器。 */
+  /** Resource updates (render/resources.ts take()): submit before frame / setInteriorBox. */
   updateResources: (updates: ResourceUpdates) => void;
   setInteriorBox: (
     box: { min: readonly [number, number, number]; max: readonly [number, number, number] } | null,
     list: RenderList | null,
   ) => void;
   /**
-   * 用给定相机把世界（天空 + 场景，不含视图模型）画进一张带 mip 的 rgba16float 贴图（旧版 renderWorld，平面反射用）。
-   * 尺寸不变时复用同一张；还没画过一帧（没有光照 / 阴影设置）时返回 null。
-   * owners：这一刻可见、要进反射的物体（RenderDraw.owner），绘制推迟到下一次 frame()。
-   * slot：第几个反射（0 到 MAX_REFLECTIONS − 1，各有一张贴图），同一帧可以各画一个。
+   * Render world (sky + scene, no viewmodel) with the given camera into a mip rgba16float texture (legacy renderWorld, planar reflections).
+   * Reuses the same texture when size unchanged; null before first frame (no lighting / shadow setup).
+   * owners: visible objects for reflection (RenderDraw.owner); draw deferred to next frame().
+   * slot: reflection index (0 .. MAX_REFLECTIONS − 1, one texture each); multiple per frame allowed.
    */
   renderWorld: (
     camera: CameraData,
@@ -95,26 +95,26 @@ export type GpuRenderer = {
     height: number,
     slot?: number,
   ) => GPUTexture | null;
-  /** 闪电强度（天空 uFlash）与方向（uFlashDir，不重新捕获环境图）。 */
+  /** Lightning intensity (sky uFlash) and direction (uFlashDir; does not re-capture env map). */
   setSkyFlash: (intensity: number, dir?: readonly [number, number, number]) => void;
-  /** 资源 id → GPU 贴图（烘焙结果、平面反射图在这里按 id 登记）。 */
+  /** Resource id → GPU texture (bake results, planar reflections registered by id). */
   textures: TextureStore;
-  /** 程序化材质烘焙（materials 模块经 render.bakeSurface 调用）。 */
+  /** Procedural material baking (materials module via render.bakeSurface). */
   baker: Baker;
   postState: GpuPostState;
   resize: () => void;
-  /** 主画面 MSAA 采样数（质量档的 msaa；WebGPU 只支持 1 / 4，≥ 4 开 4×，否则关）。 */
+  /** Main pass MSAA sample count (quality msaa; WebGPU supports 1 / 4 only — ≥ 4 enables 4×, else off). */
   setMsaa: (samples: number) => void;
   /**
-   * 测开销用：跳过这些 pass（渲染器的 shadow / reflection / sky / world / viewmodel，后处理的 pass 名或实例 id），
-   * 画面会不对；空数组恢复。URL 的 ?skip= 是初值。成对交替测量见 docs/performance-roadmap.md。
+   * Profiling: skip these passes (renderer shadow / reflection / sky / world / viewmodel; post pass names or instance ids).
+   * Image will be wrong; empty array restores. URL ?skip= sets initial value. Paired A/B measurement: docs/performance-roadmap.md.
    */
   setSkip: (names: readonly string[]) => void;
-  /** 动态分辨率到底仍超 26 ms 时调用；返回 true 表示已降质量档。 */
+  /** Called when dynamic res is at floor and frame time still exceeds 26 ms; true if quality tier was lowered. */
   onQualityFloor: (handler: ((avgMs: number) => boolean) | null) => void;
-  /** GPU 设备意外丢失（驱动重置、显卡掉线）时调用一次；之后不再提交任何 GPU 工作。dispose() 自己销毁设备时不调用。 */
+  /** Called once on unexpected GPU device loss (driver reset, disconnect); no further GPU work submitted. Not called from dispose(). */
   onDeviceLost: (handler: ((reason: string) => void) | null) => void;
-  /** 场景与后处理的内部渲染尺寸（像素预算 × 动态分辨率后的画布尺寸）。 */
+  /** Internal render size for scene and post (pixel budget × dynamic resolution vs canvas). */
   renderSize: () => readonly [number, number];
   frame: (dt: number, input: FrameInput) => void;
   stats: () => Record<string, unknown>;
@@ -122,12 +122,12 @@ export type GpuRenderer = {
   renderer: {
     domElement: HTMLCanvasElement;
     getDrawingBufferSize: <T extends { set: (w: number, h: number) => T }>(out: T) => T;
-    /** 与 three 的 WebGLRenderer.setAnimationLoop 同语义：传回调则每帧调用，传 null 停止。boot 用它驱动主循环。 */
+    /** Same semantics as three WebGLRenderer.setAnimationLoop: callback each frame, null stops; boot drives main loop. */
     setAnimationLoop: (callback: ((time: number) => void) | null) => void;
   };
 };
 
-/** rAF 驱动的动画循环；同一时刻只保留一个回调，重复设置会替换旧的。 */
+/** rAF-driven animation loop; only one callback at a time; replacing clears the previous. */
 const createAnimationLoop = (): ((callback: ((time: number) => void) | null) => void) => {
   let handle = 0;
   return (callback) => {
@@ -146,21 +146,21 @@ const createAnimationLoop = (): ((callback: ((time: number) => void) | null) => 
   };
 };
 
-/** 多重采样深度的第 0 个样本写进单采样深度（后处理读它）。 */
+/** Copy MSAA depth sample 0 into single-sample depth (post reads this). */
 export const DEPTH_RESOLVE_SHADER = depthResolveWgsl;
 
-/** 待补的画面部分（render/WEBGPU.md）；M0–M5 已全部补齐。 */
+/** Former gaps in the image pipeline (render/WEBGPU.md); M0–M5 complete. */
 const PENDING_RESTORE: readonly string[] = [];
 
 const SHADOW_SIZE = 2048;
 const CASCADE_COUNT = 2;
-/** 近级方框半宽 20 m；分界取 16 m，混合区（×0.85–×1.15）落在近级方框内。 */
+/** Near cascade half-width 20 m; split at 16 m; blend region (×0.85–×1.15) stays inside near frustum. */
 const CASCADE_SPLIT = 16;
 const CASCADE_NEAR_HALF = 20;
 const CASCADE_FAR_HALF = 60;
 const SHADOW_DISTANCE = 150;
 
-/** 渲染器只读每帧交给它的数据（FrameInput），不读场景图；场景图与提取在 render/。 */
+/** Renderer reads only per-frame FrameInput, not the scene graph; extraction lives in render/. */
 export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuRenderer> => {
   const { device, adapterInfo } = await requestWebGpuDevice();
   let disposed = false;
@@ -173,14 +173,14 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     console.error(`[gpu] device lost: ${reason}`);
     onLost?.(reason);
   });
-  // 校验错误只打前几条：同一个错误每帧都会再报一次
+  // Cap validation error spam — same error repeats every frame
   let uncaptured = 0;
   device.addEventListener('uncapturederror', (event) => {
     uncaptured += 1;
     if (uncaptured <= 5) console.error(`[gpu] ${(event as GPUUncapturedErrorEvent).error.message}`);
   });
-  // ?shadercheck=1：启动时把全部着色器（shader-sources.ts）编译一遍，错误进 __stats().shaderCheck，e2e 断言为空。
-  // 平时按需编译的自定义材质也在里面，不用等它们真的出现在画面里
+  // ?shadercheck=1: compile all shaders (shader-sources.ts) at startup; errors in __stats().shaderCheck, e2e expects empty
+  // On-demand custom materials included so we need not wait for them on screen
   const shaderCheck =
     typeof location !== 'undefined' && /[?&]shadercheck=1\b/.test(location.search)
       ? { done: false, modules: 0, errors: [] as string[] }
@@ -250,7 +250,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   });
 
   const gpuTimer = createGpuTimer(device);
-  // 测各 pass 的 GPU 开销用（?skip=shadow,reflection,…，见 docs/performance-roadmap.md）：跳过的 pass 不执行，画面会不对
+  // Per-pass GPU profiling (?skip=shadow,reflection,… — docs/performance-roadmap.md): skipped passes not run; image wrong
   const skipPasses = new Set(
     typeof location !== 'undefined'
       ? (new URLSearchParams(location.search).get('skip') ?? '').split(',').filter(Boolean)
@@ -274,9 +274,9 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       format: hdrFormat,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
-  // 主画面 4× MSAA（旧版 high 档 msaa: 4）：世界与视图模型画进多重采样目标，颜色在视图模型 pass 末尾解析，
-  // 深度用一个全屏 pass 取第 0 个样本写回单采样深度图（后处理按它算 AO / 体积光 / 运动模糊）
-  // 质量档 msaa ≥ 4 时开（WebGPU 只有 1 / 4 两档；medium 的 2 走 FXAA）
+  // Main 4× MSAA (legacy high msaa: 4): world and viewmodel render to MSAA targets; color resolved at end of viewmodel pass;
+  // depth: fullscreen pass copies sample 0 to single-sample depth (post AO / volumetrics / motion blur)
+  // Enabled when quality msaa ≥ 4 (WebGPU only 1 / 4; medium's 2 uses FXAA)
   let SAMPLES = 4;
   const makeMsaa = (w: number, h: number, format: GPUTextureFormat): GPUTexture =>
     device.createTexture({
@@ -317,8 +317,8 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     pass.draw(3);
     pass.end();
   };
-  // 内部渲染尺寸：画布像素 × 动态分辨率，再限制总像素（旧版 high 档 230 万像素，render/index.ts resize）；
-  // 场景与后处理按它画，最后一个 pass（FXAA）放大到画布
+  // Internal size: canvas pixels × dynamic res, capped (legacy high ~2.3M px — render/index.ts resize);
+  // scene and post render at this size; final pass (FXAA) upscales to canvas
   const PIXEL_BUDGET = 2.3e6;
   const dyn = {
     scale: 1,
@@ -331,7 +331,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     floorHits: 0,
   };
   const refresh = createRefreshEstimate();
-  // 分辨率到底仍慢时由上层降质量档（返回 true 表示降了）
+  // When still slow at min resolution, upper layer drops quality tier (true when lowered)
   let onFloor: ((avgMs: number) => boolean) | null = null;
   const internalSize = (): [number, number] => {
     let s = dyn.scale;
@@ -360,7 +360,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       : null;
   let msaa = makeMsaaSet(renderSize[0], renderSize[1]);
   let targetsDirty = false;
-  // 后处理按视图身份缓存 bind group：视图随贴图一起建，不每帧新建
+  // Post caches bind groups per view identity: views created with textures, not rebuilt each frame
   const makeViews = () => {
     const base = {
       color: colorTarget.createView(),
@@ -450,12 +450,12 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     mat4LookAt(lightView, eye, vec3(center[0], center[1], center[2]), vec3(0, 1, 0));
     mat4Ortho(lightProj, -half, half, -half, half, 1, SHADOW_DISTANCE * 2);
     mat4Multiply(out, lightProj, lightView);
-    // 按阴影图纹素对齐：世界原点落在整纹素上，相机移动时阴影边缘不闪（太阳方向固定，旋转不变）
+    // Snap shadow map to texels: world origin on whole texels so shadow edges don't shimmer when camera moves (fixed sun)
     const texels = SHADOW_SIZE / 2;
     out[12] = Math.round((out[12] as number) * texels) / texels;
     out[13] = Math.round((out[13] as number) * texels) / texels;
   };
-  // 远级（±60 m）隔帧重画：它的矩阵只在重画那帧更新，和图里的内容始终对得上；拍探针会覆盖阴影图，之后强制重画
+  // Far cascade (±60 m) redraws every other frame; matrix updates only on redraw frames, matching map contents; probe capture overwrites map → force redraw
   let shadowTick = 0;
   let farDirty = true;
 
@@ -484,13 +484,13 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     post.resize(rw, rh);
   };
   /**
-   * 动态分辨率：约每 45 帧取一次平均，判断见 dyn-res.ts（有 GPU 计时时按显示器刷新间隔的预算，没有时用旧版
-   * updateDynRes 按帧间隔的阈值）。降了以后升的等待翻倍（最多 60 s）；改动后先稳 1 s 再测。最低 0.6。
+   * Dynamic resolution: ~every 45 frames average; see dyn-res.ts (GPU timing uses display refresh budget, else legacy
+   * updateDynRes frame-interval thresholds). After a drop, upscale wait doubles (max 60 s); settle 1 s after changes. Floor 0.6.
    */
   const updateDynamicResolution = (dtSeconds: number): void => {
     const ms = dtSeconds * 1000;
     if (!(ms > 0) || ms > 1500) return;
-    // 刷新率只从 GPU 不是瓶颈的帧里估（dyn-res.ts createRefreshEstimate）
+    // Refresh rate estimated only from frames where GPU is not the bottleneck (dyn-res.ts createRefreshEstimate)
     const gpuNow = gpuTimer.latestMs();
     if (gpuNow === null || gpuNow < ms * 0.85) refresh.sample(ms);
     if (noDynRes) return;
@@ -528,7 +528,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     } else if (step.canUp && next >= 1) {
       dyn.upDelay = 4;
     }
-    // 旧版：最低分辨率下连续两次平均帧间隔 > 26 ms，降一档质量，分辨率回 0.8 再看（按玩家看到的帧间隔，不按 GPU）
+    // Legacy: at min res, two consecutive mean frame intervals > 26 ms → drop quality tier, reset scale to 0.8 (player frame time, not GPU)
     if (dyn.scale <= 0.6 && avg > 26) {
       dyn.floorHits += 1;
       if (dyn.floorHits >= 2 && onFloor?.(avg)) {
@@ -548,7 +548,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       resize();
     }
   };
-  // 截图 / 对比时关掉（?dynres=0，同旧版）
+  // Disable for screenshots / comparisons (?dynres=0, same as legacy)
   const noDynRes = typeof location !== 'undefined' && /[?&]dynres=0\b/.test(location.search);
 
   const PROBE_SIZE = 128;
@@ -557,11 +557,11 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   const captureInterior = (list: RenderList | null): void => {
     interiorTexture?.destroy();
     interiorTexture = null;
-    // 先解绑旧探针：拍摄时的 bind group 不能引用已销毁的贴图
+    // Unbind old probe first: capture bind groups must not reference destroyed textures
     envViews();
     const box = interiorBox;
     if (!box || !list) return;
-    // 旧版：盒中心，离地 min(2.4, 高 × 0.4)
+    // Legacy: box center, height above floor min(2.4, height × 0.4)
     const eye: [number, number, number] = [
       (box.min[0] + box.max[0]) / 2,
       box.min[1] + Math.min(2.4, (box.max[1] - box.min[1]) * 0.4),
@@ -728,8 +728,8 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       Math.max(1, Math.round(width)),
       Math.max(1, Math.round(height)),
     );
-    // 预处理在 frame() 之前跑，调用方已提取出此刻可见的物体（预处理已藏起反射面自身）。
-    // 真正的绘制推迟到 frame() 里主画面 prepare 之后，复用同一批物体数据，不再整套 prepare 一遍
+    // Preprocess runs before frame(); caller already extracted visible objects (hides reflective surface itself).
+    // Actual draw deferred until after main prepare in frame(), reusing same object data without full re-prepare
     pendingReflections[slot] = {
       view: {
         view: Float32Array.from(cam.view),
@@ -757,9 +757,9 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   };
 
   let lastFrameAt = 0;
-  // 渲染器每帧 CPU 耗时（毫秒，指数平滑）：提取场景、准备每帧数据、编码与提交
+  // Per-frame renderer CPU ms (EWMA): extract, prepare, encode and submit
   const cpu = { prepare: 0, encode: 0, acquire: 0, submit: 0 };
-  // 取画布贴图会在 GPU 跟不上时等待（交换链背压），单独计时：它大说明瓶颈在 GPU
+  // Canvas texture acquisition may wait on GPU (swapchain back-pressure); large value ⇒ GPU bound
   let acquireMs = 0;
   const canvasView = (): GPUTextureView => {
     const t = performance.now();
@@ -771,7 +771,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   const smooth = (prev: number, v: number): number => (prev ? prev * 0.9 + v * 0.1 : v);
   let writes = 0;
   const queueWrite = device.queue.writeBuffer.bind(device.queue);
-  // 只为统计每帧 writeBuffer 次数（性能路线阶段 0），行为不变
+  // Count writeBuffer calls per frame only (performance roadmap phase 0); behavior unchanged
   device.queue.writeBuffer = ((...args: Parameters<GPUQueue['writeBuffer']>) => {
     writes += 1;
     return queueWrite(...args);
@@ -809,7 +809,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       sunColor: lighting.sunColor,
       sunIntensity: lighting.sunIntensity,
       envIntensity: lighting.envIntensity,
-      // 旧版：室内时视图模型换室内探针，强度 × envIntensityIndoors / envIntensityOutdoors，再 × viewFill
+      // Legacy: indoors viewmodel uses interior probe, intensity × envIntensityIndoors / envIntensityOutdoors, then × viewFill
       viewmodelEnvIntensity:
         (cameraInside(camPos) ? ENV_INTENSITY_INDOORS : lighting.envIntensity) * lighting.viewFill,
       viewmodelInterior: cameraInside(camPos),
@@ -875,7 +875,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       const target = worldTargets[slot];
       pendingReflections[slot] = null;
       if (!refl || !target || skipPasses.has('reflection')) continue;
-      // 平面反射：用这一帧的阴影图，画完单独提交，补 mip 后再画下一个 / 主画面
+      // Planar reflection: use this frame's shadow map, submit separately after draw, gen mips before next / main pass
       sky.update(refl.world, refl.projGL, 1);
       const rp = enc.beginRenderPass({
         colorAttachments: [
@@ -904,8 +904,8 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     }
     sky.update(mainCamera.world, mainCamera.projection);
     const ms = views.ms;
-    // 没有 viewmodel 绘制（标题页 / 过场 / 结算等）时直接由 world pass 完成 MSAA resolve，
-    // 避免空的 viewmodel pass 在 Apple Metal 下不触发 resolveTarget 导致整帧底色发黑（只剩深度雾）。
+    // No viewmodel draws (title / cutscene / results): world pass does MSAA resolve directly —
+    // empty viewmodel pass on Apple Metal may skip resolveTarget and leave frame black (depth fog only).
     const hasViewmodel = !skipPasses.has('viewmodel') && collected.draws.some((d) => d.viewmodel);
     const world = enc.beginRenderPass({
       colorAttachments: [
@@ -947,7 +947,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       sceneDraw.encodeViewmodel(vm);
       vm.end();
     } else {
-      // 无 viewmodel 时仍将单采样 viewmodelDepth 清为 1，避免切回标题/结算页残留上一帧枪模深度。
+      // Without viewmodel still clear single-sample viewmodelDepth to 1 to avoid stale gun depth on title/results.
       const vmClear = enc.beginRenderPass({
         colorAttachments: [],
         depthStencilAttachment: {

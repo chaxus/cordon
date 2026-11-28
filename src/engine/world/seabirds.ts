@@ -1,6 +1,6 @@
 /**
- * 海鸥：一个网格画所有的鸟，飞行在着色器里算（gpu/wgsl/custom/seabirds.wgsl）。
- * 一只鸟按银鸥的身段：翼展 1.5 m，身长 0.6 m，翅膀分内翼、外翼两段（外翼尖往后掠）。
+ * Seagulls: Draw all the birds in a grid, and the flight is calculated in the shader (gpu/wgsl/custom/seabirds.wgsl).
+ * A bird has the body shape of a herring gull: wingspan 1.5 m, body length 0.6 m, wings divided into two sections: inner wing and outer wing (the outer wing tips are swept back).
  */
 import { createRng } from '../core/prelude';
 import {
@@ -12,26 +12,26 @@ import {
   MeshBasicMaterial,
 } from '../three/binds';
 
-/** 翼根和肘离身子中线多远（拼进着色器，见 SEABIRD_WGSL）。 */
+/** How far the wing roots and elbows are from the centerline of the body (spelled into the shader, see SEABIRD_WGSL). */
 const ROOT = 0.07;
 const ELBOW = 0.42;
 
-/** 一只鸟的三角形（局部 x 朝前、y 朝上、z 沿翼展），左右翼对称。 */
+/** Triangular shape of a bird (local x forward, y upward, z along wingspan) with left and right wings symmetrical. */
 const half: ReadonlyArray<readonly [number, number, number]> = [
-  // 内翼：翼根到肘
+  // Inner wing: wing root to elbow
   [0.08, 0, ROOT],
   [-0.09, 0, ROOT],
   [0.05, 0.01, ELBOW],
   [-0.09, 0, ROOT],
   [-0.11, 0.01, ELBOW],
   [0.05, 0.01, ELBOW],
-  // 外翼：肘到翼尖，翼尖往后掠
+  // Outer wing: elbow to wingtip, wingtip swept back
   [0.05, 0.01, ELBOW],
   [-0.11, 0.01, ELBOW],
   [-0.2, 0, 0.76],
 ];
 const body: ReadonlyArray<readonly [number, number, number]> = [
-  // 身子：头到尾的菱形，尾巴一小片
+  // Body: diamond-shaped from head to tail, with a small piece of tail
   [0.3, 0.02, 0],
   [0, 0.04, 0.05],
   [0, 0.04, -0.05],
@@ -44,19 +44,19 @@ const body: ReadonlyArray<readonly [number, number, number]> = [
 ];
 const BIRD = [...body, ...half, ...half.map(([x, y, z]) => [x, y, -z] as const)];
 
-/** 航线绕中心在 x 方向走 ±半径、z 方向 ±0.6 半径、上下 ±0.12 半径（拼进着色器，见 SEABIRD_WGSL）。 */
+/** The route travels around the center at a ±radius in the x direction, a ±0.6 radius in the z direction, and a ±0.12 radius up and down (spliced ​​into the shader, see SEABIRD_WGSL). */
 export const PATH_SHAPE = { x: 1, z: 0.6, y: 0.12 };
 
-/** 着色器（gpu/wgsl/custom/seabirds.wgsl）用的形状常数，由 gpu/custom-specs.ts 拼在着色器源码前面：只有这一份。 */
+/** The shape constants used by the shader (gpu/wgsl/custom/seabirds.wgsl) are spelled in front of the shader source code by gpu/custom-specs.ts: this is the only one. */
 export const SEABIRD_WGSL = `const ROOT: f32 = ${ROOT};
 const ELBOW: f32 = ${ELBOW};
 const PATH: vec3f = vec3f(${PATH_SHAPE.x}, ${PATH_SHAPE.y}, ${PATH_SHAPE.z});
 `;
 
 /**
- * 三群鸟：航线中心的范围 [x0, x1, y0, y1, z0, z1]、半径范围、几只。范围留出了航线摆动和半个翼展，
- * 让鸟碰不到货轮（world/cargo-ship-berth.ts 的 shipEnvelope）和两台吊机（world/quay-crane.ts 的 craneEnvelope），seabirds.test.ts 核对：
- * 一群在吊机北边的水面上低飞，一群在货轮东边的开阔水面上，一群在吊机顶以上的码头上空盘旋。
+ * Three flocks of birds: the range of the route center [x0, x1, y0, y1, z0, z1], the radius range, and how many birds. The range allows for course swing and half a wingspan,
+ * To prevent birds from touching the freighter (shipEnvelope of world/cargo-ship-berth.ts) and two cranes (craneEnvelope of world/quay-crane.ts), seabirds.test.ts checks:
+ * One group was flying low over the water to the north of the crane, one group was flying over the open water to the east of the freighter, and one group was circling over the pier above the top of the crane.
  */
 export const FLOCKS: ReadonlyArray<{
   box: readonly number[];
@@ -68,7 +68,7 @@ export const FLOCKS: ReadonlyArray<{
   { box: [5, 30, 40, 46, 12, 25], radius: [12, 20], count: 4 },
 ];
 
-/** 建海鸥网格；uTime 是共用的时间（和灯批次同一个）。 */
+/** Build a seagull grid; uTime is a shared time (the same as the light batch). */
 export const buildSeabirds = (uTime: { value: number }): Mesh => {
   const rand = createRng(7_303),
     pos: number[] = [],
@@ -78,7 +78,7 @@ export const buildSeabirds = (uTime: { value: number }): Mesh => {
   for (const { box, radius, count } of FLOCKS) {
     for (let i = 0; i < count; i += 1) {
       const r = between(...radius),
-        // 角速度按 7–10 m/s 的平均航速换算（海鸥巡航的速度）；椭圆一圈的周长约是 2π × 0.8 r
+        // The angular velocity is converted to the average speed of 7–10 m/s (the speed at which seagulls cruise); the circumference of an ellipse is approximately 2π × 0.8 r
         omega = (between(7, 10) / (0.8 * r)) * (rand() < 0.5 ? -1 : 1),
         bird = [between(box[0]!, box[1]!), between(box[2]!, box[3]!), between(box[4]!, box[5]!), r],
         wings = [omega, rand() * Math.PI * 2, between(10, 14), between(0.18, 0.32)];
@@ -101,7 +101,7 @@ export const buildSeabirds = (uTime: { value: number }): Mesh => {
   mat.userData['gpuSpec'] = 'seabirds';
   mat.userData['shaderUniforms'] = { uTime };
   const mesh = new Mesh(geo, mat);
-  // 位置在着色器里才算出来，包围盒不准：不做视锥剔除（systems/perf.ts 认 noCull）
+  // The position is calculated in the shader, and the bounding box is inaccurate: no frustum culling is performed (systems/perf.ts recognizes noCull)
   mesh.frustumCulled = false;
   mesh.userData['noCull'] = true;
   mesh.castShadow = false;

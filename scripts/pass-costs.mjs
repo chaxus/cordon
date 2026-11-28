@@ -1,11 +1,11 @@
-// 成对交替测量逐 pass 的 GPU 开销（利用 __G.render.gpu.setSkip 与 gpuMs.span.p50）。
-// 方法见 docs/performance-roadmap.md。
-// 需要本机 Chrome（Playwright channel: 'chrome'）和一个开着的服务器。
+// Paired alternating measurement of per-pass GPU cost (__G.render.gpu.setSkip and gpuMs.span.p50).
+// Method: docs/performance-roadmap.md.
+// Needs local Chrome (Playwright channel: 'chrome') and a running server.
 //
-//   node scripts/pass-costs.mjs                                   # 默认粗分组，6 对，DPR 1，本地 5174
+//   node scripts/pass-costs.mjs                                   # default coarse groups, 6 pairs, DPR 1, local 5174
 //   node scripts/pass-costs.mjs --url http://127.0.0.1:4173/ --pairs 6 --group coarse
 //   node scripts/pass-costs.mjs --group fine --scenes yard,quay
-//   node scripts/pass-costs.mjs --group custom:world,viewmodel    # 自定义跳过集合
+//   node scripts/pass-costs.mjs --group custom:world,viewmodel    # custom skip set
 import { chromium } from '@playwright/test';
 
 const ALL_SCENE = ['shadow', 'reflection', 'sky', 'world', 'viewmodel'];

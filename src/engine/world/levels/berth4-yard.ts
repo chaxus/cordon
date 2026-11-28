@@ -1,13 +1,13 @@
 /**
- * Berth 4 的堆场（围栏 x −38..30，z −30..28，库棚以外的部分）。
+ * Stockyards at Berth 4 (fences x −38..30, z −30..28, outside storage sheds).
  *
- * 布局：西门进来是一条东西向的主车道（z 2..8），一直通到码头前沿；北门（x −7..−3）下来是一条南北向的车道，
- * 过了主车道往东错 1.5 m、放宽到 5 m，对准库棚北门（x −6..−1），两条车道交成十字。箱子都顺着南北向码（和北侧堆场的东西向箱排错开）：
- * - 西北箱块：三列，列间是 7 m 和 6 m 的通道，东边两列在半截断开，留一条东西向的穿行口，北头那只顶到围栏；
- * - 东北箱块：两只单层 40 尺箱之间架一段走道，楼梯从主车道边爬上西边那只，箱顶是制高点，背后靠一列两层箱；
- * - 东南是两排冷藏箱（东西向，挂冷藏机组），西南是空出来的停放区：一只斜停的 40 尺箱、一只开门的 20 尺箱、叉车；
- * - 库棚西边码两排空箱，码头前沿（起重机轨道之间）是等装船的箱子和散货。
- * 地面的积水坑、车辙和标线也按这里的车道和箱位生成（world/berth4-ground.ts）。
+ * Layout: Coming in from the west gate is an east-west main lane (z 2..8), which leads all the way to the front of the pier; coming out of the north gate (x −7..−3) is a north-south lane.
+ * After passing the main lane, go eastward by 1.5 m, widen to 5 m, and aim at the north gate of the warehouse (x −6..−1). The two lanes intersect. The boxes are stacked in a north-south direction (staggered from the east-west boxes in the north yard):
+ * - Northwest box block: three columns, with passages of 7 m and 6 m between the columns. The two east columns are cut off halfway, leaving an east-west passage, and the one at the north end touches the fence;
+ * - Northeast box block: There is a walkway between two single-layer 40-foot boxes, and the stairs climb up from the main lane to the west one. The top of the box is the commanding height, and behind it is a row of two-layer boxes;
+ * - To the southeast are two rows of refrigerated boxes (oriented east-west, with refrigeration units attached), and to the southwest is a vacant parking area: a 40-foot box parked at an angle, a 20-foot box with the door open, and a forklift;
+ * - There are two rows of empty boxes on the west side of the warehouse, and at the front edge of the pier (between the crane tracks) are boxes and bulk cargo waiting to be shipped.
+ * Puddles, ruts and markings on the ground are also generated based on the lanes and boxes here (world/berth4-ground.ts).
  */
 
 import type {
@@ -23,7 +23,7 @@ const HALF_PI = Math.PI / 2;
 const WIDTH = 2.44;
 const LEN = { 20: 6.06, 40: 12.19 } as const;
 const TIER = 2.59;
-/** 走道放在箱顶上的高度（与北侧堆场一致）。 */
+/** The walkway is placed at the same height as the top of the box (consistent with the north side yard). */
 const DECK = 2.54;
 
 export const YARD = {
@@ -33,18 +33,18 @@ export const YARD = {
   north: 28,
   westGate: [2, 8] as Vec2Tuple,
   northGate: [-7, -3] as Vec2Tuple,
-  /** 码头胸墙的内边（world/quay.ts：岸线 x 30 往里 1.3 m）：掩体点不放到胸墙上。 */
+  /** Inner edge of quay parapet (world/quay.ts: shoreline x 30 1.3 m inward): shelter points are not placed on the parapet. */
   cope: 28.7,
 } as const;
 
 /**
- * 库棚的外墙（world/berth4-shed-kit.ts 的 SHED，levels/ 不引 world/，这里抄一份，levels.test 核对两边一致）。
- * 里面的出生点、掩体点在 berth4.ts，这里生成的点落进来就去掉。
+ * The outer wall of the warehouse shed (SHED of world/berth4-shed-kit.ts, levels/ does not quote world/, copy it here, and check levels.test to check that both sides are consistent).
+ * The spawn point and bunker point are in berth4.ts, and the points generated here will be removed as soon as they come in.
  */
 export const SHED_RECT = { x0: -16, x1: 12, z0: -28, z1: -11 } as const;
 
 type Item = readonly [20 | 40, string, DistrictPieceOpts?];
-/** 一个箱位：中心、朝向（0 = 长边沿 x）、从下往上的箱子；row 是地面上喷的箱位号（不写就不喷）。 */
+/** A box location: center, direction (0 = long edge x), bottom-up box; row is the box number sprayed on the ground (if not written, it will not be sprayed). */
 export interface YardStack {
   at: Vec2Tuple;
   yaw: number;
@@ -53,7 +53,7 @@ export interface YardStack {
 }
 
 export const YARD_STACKS: readonly YardStack[] = [
-  // 西北箱块；W3、W4、W5 北头那只顶到围栏（留 0.4 m，人过不去）
+  // The northwest box block; the one at the north end of W3, W4, and W5 touches the fence (leave 0.4 m, so people can’t pass through)
   {
     at: [-33.4, 19.3],
     yaw: HALF_PI,
@@ -111,7 +111,7 @@ export const YARD_STACKS: readonly YardStack[] = [
     ],
     row: 'W5',
   },
-  // 东北箱块：C1、C2 单层（箱顶走道），C3 两层
+  // Northeast box block: C1, C2 single-layer (box roof walkway), C3 two-layer
   { at: [1.6, 18.2], yaw: HALF_PI, items: [[40, 'green']], row: 'C1' },
   { at: [7, 18.2], yaw: HALF_PI, items: [[40, 'white']], row: 'C2' },
   {
@@ -133,7 +133,7 @@ export const YARD_STACKS: readonly YardStack[] = [
     ],
     row: 'C4',
   },
-  // 东南冷藏箱：两排背靠背，机组都在西头
+  // Southeast refrigerated container: two rows back to back, with the units at the west end
   { at: [6.4, -1.9], yaw: 0, items: [[20, 'white', { reefer: true }]], row: 'R1' },
   {
     at: [13, -1.9],
@@ -154,10 +154,10 @@ export const YARD_STACKS: readonly YardStack[] = [
     row: 'R2',
   },
   { at: [13, -4.4], yaw: 0, items: [[20, 'white', { reefer: true }]], row: 'R2' },
-  // 西南停放区：斜停的 40 尺箱、开门的 20 尺箱
+  // Southwest parking area: 40-foot containers parked at an angle, 20-foot containers with open doors
   { at: [-23.5, -4.2], yaw: 0.42, items: [[40, 'red']] },
   { at: [-13.6, -6.2], yaw: HALF_PI + 0.18, items: [[20, 'blue', { doors: 1 }]] },
-  // 库棚西边的空箱
+  // The empty box on the west side of the shed
   {
     at: [-27.5, -24.5],
     yaw: 0,
@@ -168,9 +168,9 @@ export const YARD_STACKS: readonly YardStack[] = [
     row: 'E1',
   },
   { at: [-27.5, -22], yaw: 0, items: [[40, 'teal']], row: 'E2' },
-  // 主车道路口东边：一只临时停在车道北半边的 20 尺箱，从西门望过来挡住北半边
+  // East of the main driveway intersection: A 20-foot box temporarily parked on the north half of the driveway, blocking the north half when viewed from the west gate
   { at: [5.6, 6.8], yaw: 0, items: [[20, 'grey']] },
-  // 码头前沿：等装船的两层 40 尺箱，一只歪停开门的 20 尺箱
+  // Front of the dock: Two layers of 40-foot containers waiting to be loaded, and a 20-foot container with the door crookedly open.
   {
     at: [23.4, -17.5],
     yaw: HALF_PI,
@@ -183,13 +183,13 @@ export const YARD_STACKS: readonly YardStack[] = [
   { at: [22.8, 9.5], yaw: HALF_PI + 0.12, items: [[20, 'red', { doors: 1 }]] },
 ];
 
-/** 箱位里最长那只箱子的长度。 */
+/** The length of the longest box in the box slot. */
 export const stackLen = (s: YardStack) => Math.max(...s.items.map(([size]) => LEN[size]));
 const byRow = (row: string) => YARD_STACKS.find((s) => s.row === row)!;
 
 /**
- * 点 (x, z) 是否落在某个箱位里（按箱子的实际朝向算，pad 是往外放宽多少）。
- * 掩体点、出生点、积水坑都靠它避开箱子。
+ * Whether point (x, z) falls in a certain box position (calculated according to the actual direction of the box, the pad is how much wider it is).
+ * Use it to avoid boxes at bunker points, spawn points, and puddles.
  */
 export const onStack = (x: number, z: number, pad = 0): boolean =>
   YARD_STACKS.some((s) => {
@@ -202,7 +202,7 @@ export const onStack = (x: number, z: number, pad = 0): boolean =>
     return Math.abs(u) < stackLen(s) / 2 + pad && Math.abs(v) < WIDTH / 2 + pad;
   });
 
-/** 箱位在地面上的外接矩形：[x0, z0, x1, z1]（地面画箱位框用，只对轴对齐的箱位准）。 */
+/** The bounding rectangle of the box on the ground: [x0, z0, x1, z1] (used for drawing box boxes on the ground, only for axis-aligned boxes). */
 export const stackFootprint = (s: YardStack): readonly [number, number, number, number] => {
   const L = stackLen(s),
     c = Math.abs(Math.cos(s.yaw)),
@@ -212,7 +212,7 @@ export const stackFootprint = (s: YardStack): readonly [number, number, number, 
   return [s.at[0] - hx, s.at[1] - hz, s.at[0] + hx, s.at[1] + hz];
 };
 
-/** 制高点：C1 南头的楼梯（3 m 长，朝北爬），C1 到 C2 的走道。 */
+/** High ground: Stairs at the south end of C1 (3 m long, climb towards the north), walkway from C1 to C2. */
 const C1 = byRow('C1');
 const C2 = byRow('C2');
 export const YARD_STAIRS: Vec2Tuple = [C1.at[0], C1.at[1] - LEN[40] / 2 - 1.5];
@@ -222,26 +222,26 @@ export const YARD_VANTAGE = {
   roof: [C1.at[0], TIER, C1.at[1] + 2.3] as Vec3Tuple,
 };
 
-/** 车道：中线两端和宽度（地面的车辙和标线用）。 */
+/** Lane: both ends and width of the center line (for ruts and markings on the ground). */
 export interface YardLane {
   from: Vec2Tuple;
   to: Vec2Tuple;
   width: number;
 }
 export const YARD_LANES = {
-  /** 西门到码头前沿。 */
+  /** From the west gate to the front of the pier. */
   main: { from: [-38, 5], to: [17, 5], width: 6 },
-  /** 北门到主车道，和北门一样宽。 */
+  /** From the north gate to the main driveway, it is as wide as the north gate. */
   north: { from: [-5, 28], to: [-5, 8], width: 4 },
-  /** 主车道到库棚北门，和门一样宽。 */
+  /** The main driveway to the north door of the shed is as wide as the door. */
   spur: { from: [-3.5, 2], to: [-3.5, -11], width: 5 },
-  /** 码头前沿 Q1 东边的一段（叉车、拖车走的地方）。 */
+  /** The section east of Q1 at the dock front (where forklifts and trailers go). */
   apron: { from: [26.6, -24], to: [26.6, -5], width: 3 },
 } as const satisfies Record<string, YardLane>;
 
 /**
- * 积水坑：中心、x 和 z 方向的半径、深度。都在车道、通道和停放区里，1.2 倍半径以内（水还有一成多深的地方）
- * 不压箱子和道具（world/berth4-ground.ts 的 yardHeight：1.45 倍半径处见底）。
+ * Puddle: center, radius in x and z directions, depth. They are all in driveways, passages and parking areas, within 1.2 times the radius (the water is still more than 10% deep)
+ * Boxes and props are not pressed (yardHeight of world/berth4-ground.ts: bottoms out at 1.45x radius).
  */
 export const YARD_PUDDLES: ReadonlyArray<readonly [number, number, number, number, number]> = [
   [-26.8, 3.4, 2.2, 1.4, 0.22],
@@ -263,12 +263,12 @@ export const YARD_PUDDLES: ReadonlyArray<readonly [number, number, number, numbe
   [14.4, -26.4, 1.1, 2.2, 0.2],
 ];
 
-/** 散放的道具：[名字，x, z, 朝向]。地面的油污按里面的叉车、发电机摆。 */
+/** Scattered props: [name, x, z, direction]. The oil stains on the ground are affected by the forklifts and generators inside. */
 export const YARD_PROPS: ReadonlyArray<readonly [string, number, number, number]> = [
-  // 西门里：两道横着的隔离墩，各挡车道的一半，一南一北错开，车要绕 S 弯
+  // Ximenli: Two horizontal isolation piers, each blocking half of the lane, staggered one to the south and one to the north, and the car must go around the S bend.
   ['jersey_barrier', -30.5, 2.7, HALF_PI],
   ['jersey_barrier', -26.5, 7.3, HALF_PI + 0.04],
-  // 主车道路口西边：同样一北一南两道横着的隔离墩（矮，挡子弹不挡视线）
+  // To the west of the main road intersection: There are also two horizontal isolation piers, one north and one south (short, blocking bullets but not blocking sight)
   ['jersey_barrier', -19.5, 6.6, HALF_PI + 0.06],
   ['jersey_barrier', -10.5, 3.5, HALF_PI - 0.1],
   ['pallet_stack', -13, 3, 0.3],
@@ -276,11 +276,11 @@ export const YARD_PROPS: ReadonlyArray<readonly [string, number, number, number]
   ['cable_reel', -0.6, 2.8, 0.5],
   ['crate_stack', 8.6, 5, 0.1],
   ['jersey_barrier', 12.6, 3.3, -0.05],
-  // 北门车道
+  // North Gate Drive
   ['jersey_barrier', -6, 13.2, HALF_PI + 0.05],
   ['jersey_barrier', -3.6, 20.4, HALF_PI - 0.04],
   ['ibc_tote', -14.8, 26.6, 0.2],
-  // 西北、东北箱块的通道
+  // Passages to the northwest and northeast boxes
   ['barrel', -25.2, 25.6, 0],
   ['barrel', -24.5, 26.1, 0],
   ['pallet_stack', -14.4, 18.8, -0.2],
@@ -291,7 +291,7 @@ export const YARD_PROPS: ReadonlyArray<readonly [string, number, number, number]
   ['crate_wood', -30.3, 10.9, -0.2],
   ['floodlight_stand', -32.4, 9.6, 2.8],
   ['pallet_stack', 5.2, 11.2, 0.1],
-  // 停放区、冷藏箱
+  // Parking area, cooler
   ['forklift', -16.8, -1.4, 2.3],
   ['tarp_cargo', -31.5, -2.2, 0.1],
   ['pallet_stack', -30.6, -6.8, 0],
@@ -305,7 +305,7 @@ export const YARD_PROPS: ReadonlyArray<readonly [string, number, number, number]
   ['generator', 8, -7.6, 0],
   ['cable_reel', 3.4, -7.2, 1.2],
   ['toolbox_cart', 14.6, -8, 0.1],
-  // 库棚西边
+  // West of the shed
   ['dumpster', -35.6, -19.2, HALF_PI],
   ['barrel', -34.5, -27, 0],
   ['barrel', -35.2, -26.2, 0],
@@ -313,7 +313,7 @@ export const YARD_PROPS: ReadonlyArray<readonly [string, number, number, number]
   ['sandbags', -24, -15.8, 0.1],
   ['cable_reel', -33.4, -18, 0.4],
   ['pipe_stack', -30.2, -13.4, 0.05],
-  // 码头前沿（起重机轨道 x 18.5、28.5 上不放东西）
+  // Pier front (no items placed on crane track x 18.5, 28.5)
   ['forklift', 25.6, 2, 0.3],
   ['pipe_stack', 24.6, -4.2, HALF_PI],
   ['cable_reel', 24, 0.2, 0.2],
@@ -343,14 +343,14 @@ const place = (name: string, x: number, z: number, yaw = 0, opts: DistrictPieceO
     opts: { seed: 800 + pieces.length, ...opts },
   });
 
-// 门柱先立（标成 post，districts.ts 把位置记下，后面的围栏到这里不再立自己的柱子）。
-// 西门推拉门从北往南关，南边那根门柱的卡座（局部 +x）朝北接门头；其余三根不要卡座
+// The gatepost is erected first (marked as post, write down the location in districts.ts, the fence behind will no longer have its own post here).
+// The west door sliding door opens from north to south, and the base of the south doorpost (part +
 {
   const { west: W, east: E, south: S, north: N, westGate: g, northGate: ng } = YARD;
   place('gate_post', W, g[0], -HALF_PI);
   place('gate_post', W, g[1], 0, { catch: 0 });
   for (const x of ng) place('gate_post', x, N, 0, { catch: 0 });
-  // 围栏：西面在西门断开，北面在北门断开（北侧堆场的东、西围栏从这里往北接）；东面是码头
+  // Fence: The west side is disconnected at the west gate, and the north side is disconnected at the north gate (the east and west fences of the north side yard are connected from here to the north); the east side is the dock
   pieces.push(
     { kind: 'fence', from: [W, S], to: [E, S], seed: 810 },
     { kind: 'fence', from: [W, S], to: [W, g[0]], seed: 820 },
@@ -360,8 +360,8 @@ const place = (name: string, x: number, z: number, yaw = 0, opts: DistrictPieceO
   );
 }
 
-// 西门：推拉门开着，停在围栏里侧、门洞北边（门头朝南，离门洞 0.45 m）；道闸抬起，岗亭在车道北边。
-// 标志牌朝门外（进港的人看得到）；锥桶收在门洞两边
+// West Gate: The sliding door is open and parked on the inside of the fence and north of the door opening (the door head faces south, 0.45 m away from the door opening); the barrier gate is raised, and the guard box is on the north side of the driveway.
+// The sign faces outside the door (visible to people entering the port); the cones are placed on both sides of the door.
 place('slide_gate', YARD.west + 0.32, YARD.westGate[1] + 0.45 + 4.25, HALF_PI);
 place('gate_arm', -35.8, 4.9, -HALF_PI, { open: 1 });
 place('guard_booth', -34.4, 10.6, Math.PI);
@@ -381,7 +381,7 @@ for (const s of YARD_STACKS) {
     jitter: s.items.length > 1 ? 0.3 : 0,
   });
 }
-// 制高点：楼梯朝北爬上 C1，C1 到 C2 一段走道（两头各搭在箱顶上 2 cm）；C1 箱顶西沿一排沙袋（朝西北箱块），C2 箱顶一垛托盘
+// Commanding heights: Stairs heading north to C1, a section of walkway from C1 to C2 (both ends are placed 2 cm on the top of the box); a row of sandbags along the west edge of the top of C1 box (box blocks facing northwest), a stack of pallets on top of C2 box
 pieces.push(
   { kind: 'stairs', at: YARD_STAIRS, yaw: -HALF_PI, seed: 870 },
   { kind: 'catwalk', at: [CATWALK_X, C1.at[1] + 2.4], y: DECK, seed: 871 },
@@ -389,7 +389,7 @@ pieces.push(
 place('sandbags', C1.at[0] - 0.85, C1.at[1] + 3, HALF_PI, {}, TIER);
 place('pallet_stack', C2.at[0], 14.6, 0.15, {}, TIER);
 
-// 灯杆：车道交叉口、西北通道、停放区、库棚东边
+// Light pole: driveway intersection, northwest passage, parking area, east of storage shed
 for (const [x, z] of [
   [-26.2, 21],
   [-8.6, 9.2],
@@ -404,7 +404,7 @@ for (const [name, x, z, yaw] of YARD_PROPS) place(name, x, z, yaw);
 
 export const BERTH4_YARD: LevelDistrictDef = { id: 'yard', pieces };
 
-/** 敌人出生点：地面的在车道、通道和停放区里，空中的在箱块上方。 */
+/** Enemy spawn points: on the ground in lanes, passages and parking areas, and on the air above boxes. */
 export const BERTH4_YARD_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'ground', zone: 'yard', pos: [-15, 0, 12.2] },
   { type: 'ground', zone: 'yard', pos: [-14.6, 0, 22] },
@@ -422,12 +422,12 @@ export const BERTH4_YARD_SPAWNS: readonly LevelSpawnDef[] = [
   { type: 'air', zone: 'yard', pos: [12, 10, 3] },
   { type: 'air', zone: 'yard', pos: [-16, 12, -4] },
   { type: 'air', zone: 'yard', pos: [2, 12.5, -6] },
-  // 库棚外面（库棚 zone 里）
+  // Outside the warehouse (inside the warehouse zone)
   { type: 'ground', zone: 'shed', pos: [-19.4, 0, -27.4] },
   { type: 'ground', zone: 'shed', pos: [-18.4, 0, -17.8] },
   { type: 'ground', zone: 'shed', pos: [14.4, 0, -26.2] },
   { type: 'ground', zone: 'shed', pos: [14.6, 0, -14.2] },
-  // 码头前沿
+  // pier front
   { type: 'ground', zone: 'quay', pos: [27.4, 0, -28.2] },
   { type: 'ground', zone: 'quay', pos: [21.4, 0, -8.6] },
   { type: 'ground', zone: 'quay', pos: [26.6, 0, -9] },
@@ -444,9 +444,9 @@ export const BERTH4_YARD_SPAWNS: readonly LevelSpawnDef[] = [
 ];
 
 /**
- * 掩体点：每个落地的箱位两条长边外 1 m、离两头各 1/4 长处，外加隔离墩两侧 1 m、箱顶制高点两处
- * （导航网格把障碍物往外胀了约 1 m，贴得再近的点会被 level.ts 挪到最近的可走格子上）。
- * 落在别的箱位里、库棚里、胸墙上或围栏外的点去掉。
+ * Bunker points: 1 m outside the two long sides of each landing box, 1/4 of the length from both ends, plus 1 m on both sides of the isolation pier, and two high points on the top of the box
+ * (The navigation grid expands the obstacles outward by about 1 m, and any points that are closer will be moved to the nearest walkable grid by level.ts).
+ * Remove points that fall in other boxes, sheds, parapets or outside fences.
  */
 const inShed = (x: number, z: number) =>
   x > SHED_RECT.x0 - 0.4 &&

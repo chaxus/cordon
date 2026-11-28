@@ -1,14 +1,14 @@
-// 红点镜片（systems/weapon/reflex-lens.ts）。
+// Red-dot reflex lens (systems/weapon/reflex-lens.ts).
 //
-// 分划：准直瞄具把 LED 的像放在无穷远，所以分划只和"视线相对瞄具的方向"有关、和镜片上的位置无关。
-// 顶点里把视线方向转到瞄具（模型）自己的坐标里，片元里 d.xy / −d.z 就是视线偏离光轴的角度（弧度）。
-// 尺寸按真实瞄具的规格写，单位 MOA（1 MOA = 1/60°），再保证点至少 2 个像素、圆线至少 1 个像素宽。
+// Reticle: collimated sight places LED image at infinity — reticle depends only on sight angle vs optic, not lens position.
+// Vertex transforms view dir to sight (model) space; fragment d.xy / −d.z is deflection from optical axis (radians).
+// Sizes from real optic specs in MOA (1 MOA = 1/60°), min 2 px dot, 1 px ring width.
 //
-// 镜片：两层玻璃面的透射率（菲涅尔）决定挡掉多少背景；反射带一点增透膜的残余色（随角度在淡紫和淡绿之间变）；
-// 下雨时镜片上挂着水珠，有的慢慢往下滑。
+// Lens: two glass surfaces (Fresnel) set background attenuation; faint coating tint (purple/green vs angle);
+// rain droplets on lens, some sliding down.
 struct LensOut {
   @builtin(position) clip: vec4f,
-  @location(0) sightDir: vec3f,  // 眼睛到片元的方向，瞄具坐标
+  @location(0) sightDir: vec3f,  // eye→fragment direction in sight coordinates
   @location(1) lensUv: vec2f,
   @location(2) worldPos: vec3f,
 };
@@ -16,7 +16,7 @@ struct LensOut {
   var o: LensOut;
   let world = obj.model * vec4f(v.pos, 1.0);
   o.worldPos = world.xyz;
-  // 模型矩阵只有旋转、平移和等比缩放：转置就是逆旋转，缩放在片元里归一化掉
+  // Model is rotation, translation, uniform scale: transpose = inverse rotation; scale normalized in fragment
   o.sightDir = transpose(model3Of(obj)) * (world.xyz - frame.camPos.xyz);
   o.lensUv = v.uv;
   o.clip = frame.viewProj * world;
@@ -25,7 +25,7 @@ struct LensOut {
 
 const MOA: f32 = 0.000290888;
 
-// lowbias32（Chris Wellons，公有领域）：32 位整数混洗，给水珠的格子取随机数
+// lowbias32 (Chris Wellons, public domain): 32-bit mix for droplet cell randoms
 fn mix32(x0: u32) -> u32 {
   var x = x0;
   x = x ^ (x >> 16u);
@@ -41,13 +41,12 @@ fn rand2(cell: vec2f, salt: u32) -> f32 {
   return f32(h >> 8u) / 16777216.0;
 }
 
-// 覆盖率：离形状边界的有符号距离 sd（里面为负），按一个像素宽 px 过渡
+// Coverage from signed distance sd (negative inside), px-wide edge
 fn cover(sd: f32, px: f32) -> f32 {
   return clamp(0.5 - sd / px, 0.0, 1.0);
 }
 
-// 分划（角度坐标 a，弧度）：2 MOA 的点、直径 60 MOA 的圆断成四段（缺口在上下左右），
-// 正下方 14–20 MOA 处一个尖朝上的小三角
+// Reticle (angle a rad): 2 MOA dot, 60 MOA ring in four segments (gaps at cardinals), downward triangle 14–20 MOA
 fn reticle(a: vec2f, px: f32) -> f32 {
   let r = length(a);
   let dotSd = r - max(1.0 * MOA, px);
@@ -61,8 +60,8 @@ fn reticle(a: vec2f, px: f32) -> f32 {
   return max(cover(dotSd, px), max(arc, cover(triSd, px)));
 }
 
-// 水珠：镜片 uv 分成格子，每格按雨量决定有没有一颗；有的格子整列慢慢往下滑。
-// 返回（覆盖，暗边，下沿亮弧，高光）
+// Droplets: uv cells, rain decides presence; some columns slide down slowly.
+// Returns (coverage, dark rim, lower bright arc, highlight)
 fn droplets(uv: vec2f, aspect: f32, rain: f32) -> vec4f {
   var best = vec4f(0.0);
   let t = frame.misc.z;
@@ -75,7 +74,7 @@ fn droplets(uv: vec2f, aspect: f32, rain: f32) -> vec4f {
     let cell = floor(qs);
     let live = step(rand2(cell, 11u + layer), rain * 0.22);
     let centre = cell + vec2f(0.3, 0.3) + 0.4 * vec2f(rand2(cell, 17u), rand2(cell, 23u));
-    // 中心离格子边至少 0.3，半径（含往下坠的 1.12 倍）不超过 0.27，不会被格子边切直
+    // Keep center ≥0.3 from cell edge; radius (incl. 1.12 stretch) ≤0.27 — not clipped square
     let radius = 0.12 + 0.12 * rand2(cell, 29u);
     let d = (qs - centre) / vec2f(radius, radius * 1.12);
     let r = length(d);
@@ -93,19 +92,18 @@ fn droplets(uv: vec2f, aspect: f32, rain: f32) -> vec4f {
   let sight = normalize(in.sightDir);
   let a = sight.xy / max(-sight.z, 1e-4);
   let px = max(length(fwidth(a)), 1e-6);
-  // 饱和的红光 LED（带一点点绿和蓝，泛光的晕不会是纯红的色块）
+  // Saturated red LED (slight green/blue so bloom is not pure red block)
   let led = vec3f(1.0, 0.05, 0.025) * cu.uGlow;
   var light = led * reticle(a, px);
 
-  // 镜片朝向：瞄具的 +z 轴（朝眼睛）在世界里的方向
+  // Lens normal: sight +Z (toward eye) in world
   let n = normalize(model3Of(obj) * vec3f(0.0, 0.0, 1.0));
   let view = normalize(in.worldPos - frame.camPos.xyz);
   let cosI = abs(dot(view, n));
-  // 一层玻璃面的反射率（Schlick，n = 1.5）；前后两层面，透过 (1 − R)²
+  // One glass surface reflectance (Schlick n=1.5); two surfaces → transmit (1−R)²
   let refl = 0.04 + 0.96 * pow(1.0 - cosI, 5.0);
   var through = (1.0 - refl) * (1.0 - refl);
-  // 增透膜的残余反射色：膜里的光程随折射角的余弦变（n = 1.5），三个通道错开相位，近似出淡紫 / 淡绿的变化
-  // （不是严格的薄膜干涉计算；反射率仍按无膜玻璃算）
+  // AR coating residual color: optical path in film vs angle (n=1.5), phase shift per channel — purple/green-ish (not full thin-film sim; R still bare glass)
   let phase = 2.2 * sqrt(max(1.0 - (1.0 - cosI * cosI) / 2.25, 0.0));
   let film = 0.55 + 0.45 * cos(6.2832 * (phase + vec3f(0.0, 0.36, 0.68)));
   let bounce = reflect(view, n);
@@ -113,16 +111,16 @@ fn droplets(uv: vec2f, aspect: f32, rain: f32) -> vec4f {
   sky += frame.sunColor.rgb * frame.sunDir.w * 3.0 * pow(max(dot(bounce, frame.sunDir.xyz), 0.0), 220.0);
   light += sky * film * (refl * 2.0);
 
-  // 镜片边缘：光从斜面和镜身内壁进来，透过率往窗口边上降
+  // Lens edge: body light leak — transmittance falls toward window edge
   let edge = min(min(in.lensUv.x, 1.0 - in.lensUv.x) * cu.uAspect, min(in.lensUv.y, 1.0 - in.lensUv.y));
   through *= mix(0.35, 1.0, smoothstep(0.0, 0.1, edge));
 
   if (cu.uRain > 0.01) {
     let drop = droplets(in.lensUv, cu.uAspect, cu.uRain);
-    // 高光是水珠表面反射的天空，不是固定的白色：对着暗处时也只是一点天光
+    // Highlights are sky reflection on droplets, not fixed white — dark view → dim sky glint
     light = light * (1.0 - drop.x * 0.35) + sky * (drop.z * 1.4 + drop.w * 2.5);
     through *= 1.0 - drop.y * 0.6 - drop.x * 0.1;
   }
-  // 预乘混合：背景乘上透过率，再加镜片自己的光
+  // Premultiplied: background × transmittance + emitted lens light
   return vec4f(light, clamp(1.0 - through, 0.0, 1.0));
 }

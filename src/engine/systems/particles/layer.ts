@@ -1,9 +1,9 @@
 /**
- * 粒子的一层：一个实例化的方片网格，每帧把 ParticleStore 里活着的粒子写成实例数据。
- * - smoke 层（gpu/wgsl/custom/particle-smoke.wgsl）：受光、预乘透明度，从远往近画（按到相机的距离排序）；
- * - glow 层（particle-glow.wgsl）：自己发光，加法混合，不用排序。
- * 每个实例四组数：aCenter（位置、半径）、aDir（拉长方向或平面法线、转角）、aTint（颜色、透明度）、
- * aMeta（图集格、画法、材质、地面高）。
+ * The layer of the particle: an example-based grid of diamonds, each frame of which writes the living particles of ParticleStore into case data.
+ * - smoke layer (gpu/wgsl/kustom/particle-smoke.wg nomenclature): lighted, Detained, transparent, drawing from a distance to a camera;
+ * -Glow layer (particle-glow.wgsl): light yourself, mix it, not sort it.
+ * Four clusters per instance: aCenter (location, radius), aDir (long direction or plane line, corner), aTint (colour, transparency),
+ * Estimates aMeta (charting, drawing, material, ground height).
  */
 import {
   AddEquation,
@@ -25,11 +25,11 @@ import { Mode, Ramp, emberColor, type ParticleStore } from './store';
 
 export type LayerKind = 'smoke' | 'glow';
 
-/** 炽热颗粒亮度的参考温度（K）：这个温度的颗粒按 r、g、b 给的亮度发光，更热的更亮、更冷的暗得很快。 */
+/** Reference temperature (K) for the brightness of hot particles: This temperature lights the brightness given by r, g, Overall, b, which is warmer, brighter and colder. */
 export const EMBER_REF_K = 2_000;
-/** 最后 15% 的寿命淡出（淡入的时间每个粒子自己定，store.ts 的 fadeIn）。 */
+/** Finally, 15% of the life is lost (the time of the fade is determined by each particle, stone.ts' fadein). */
 const FADE_OUT = 0.15;
-/** 画的顺序：在其他半透明东西（玻璃、弹孔）之后，烟层先画、发光层最后画（加法混合，不挡别的）。 */
+/** (a) The order of the painting: after the other translucent objects (glasses, bullet-holes), the layer of smoke is first painted, the luminous layer of the luminum is last (mixed, unblocked). */
 const RENDER_ORDER: Record<LayerKind, number> = { smoke: 15, glow: 21 };
 
 const quad = () => {
@@ -47,7 +47,7 @@ const material = (kind: LayerKind, atlas: Texture) => {
     uniforms: {
       uTex: { value: atlas },
       uAtlas: { value: new Vector2(ATLAS.cols, ATLAS.rows) },
-      // 烟层在顶点里按阴影图算太阳光；发光的层不受光，不用算
+      // /66/3: The smoke layer calculates the sun Possibly by shadow at the top; the luminous layer is free of light.
       uShade: { value: kind === 'smoke' ? 1 : 0 },
     },
     transparent: true,
@@ -64,14 +64,14 @@ const material = (kind: LayerKind, atlas: Texture) => {
   return m;
 };
 
-/** 第 i 个粒子此刻画多大、多透明、什么颜色（写进 out：半径、r、g、b、a）。 */
+/** The size, transparency and color of the i particle at the moment (written out: radius, r, g, b, a). */
 const look = (store: ParticleStore, i: number, out: Float32Array) => {
   const f = store.f,
     age = f.age[i]!,
     t = age / f.life[i]!,
-    // 半径按 √t 长（扩散：一团东西散开的半径随时间的平方根增长）
+    // Radius by zigt long (spread: Teachers of square root at any time of a separated radius)
     size = f.size0[i]! + (f.size1[i]! - f.size0[i]!) * Math.sqrt(t),
-    // 变稀：质量不变，摊开以后单位面积上的量按半径的 thin 次方降
+    // Rare: no change in mass, the amount in the unit area after distribution is NEXT THIN LONG Down
     thin = Math.min(1, (f.size0[i]! / Math.max(size, 1e-4)) ** f.thin[i]!),
     fadeIn = f.fadeIn[i]!,
     ends = (fadeIn > 0 ? Math.min(1, age / fadeIn) : 1) * Math.min(1, (1 - t) / FADE_OUT);
@@ -88,7 +88,7 @@ const look = (store: ParticleStore, i: number, out: Float32Array) => {
   }
 };
 
-/** 拉长的条的方向和长度：速度 × 曝光时间（动态模糊），至少 1.5 倍半径；不动的时候竖着。 */
+/** (b) The direction and length of the length of RESOLUTIONR: Zoom in Opinions (R) (R) and Zero (R) (R) (R) Objectives (R) */
 const streakAxis = (
   store: ParticleStore,
   i: number,
@@ -111,7 +111,7 @@ const streakAxis = (
   out[o + 2] = (f.vz[i]! / speed) * len;
 };
 
-/** 建一层。返回网格和 write（每帧把 store 写进去）。 */
+/** Building a layer. Returns grids and writes. */
 export const createLayer = (kind: LayerKind, store: ParticleStore, atlas: Texture) => {
   const geo = quad(),
     attrs = (['aCenter', 'aDir', 'aTint', 'aMeta'] as const).map((n) => {
@@ -156,13 +156,13 @@ export const createLayer = (kind: LayerKind, store: ParticleStore, atlas: Textur
     dir[o + 3] = f.rot[i]!;
     tint.set(scratch.subarray(1, 5), o);
     meta[o] = u.frame[i]!;
-    // 线段在着色器里和拉长的条是一种画法，只是方向和长度由调用方给
+    // The line is in the colourer and the length of the strip is a drawing method, but the direction and length is the caller. Here.
     meta[o + 1] = mode === Mode.Segment ? Mode.Streak : mode;
     meta[o + 2] = u.kind[i]!;
     meta[o + 3] = f.floorY[i]!;
   };
 
-  /** 把此刻的粒子写进实例数据。cam 是相机位置（smoke 层按它从远往近排）。 */
+  /** Write the particles of the moment into the case data. Cam is the camera position (smoke layer presses it from a distance closer). */
   const write = (cam: { x: number; y: number; z: number }) => {
     const n = store.count,
       f = store.f;

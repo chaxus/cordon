@@ -168,7 +168,7 @@ export const loadKeybinds = (): void => {
     }
     const next: Record<string, string> = {};
     for (const [code, action] of Object.entries(parsed as Record<string, unknown>)) {
-      // 键码会拼进设置面板的 HTML：只认 KeyboardEvent.code 的形状（字母数字），动作只认已有的
+      // Key codes are stitched into the settings panel HTML: only KeyboardEvent.code shapes (alphanumeric) and known actions
       if (KEY_CODE_PATTERN.test(code) && typeof action === 'string' && KNOWN_ACTIONS.has(action)) {
         next[code] = action;
       }
@@ -179,7 +179,7 @@ export const loadKeybinds = (): void => {
     if (!Object.values(next).includes('pause')) {
       next['Escape'] = 'pause';
     }
-    // 存档之后新加的动作（比如射击模式）补上默认键，前提是这个动作还没有键、这个键也没被占用
+    // After loading a save, fill default keys for actions added later (e.g. fire mode) if unbound and the key is free
     const bound = new Set(Object.values(next));
     for (const [code, action] of Object.entries(DEFAULT_KEY_CODE_TO_ACTION)) {
       if (!bound.has(action) && !(code in next)) {

@@ -21,11 +21,11 @@ fn D_GGX(alpha: f32, dotNH: f32) -> f32 {
   let d = dotNH * dotNH * (a2 - 1.0) + 1.0;
   return a2 / (PI * d * d);
 }
-// 直射光的能量项：每个像素算一次，所有灯共用（只和视线、粗糙度、f0 有关）
+// Direct-light energy terms: once per pixel, shared by all lights (view, roughness, f0 only)
 struct DirectK { spec: vec3f, diff: f32 };
-// spec：单次散射 GGX 漏掉的多次散射，按 Turquin 2019 式 16 补回（1 + f0 (1 − E) / E，E 是 f0 = 1 时的方向反照率）；
-// 粗糙金属不再偏暗。diff：高光朝视线方向拿走的能量，漫反射相应减掉（Kulla & Conty 2017，只取视线一侧）。
-// 两项都用 dfgApprox 的 split-sum 近似，和下面 IBL 的多次散射是同一套数，直射和环境光的能量记账因此一致。
+// spec: multi-scatter missing from single-bounce GGX, Turquin 2019 eq. 16 (1 + f0 (1 − E) / E, E = directional albedo at f0=1);
+// rough metals stay bright. diff: energy removed from diffuse toward specular view (Kulla & Conty 2017, view side only).
+// Both use dfgApprox split-sum, same as IBL multi-scatter below — consistent direct/IBL energy.
 fn directKFromFab(fab: vec2f, spec: vec3f) -> DirectK {
   let e = max(fab.x + fab.y, 1e-4);
   var k: DirectK;
@@ -48,7 +48,7 @@ fn directLight(L: vec3f, radiance: vec3f, N: vec3f, V: vec3f, diffuse: vec3f, sp
   let specular = F_Schlick(spec, dotVH) * (V_GGX(alpha, dotNL, dotNV) * D_GGX(alpha, dotNH)) * k.spec;
   return radiance * dotNL * (diffuse * (k.diff / PI) + specular);
 }
-// three 的 DFGApprox（EnvironmentBRDF）
+// three DFGApprox (EnvironmentBRDF)
 fn dfgApprox(rough: f32, dotNV: f32) -> vec2f {
   let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
   let c1 = vec4f(1.0, 0.0425, 1.04, -0.04);
@@ -60,7 +60,7 @@ fn dfgApprox(rough: f32, dotNV: f32) -> vec2f {
 fn specOcclusion(dotNV: f32, ao: f32, rough: f32) -> f32 {
   return clamp(pow(dotNV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
 }
-// three envmap_physical_pars：textureCubeUV(envMap, dir, roughness)；预过滤第 i 级 roughness = i / 最大 lod
+// three envmap_physical_pars: textureCubeUV(envMap, dir, roughness); prefilter level i roughness = i / max lod
 fn envSample(dir: vec3f, rough: f32, interior: bool) -> vec3f {
   let lod = rough * frame.env.w;
   if (interior) {
@@ -104,7 +104,7 @@ fn shadowDepthAtFast(uv: vec2f, layer: i32, size: vec2f, maxCoord: vec2i) -> f32
   let c = clamp(vec2i(uv * size), vec2i(0), maxCoord);
   return textureLoad(shadowMap, c, layer, 0);
 }
-// sc：阴影图 uv + 深度；dx / dy：屏幕导数（顶层先算好，分支里不能取导数）
+// sc: shadow map uv + depth; dx/dy: screen derivatives (compute at top level — not inside branches)
 fn pcss(sc: vec3f, dx: vec3f, dy: vec3f, layer: i32, frustumM: f32, depthM: f32, fragXY: vec2f) -> f32 {
   let dim = textureDimensions(shadowMap);
   let size = vec2f(dim);
@@ -141,7 +141,7 @@ fn pcss(sc: vec3f, dx: vec3f, dy: vec3f, layer: i32, frustumM: f32, depthM: f32,
 fn inMap(sc: vec3f) -> bool {
   return all(sc.xy >= vec2f(0.0)) && all(sc.xy <= vec2f(1.0)) && sc.z <= 1.0;
 }
-// 近级只在其范围内参与，避免近级方框之外、分界距离之内出现无阴影的环带；远级边缘渐变成亮（旧版 smoothstep(0, 0.02)）
+// Near cascade only inside its frustum — avoids shadowless ring between near box and split; far edge fades (legacy smoothstep(0, 0.02))
 fn sunShadowEval(
   wposIn: vec3f,
   scN: vec3f, dxN: vec3f, dyN: vec3f,

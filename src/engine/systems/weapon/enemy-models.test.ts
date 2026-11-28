@@ -56,13 +56,13 @@ describe('enemy models', () => {
 
   it('keep the hit volumes around the visible bodies', () => {
     const spotter = buildSpotter().geometry.boundingBox!;
-    // 命中椭球的水平半径不超出涵道在对角线上的外沿，竖直半轴盖住整架机的高度
+    // The altitude radius of the impact ellipse is not greater than the outer limit of the culvert on the diagon Nowhere is the height of the plane.
     expect(SPOTTER_HIT.radius).toBeLessThanOrEqual(Math.hypot(spotter.max.x, spotter.max.z));
     expect(SPOTTER_HIT.radius / SPOTTER_HIT.yScale).toBeGreaterThan(
       (spotter.max.y - spotter.min.y) / 2,
     );
     const lurcher = buildLurcher().geometry.boundingBox!;
-    // 身体胶囊的前后范围落在模型里，半径不比甲壳宽
+    // The back and forth of the body capsule is in the model, and the radius is no wider than the crust.
     expect(LURCHER_HIT.front).toBeLessThan(lurcher.max.z);
     expect(-LURCHER_HIT.back).toBeGreaterThan(lurcher.min.z);
     expect(LURCHER_HIT.upperR).toBeLessThanOrEqual(lurcher.max.x);
@@ -74,7 +74,7 @@ describe('enemy models', () => {
       head = at('head'),
       capsuleY = at('body')[1] + LURCHER_HIT.upperY,
       dy = head[1] - capsuleY;
-    // 从正前方平射到传感器高度：先碰到弱点球的前沿，才不会被身体胶囊截走
+    // It's in the beginning of the case, Judging from the point in the case of a case, which is in the case of a case of a case, in which the case of a case, the case of a case of a case, Breakdown of the case, or, in the case of a case, in the case of a case, in the case of a case of a case, in which the case of a case, the case of a case, in the case of a case of a case, in which the case of a case Prepared in the case of a case of a case, in the case of a case, the case of a case, in the case of a case where the case of a case, in the case of a case of a case, the case of a case, in the case of a case of a case which the case is not in the case of a case of a case, in the case of the case of a case of a case, in the case of the case of the case of the case of the case of a which the case of the case of the case of the case of the  to the case of the case of the   from the  from the  to the  from the
     const weakFront = head[2] + LURCHER_HIT.weakRadius,
       bodyFront =
         Math.abs(dy) < LURCHER_HIT.upperR
@@ -84,7 +84,7 @@ describe('enemy models', () => {
   });
 
   it('cover the spotter ducts out past their centre line', () => {
-    // 椭球在涵道高度的水平半径，要盖过涵道中线（电机）外侧一截，打涵道外沿才算打中
+    // An ellipse is a horizontal radius at the height of the culvert, covering the outer side of the culvert. Medium
     const [x, y, z] = SPOTTER_LAYOUT.rotors[0],
       dy = (y + SPOTTER_HIT.yOffset) * SPOTTER_HIT.yScale,
       reach = Math.sqrt(SPOTTER_HIT.radius ** 2 - dy ** 2);

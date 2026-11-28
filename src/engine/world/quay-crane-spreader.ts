@@ -1,20 +1,20 @@
 /**
- * 岸桥的吊具这一组（会晃）。
- * 原点在小车车架底（轮轴高）、两根主梁之间：四根起升钢丝绳从车架底竖直垂下，切着上架的两只滑轮；上架坐在伸缩吊具的中间主梁上；
- * 吊具是一根中间主梁，两头伸出伸缩梁，梁端是横梁、四角是旋锁箱，四块导板往下张开罩住箱角；抓着一只 40 尺箱（沿岸线方向放）。
+ * This group of spreaders for the quay crane (will shake).
+ * The origin is at the bottom of the trolley frame (height of the wheel axle) and between the two main beams: four lifting wire ropes hang vertically from the bottom of the frame, cutting the two pulleys of the upper frame; the upper frame sits on the middle main beam of the telescopic spreader;
+ * The spreader is a main beam in the middle, with telescopic beams extending from both ends. The end of the beam is a cross beam, and the four corners are twist-lock boxes. Four guide plates open downward to cover the corners of the box; it holds a 40-foot box (placed along the coastline).
  */
 import type { GameContext } from '../context';
 import { PropBuilder, bevelBox, box, cyl, pose, rod } from '../props/kit';
 import { Group, type Object3D } from '../three/binds';
 import { BOX, CLEAN, CRANE, SPREADER, TROLLEY, UNTINTED, YELLOW } from './quay-crane-kit';
 
-/** 上架滑轮的半径（钢丝绳竖直垂下，切着滑轮外缘）。 */
+/** The radius of the upper pulley (the wire rope hangs vertically and cuts the outer edge of the pulley). */
 const SHEAVE_R = 0.32;
 
 const yellow = (b: PropBuilder, geo: Parameters<PropBuilder['add']>[1]) =>
   b.add('paint_yellow', geo, YELLOW, CLEAN);
 
-/** 伸缩吊具（伸开到 40 尺，旋锁之间的距离就是箱长）：中间主梁和伸缩梁、梁端横梁、旋锁箱（底面在 frame − SPREADER.lock）、导板（在箱子两头往外、往下张开）。frame 是主梁中心的高（组内坐标）。 */
+/** Telescopic spreader (extended to 40 feet, the distance between the twist locks is the box length): middle main beam and telescopic beam, beam end beam, twist lock box (bottom is at frame − SPREADER.lock), guide plate (open outward and downward at both ends of the box). frame is the height of the center of the main beam (coordinates within the group). */
 const spreaderFrame = (b: PropBuilder, frame: number) => {
   const half = BOX.len / 2 - 0.15;
   yellow(b, pose(bevelBox(1.2, 0.55, 5.2, 0.05), { p: [0, frame, 0] }));
@@ -44,7 +44,7 @@ const spreaderFrame = (b: PropBuilder, frame: number) => {
   }
 };
 
-/** 吊具上架：一个钢盒，两只滑轮露在上面，坐在吊具中间主梁上。base 是上架底面的高。 */
+/** The spreader is put on the shelf: a steel box with two pulleys exposed on it, sitting on the main beam in the middle of the spreader. base is the height of the bottom of the shelf. */
 const headblock = (b: PropBuilder, base: number) => {
   yellow(b, pose(bevelBox(1.6, 0.7, 2.6, 0.05), { p: [0, base + 0.35, 0] }));
   for (const s of [-1, 1]) {
@@ -60,11 +60,11 @@ const headblock = (b: PropBuilder, base: number) => {
   }
 };
 
-/** 建一台吊机的吊具组（zc 是吊机中心的 z）。 */
+/** Build a crane's spreader group (zc is z at the center of the crane). */
 export const buildSpreader = (ctx: GameContext, zc: number): Group => {
   const b = new PropBuilder(ctx, 9_403),
     boxTop = CRANE.boxTop - TROLLEY.axle,
-    // 旋锁箱底面贴着箱顶
+    // The bottom of the twist lock box is close to the top of the box
     frame = boxTop + SPREADER.lock,
     base = frame + SPREADER.head,
     sheave = base + SPREADER.sheave;

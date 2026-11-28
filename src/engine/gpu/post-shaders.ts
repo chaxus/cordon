@@ -47,7 +47,7 @@ const texDecl = (specs: readonly PostTexSpec[]): string =>
     })
     .join('\n');
 
-/** 读法与纹理种类对应的取样函数，按 pass 用到的纹理生成。 */
+/** Sampling helpers per texture kind; generated from textures used in the pass. */
 const texHelpers = (specs: readonly PostTexSpec[]): string =>
   specs
     .map(([name, kind]) => {
@@ -73,10 +73,10 @@ fn ${name}N(g: vec2f) -> vec4f { return textureSampleLevel(${name}, nearS, tuv(g
 
 const EXPOSURE = exposureWgsl;
 
-/** 视图模型（手臂 / 枪）盖住的像素：旧版单深度缓冲里 d < 0.05 的那部分。 */
+/** Pixels covered by viewmodel (arms / gun): legacy single depth buffer with d < 0.05. */
 const VIEWMODEL = viewmodelWgsl;
 
-/** repeatSampler：在纹理之后再绑一个重复寻址的线性采样器（噪声用）；f16：支持 shader-f16 时启用半精度色彩/权重运算。 */
+/** repeatSampler: extra repeat-address linear sampler after textures (noise); f16: half-precision color/weight ops when shader-f16 enabled. */
 export type PostPassSpec = {
   textures: readonly PostTexSpec[];
   body: string;
@@ -84,12 +84,12 @@ export type PostPassSpec = {
   f16?: boolean;
 };
 
-/** 拼出一个 pass 的完整着色器。 */
+/** Assemble a full shader for one pass. */
 export const postShader = (spec: PostPassSpec, useF16 = false): string =>
   `${spec.f16 && useF16 ? precF16Wgsl : precF32Wgsl}\n${U_STRUCT}\n${texDecl(spec.textures)}\n${HELPERS}\n${texHelpers(spec.textures)}\n${spec.body}`;
 
 export const POST_PASSES = {
-  /** shaderPostExposure：半分辨率线性深度（视图模型记 0.01）。 */
+  /** shaderPostExposure: half-res linear depth (viewmodel writes 0.01). */
   depthHalf: {
     textures: [
       ['tDepth', 'depth'],
@@ -102,7 +102,7 @@ export const POST_PASSES = {
     textures: [['tDepthHalf', 'unfilterable']],
     body: ssaoWgsl,
   },
-  /** shaderDepthAwareBlur（pu.a.xy 方向，pu.a.z BLUR_TOL）。 */
+  /** shaderDepthAwareBlur (pu.a.xy direction, pu.a.z BLUR_TOL). */
   blur: {
     textures: [
       ['tSrc', 'float'],
@@ -111,7 +111,7 @@ export const POST_PASSES = {
     f16: true,
     body: blurWgsl,
   },
-  /** shaderVolumetric（prelude.ts）：远级 CSM 当太阳阴影。 */
+  /** shaderVolumetric (prelude.ts): far CSM level as sun shadow. */
   vol: {
     textures: [
       ['tDepthHalf', 'unfilterable'],
@@ -142,13 +142,13 @@ export const POST_PASSES = {
     ],
     body: VIEWMODEL + motionWgsl,
   },
-  /** shaders/post/dual-filter.frag（pu.a.xy texel，pu.a.z 第一级） */
+  /** shaders/post/dual-filter.frag (pu.a.xy texel, pu.a.z first level) */
   down: {
     textures: [['tSrc', 'float']],
     f16: true,
     body: downWgsl,
   },
-  /** shaderPostCommon（bloom 上采样，pu.a.xy 低一级的 texel） */
+  /** shaderPostCommon (bloom upsample, pu.a.xy texel of lower level) */
   up: {
     textures: [
       ['tLow', 'float'],
@@ -157,7 +157,7 @@ export const POST_PASSES = {
     f16: true,
     body: upWgsl,
   },
-  /** postShaderPackA：横向 streak（pu.a.xy 方向，pu.a.z 阈值） */
+  /** postShaderPackA: horizontal streak (pu.a.xy direction, pu.a.z threshold) */
   streak: {
     textures: [
       ['tSrc', 'float'],
@@ -166,7 +166,7 @@ export const POST_PASSES = {
     f16: true,
     body: EXPOSURE + streakWgsl,
   },
-  /** shaders/post/godrays.frag：测光 + 太阳遮挡（1×1，pu.a.x rate，pu.a.y visRate） */
+  /** shaders/post/godrays.frag: metering + sun occlusion (1×1, pu.a.x rate, pu.a.y visRate) */
   adapt: {
     textures: [
       ['tPrev', 'float'],
@@ -176,13 +176,13 @@ export const POST_PASSES = {
     ],
     body: VIEWMODEL + adaptWgsl,
   },
-  /** shaders/post/flare.frag：镜头污渍（只生成一次，512×288） */
+  /** shaders/post/flare.frag: lens dirt (generate once, 512×288) */
   dirt: {
     textures: [['tNoise', 'float']],
     repeatSampler: true,
     body: dirtSamplerWgsl + NOISE2_WGSL + dirtWgsl,
   },
-  /** 局部曝光的底子：1/8 分辨率 log2 亮度的保边模糊（r），tWide 是很宽的模糊（local-lum.wgsl） */
+  /** Local exposure base: 1/8 res edge-preserving blur on log2 luminance (r); tWide is very wide blur (local-lum.wgsl) */
   localLum: {
     textures: [
       ['tSrc', 'float'],
@@ -190,7 +190,7 @@ export const POST_PASSES = {
     ],
     body: localLumWgsl,
   },
-  /** shaders/post/tonemap.frag：色差、bloom、污渍、streak、光晕、曝光、局部曝光（pu.a）、ACES/AgX、调色、暗角、受伤（输出 sRGB，a 为亮度） */
+  /** shaders/post/tonemap.frag: CA, bloom, dirt, streak, glow, exposure, local exposure (pu.a), ACES/AgX, grade, vignette, damage (sRGB out, a = luminance) */
   grade: {
     textures: [
       ['tScene', 'float'],
@@ -203,7 +203,7 @@ export const POST_PASSES = {
     ],
     body: EXPOSURE + gradeWgsl,
   },
-  /** shaders/post/grain.frag：FXAA、锐化、颗粒、抖动（写到画布） */
+  /** shaders/post/grain.frag: FXAA, sharpen, grain, dither (writes canvas) */
   final: {
     textures: [['tSrc', 'float']],
     body: finalWgsl,

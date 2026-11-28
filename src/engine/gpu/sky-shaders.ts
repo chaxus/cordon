@@ -11,23 +11,23 @@ import domeWgsl from './wgsl/sky/dome.wgsl?raw';
 import envWgsl from './wgsl/sky/env.wgsl?raw';
 import prefilterWgsl from './wgsl/sky/prefilter.wgsl?raw';
 
-/** chunks/noise2.glsl：值噪声与 fbm（调用方声明 tNoise / noiseSamp，256² 重复采样）。 */
+/** chunks/noise2.glsl: value noise and fbm (caller declares tNoise / noiseSamp, 256² repeat sampling). */
 export const NOISE2_WGSL = noise2Wgsl;
 
-/** chunks/sky-horizon.glsl：地平线颜色（天空与后处理体积光共用）。 */
+/** chunks/sky-horizon.glsl: horizon color (shared by sky and post volumetrics). */
 export const SKY_HORIZON_WGSL = horizonWgsl;
 
-/** 与 sky.ts 的写入一一对应（192 字节，SKY_BYTES）。 */
+/** Matches sky.ts writes one-to-one (192 bytes, SKY_BYTES). */
 const SKY_COMMON = commonUniformsWgsl + NOISE2_WGSL + '\n' + SKY_HORIZON_WGSL + commonWgsl;
 
-/** 主画面天空：全屏三角形，深度 1（只在没画东西的地方可见）。 */
+/** Main-pass sky: fullscreen triangle, depth 1 (visible only where nothing was drawn). */
 export const SKY_SHADER = SKY_COMMON + domeWgsl;
 
-/** 立方体图一面：invViewRot 存这一面的 裁剪 → 方向 矩阵，env 恒为 1。 */
+/** One cubemap face: invViewRot holds clip → direction for this face; env always 1. */
 export const SKY_ENV_SHADER = SKY_COMMON + envWgsl;
 
 /**
- * GGX 预过滤：把源立方体图按 roughness 卷积写到目标的一面一级。
- * 方向约定与 cubeFaceDir 一致（WebGPU 立方体面：+X −X +Y −Y +Z −Z）。
+ * GGX prefilter: convolve source cubemap by roughness into one face/level of the target.
+ * Direction convention matches cubeFaceDir (WebGPU faces: +X −X +Y −Y +Z −Z).
  */
 export const PREFILTER_SHADER = prefilterWgsl;

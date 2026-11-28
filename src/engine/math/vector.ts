@@ -344,11 +344,11 @@ export class Vector3 {
   applyEuler(euler: Euler): this {
     return this.applyQuaternion(scratchQuaternion().setFromEuler(euler));
   }
-  /** 世界坐标 → NDC。相机需先 updateMatrixWorld / updateProjectionMatrix（three 的约定）。 */
+  /** World → NDC. Camera needs updateMatrixWorld / updateProjectionMatrix first (three). */
   project(camera: { matrixWorldInverse: Matrix4; projectionMatrix: Matrix4 }): this {
     return this.applyMatrix4(camera.matrixWorldInverse).applyMatrix4(camera.projectionMatrix);
   }
-  /** NDC → 世界坐标。 */
+  /** NDC → world position. */
   unproject(camera: { projectionMatrixInverse: Matrix4; matrixWorld: Matrix4 }): this {
     return this.applyMatrix4(camera.projectionMatrixInverse).applyMatrix4(camera.matrixWorld);
   }
@@ -504,15 +504,15 @@ export class Vector4 {
   }
 }
 
-/** sRGB 与线性的转换（three r180 ColorManagement 的同一组公式）。 */
+/** sRGB ↔ linear (same formulas as three r180 ColorManagement). */
 const srgbToLinear = (c: number): number =>
   c < 0.04045 ? c * 0.0773993808 : Math.pow(c * 0.9478672986 + 0.0521327014, 2.4);
 const linearToSrgb = (c: number): number =>
   c < 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 0.41666) - 0.055;
 
 /**
- * 颜色，分量存线性值（three r180 默认开启色彩管理的约定）：十六进制 / '#rrggbb' 按 sRGB 解析后转线性，
- * setRGB 与三参数构造视为已是线性。渲染器按线性值做光照。
+ * Color stores linear components (three r180 color-management on): hex / '#rrggbb' parsed as sRGB then linearized;
+ * setRGB and three-arg ctor treat inputs as linear. Renderer lights in linear space.
  */
 export class Color {
   r = 1;
@@ -580,7 +580,7 @@ export class Color {
     this.b += (c.b - this.b) * t;
     return this;
   }
-  /** 转回 sRGB 后的 0xRRGGBB。 */
+  /** 0xRRGGBB after converting back to sRGB. */
   getHex(): number {
     const to8 = (c: number): number => Math.round(Math.min(1, Math.max(0, linearToSrgb(c))) * 255);
     return (to8(this.r) << 16) ^ (to8(this.g) << 8) ^ to8(this.b);
@@ -627,7 +627,7 @@ export class Euler {
     this._order = value;
     this._onChangeCallback();
   }
-  /** 值变化时回调（three 的同名约定）：Object3D 用它保持 rotation 与 quaternion 同步。 */
+  /** onChange callback (three): Object3D keeps rotation and quaternion in sync. */
   _onChange(callback: () => void): this {
     this._onChangeCallback = callback;
     return this;
@@ -662,7 +662,7 @@ export class Euler {
   setFromQuaternion(q: Quaternion, order?: string): this {
     return this.setFromRotationMatrix(scratchMatrix().makeRotationFromQuaternion(q), order);
   }
-  /** 取 m 的纯旋转部分（m 不能带缩放）。算法同 three r180 Euler.setFromRotationMatrix。 */
+  /** Pure rotation from m (no scale in m). Same as three r180 Euler.setFromRotationMatrix. */
   setFromRotationMatrix(m: Matrix4, order: string = this.order): this {
     const te = m.elements;
     const m11 = te[0],
@@ -675,7 +675,7 @@ export class Euler {
       m32 = te[6],
       m33 = te[10];
     const clamp = (v: number): number => Math.min(1, Math.max(-1, v));
-    // three 用 0.9999999 判断万向节锁
+    // three uses 0.9999999 for gimbal lock
     const LOCK = 0.9999999;
     switch (order) {
       case 'XYZ':
@@ -745,7 +745,7 @@ export class Euler {
     this._onChangeCallback();
     return this;
   }
-  /** 保持同一朝向、换一种旋转顺序（three 的语义；原实现只改了 order 字段）。 */
+  /** Same orientation, different Euler order (three semantics; old code only changed order field). */
   reorder(order: string): this {
     return this.setFromQuaternion(new Quaternion().setFromEuler(this), order);
   }
@@ -791,7 +791,7 @@ export class Quaternion {
     this._w = value;
     this._onChangeCallback();
   }
-  /** 值变化时回调（three 的同名约定）：Object3D 用它保持 rotation 与 quaternion 同步。 */
+  /** onChange callback (three): Object3D keeps rotation and quaternion in sync. */
   _onChange(callback: () => void): this {
     this._onChangeCallback = callback;
     return this;
@@ -815,7 +815,7 @@ export class Quaternion {
   clone(): Quaternion {
     return new Quaternion().copy(this);
   }
-  /** 算法同 three r180 Quaternion.setFromEuler。 */
+  /** Same as three r180 Quaternion.setFromEuler. */
   setFromEuler(e: Euler): this {
     const c1 = Math.cos(e.x / 2),
       c2 = Math.cos(e.y / 2),
@@ -876,7 +876,7 @@ export class Quaternion {
     this._onChangeCallback();
     return this;
   }
-  /** m 的左上 3×3 必须是纯旋转（不带缩放）。算法同 three r180。 */
+  /** Upper 3×3 of m must be pure rotation. Same as three r180. */
   setFromRotationMatrix(m: Matrix4): this {
     const te = m.elements;
     const m11 = te[0],
@@ -917,7 +917,7 @@ export class Quaternion {
     this._onChangeCallback();
     return this;
   }
-  /** 把单位向量 from 转到单位向量 to 的最短旋转；两者反向时绕任一垂直轴转 180°。算法同 three r180。 */
+  /** Shortest rotation from unit from to unit to; 180° about any perpendicular axis if opposite. Same as three r180. */
   setFromUnitVectors(from: Vector3, to: Vector3): this {
     let r = from.dot(to) + 1;
     if (r < Number.EPSILON) {
@@ -984,7 +984,7 @@ export class Quaternion {
     this._onChangeCallback();
     return this;
   }
-  /** 球面插值，走最短弧。算法同 three r180 Quaternion.slerp。 */
+  /** Spherical interp along shortest arc. Same as three r180 Quaternion.slerp. */
   slerp(qb: Quaternion, t: number): this {
     if (t === 0) {
       this._onChangeCallback();
@@ -1151,7 +1151,7 @@ export class Matrix4 {
           n12 * n23 * n31)
     );
   }
-  /** 不可逆时置为全零矩阵（three 的约定）。算法同 three r180 Matrix4.invert。 */
+  /** Non-invertible → zero matrix (three). Same as three r180 Matrix4.invert. */
   invert(): this {
     const te = this.elements;
     const n11 = te[0],
@@ -1327,7 +1327,7 @@ export class Matrix4 {
   premultiply(m: Matrix4): this {
     return this.multiplyMatrices(m, this);
   }
-  /** this = a × b（列主序）。先读完 a、b 再写，a 或 b 就是 this 也安全。 */
+  /** this = a × b (column-major). Read a,b fully before write; safe if a or b is this. */
   multiplyMatrices(a: Matrix4, b: Matrix4): this {
     const ae = a.elements,
       be = b.elements,
@@ -1435,7 +1435,7 @@ export class Matrix4 {
   makeBasis(x: Vector3, y: Vector3, z: Vector3): this {
     return this.set(x.x, y.x, z.x, 0, x.y, y.y, z.y, 0, x.z, y.z, z.z, 0, 0, 0, 0, 1);
   }
-  /** 只写旋转部分、不动平移（three 的约定）；eye 与 target 重合或与 up 共线时同 three 一样微调。 */
+  /** Write rotation only, not translation (three); same nudges when eye≈target or collinear with up. */
   lookAt(eye: Vector3, target: Vector3, up: Vector3): this {
     const te = this.elements;
     const z = new Vector3().subVectors(eye, target);
@@ -1466,7 +1466,7 @@ export class Matrix4 {
     te[10] = z.z;
     return this;
   }
-  /** WebGL 裁剪空间的透视矩阵（three r180 makePerspective 的默认坐标系）。 */
+  /** WebGL clip-space perspective matrix (three r180 makePerspective default handedness). */
   makePerspective(
     left: number,
     right: number,
@@ -1552,7 +1552,7 @@ export class Matrix4 {
     te[15] = 1;
     return this;
   }
-  /** 拆成平移 / 旋转 / 缩放；行列式为负时把镜像放进 x 缩放（three 的约定）。 */
+  /** Decompose to T/R/S; negative det puts reflection in x scale (three). */
   decompose(position: Vector3, quaternion: Quaternion, scale: Vector3): this {
     const te = this.elements;
     let sx = Math.hypot(te[0], te[1], te[2]);
@@ -1590,7 +1590,7 @@ export class Matrix4 {
     }
     return this;
   }
-  /** 取 m 的旋转部分（去掉缩放和平移）。 */
+  /** Rotation part of m (strip scale and translation). */
   extractRotation(m: Matrix4): this {
     const te = this.elements,
       me = m.elements;
@@ -1656,8 +1656,8 @@ export const MathUtils = {
   floorPowerOfTwo: (v: number): number => 2 ** Math.floor(Math.log2(v)),
 };
 
-// 每帧热路径（rotation ↔ quaternion 同步、player.forward）复用的临时对象，three 同样用模块级 scratch。
-// 函数式取用：类定义在后面，模块加载完才能实例化。
+// Per-frame hot path scratch (rotation ↔ quaternion, player.forward); three uses module-level scratch too.
+// Functional accessors: classes defined later; instantiate after module load.
 let sharedMatrix: Matrix4 | null = null;
 let sharedQuaternion: Quaternion | null = null;
 function scratchMatrix(): Matrix4 {

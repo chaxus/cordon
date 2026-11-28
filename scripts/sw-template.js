@@ -1,6 +1,6 @@
-// Service Worker：构建时由 vite.config.ts 的 serviceWorker 插件填入版本号与预缓存清单，输出为 dist/sw.js。
-// /assets/ 下的文件名带内容哈希，内容永不变：缓存优先；页面本身网络优先，断网时用缓存。新版本激活后删掉旧缓存。
-// 两处都只缓存成功的响应；public/404.html 让 Pages 对不存在的路径回 404（没有它时 Pages 会回 index.html 和 200）。
+// Service worker: vite.config.ts serviceWorker plugin fills version + precache list at build → dist/sw.js.
+// Hashed /assets/ are immutable: cache-first; navigations network-first, offline fallback. New version deletes old caches.
+// Cache only successful responses; public/404.html makes Pages return 404 for missing paths (else index.html with 200).
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
 const CACHE = `cordon-${VERSION}`;
@@ -52,7 +52,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // 只缓存正常的入口页本身：一次 5xx、404，或直接打开 /sw.js 之类的地址，都不能顶掉断网时用的那份
+          // Cache only a successful index: one 5xx/404 or hitting /sw.js must not replace the offline shell
           if (response.ok && url.pathname === '/') {
             const copy = response.clone();
             void caches.open(CACHE).then((cache) => cache.put('/', copy));

@@ -43,7 +43,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, tol = 1e-9): void
 };
 const r3 = (): [number, number, number] => [rng() * 5, rng() * 5, rng() * 5];
 
-/** 两边同一参数下比较点、等距点、弧长、切线（3D 曲线再比 Frenet 标架）。 */
+/** Compare point, equidistant samples, length, tangent at same t (Frenet on 3D). */
 function compareCurve<V extends CurveVector<V>>(ours: Curve<V>, ref: any, is3d: boolean): void {
   near(flat(ours.getPoints(17) as any), flat(ref.getPoints(17)));
   near(flat(ours.getSpacedPoints(23) as any), flat(ref.getSpacedPoints(23)));
@@ -259,7 +259,7 @@ describe('curves parity with three r180', () => {
         holes.map((h) => toV(T.Vector2, h)),
       ),
     );
-    // 超过 80 个点走 z-order 哈希分支；外轮廓是起伏的星形，带一个圆洞
+    // >80 points uses z-order hash; wavy star outline with one circular hole
     const star = Array.from({ length: 120 }, (_, i) => {
       const a = (i / 120) * Math.PI * 2;
       const r = 5 + (i % 2 ? 1.5 : 0) + rng() * 0.3;
@@ -273,7 +273,7 @@ describe('curves parity with three r180', () => {
     expect(ShapeUtils.triangulateShape(toV(Vector2, dupEnd), [toV(Vector2, circle)])).toEqual(
       T.ShapeUtils.triangulateShape(toV(T.Vector2, dupEnd), [toV(T.Vector2, circle)]),
     );
-    // 自交（蝴蝶结）走 cureLocalIntersections / splitEarcut
+    // Self-intersecting (bowtie) uses cureLocalIntersections / splitEarcut
     const bow = [
       [0, 0],
       [4, 4],

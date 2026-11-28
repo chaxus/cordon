@@ -1,6 +1,6 @@
 
 fn shape(h: f32) -> f32 { return 0.30 + 0.70 * exp(-max(h, 0.0) / 5.5); }
-// 贴地流动港雾扰动：近地（y < 4 m）叠加双频风向飘动，高空自然归 1，避免遮挡天际线
+// Low-flow harbor mist wisp: near ground (y < 4 m) dual-frequency wind drift; fades to 1 aloft so skyline stays clear
 fn mistWisp(p: vec3f, t: f32) -> f32 {
   let low = exp(-max(p.y, 0.0) * 0.26);
   let q1 = p.xz * 0.065 + vec2f(t * 0.14, t * 0.08);

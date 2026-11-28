@@ -1,6 +1,6 @@
 /**
- * 提取那一侧读取的场景对象形状（shim 的 BufferGeometry / BufferAttribute / Texture 的鸭子类型）。
- * 渲染器（gpu/）不读这些对象，只收 render/resources.ts 与 extract.ts 从它们算出的数据。
+ * Scene object shapes read on the extract side (duck types for shim BufferGeometry / BufferAttribute / Texture).
+ * Renderer (gpu/) does not read these—only data from resources.ts and extract.ts.
  */
 
 export type AttrLike = {
@@ -18,9 +18,9 @@ export type AttrLike = {
 export type GeometryLike = {
   attributes: Record<string, AttrLike | undefined>;
   index: AttrLike | null;
-  /** InstancedBufferGeometry：画几份（默认 Infinity = 按实例属性的长度）。 */
+  /** InstancedBufferGeometry: instance count (default Infinity = length of instanced attrs). */
   instanceCount?: number;
-  /** three 的手设包围球（顶点着色器会移动顶点的网格用它），有就优先。 */
+  /** Hand-set bounding sphere (skinned / displaced meshes); preferred when present. */
   boundingSphere?: { center: { x: number; y: number; z: number }; radius: number } | null;
 };
 
@@ -39,7 +39,7 @@ export type TextureLike = {
   rotation?: number;
 };
 
-/** three Texture.updateMatrix(setUvTransform)：uv' = M · (uv, 1)，原地写出 6 个 float（零分配）。 */
+/** three Texture.updateMatrix (setUvTransform): uv' = M·(uv,1); writes 6 floats in place (no alloc). */
 export const writeUvTransformRows = (
   tex: TextureLike | null | undefined,
   out: [number, number, number, number, number, number],
@@ -71,7 +71,7 @@ export const writeUvTransformRows = (
   return out;
 };
 
-/** three Texture.updateMatrix(setUvTransform)：uv' = M · (uv, 1)，按两行写出（6 个 float）。 */
+/** three Texture.updateMatrix (setUvTransform): uv' = M·(uv,1); returns 6 floats as two rows. */
 export const uvTransformRows = (
   tex: TextureLike | null | undefined,
 ): [number, number, number, number, number, number] =>

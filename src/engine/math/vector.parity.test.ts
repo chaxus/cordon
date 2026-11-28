@@ -6,7 +6,7 @@ import { Color, Euler, Matrix4, Quaternion, Vector3 } from './vector';
 const ORDERS = ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY'] as const;
 const TOL = 1e-5;
 
-// 固定种子，失败时可复现
+// Fixed seed for reproducible failures
 const rng = (() => {
   let s = 0x2f6b9a1d;
   return (): number => {
@@ -30,7 +30,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, tol = TOL): void 
 };
 const q4 = (q: { x: number; y: number; z: number; w: number }): number[] => [q.x, q.y, q.z, q.w];
 const v3 = (v: { x: number; y: number; z: number }): number[] => [v.x, v.y, v.z];
-// 同一个旋转的 q 与 -q 等价：比较前统一 w ≥ 0
+// q and -q are same rotation: canonicalize w ≥ 0 before compare
 const canon = (q: number[]): number[] => ((q[3] ?? 0) < 0 ? q.map((v) => -v) : q);
 const randMatrix = (): { ours: Matrix4; ref: any } => {
   const arr = Array.from({ length: 16 }, () => rng() * 3);

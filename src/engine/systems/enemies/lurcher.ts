@@ -1,7 +1,7 @@
 /**
- * 扑击机（Lurcher）本体：组装骨骼与材质、生命周期（出生/退场/受伤/击杀/残骸倒地与下沉）、
- * 球体与胶囊体命中判定、步态落地反馈、机身弹簧姿态与四足 IK、武器开火、信标/镜头/冒烟/伺服声表现。
- * 决策在 `./lurcher-brain.ts`，运动在 `./lurcher-motion.ts`，步态与 IK 在 `./lurcher-gait.ts`。
+ * lurcher (Lurcher) body: composition of bones and materials, life cycle (birth/release/injury/kill/wrecking/downside);
+ * Sphere and capsule impact assessment, step-down feedback, fuselage/45 and IK, weapons firing, beacons/gaps/smoking/serving performance.
+ * Decision-making in `./lurcher-brain.ts ' , motion in `./lurcher-motion.ts ' , step with IK in `./lurcher-gait.ts ' .
  */
 import { Bone, Mesh, PlaneGeometry, Vector3 } from '../../three/binds';
 import { GameEvents } from '../../core/events';
@@ -44,12 +44,12 @@ const scratchClosest = new Vector3();
 const scratchLegPose = { abd: 0, hip: 0, knee: 0, reach: 0 };
 
 /**
- * 扑击机的可调数值副本：boot.ts 每局开始按这一局的预警表改 telegraph，
- * 决策层每次亮预警都从这里读。
+ * Lurcher's recalcitrant copy: Boot.ts began to adapt the bureau's early warning form to the telegraph, which was used by the bureau.
+ * This is During every flash warning at the decision-making level.
  */
 export const lurcherStats: LurcherStats = { ...LURCHER };
 
-/** 一维阻尼弹簧积分器。 */
+/** A veh Agencies spring scorer.*/
 export function springDamp(
   spring: Spring1,
   target: number,
@@ -62,7 +62,7 @@ export function springDamp(
   return spring.x;
 }
 
-/** 射线与球体求交，若比当前 hit.dist 更近则写入 hit。 */
+/** , write hit more closely than the current hit.dist.*/
 export function raySphereHit(
   origin: Vector3,
   dir: Vector3,
@@ -88,7 +88,7 @@ export function raySphereHit(
   return true;
 }
 
-/** 射线与胶囊体（线段 + 半径）求交，近似取线段上距射线最近点的球体求交。 */
+/** The rays cross the capsule (line + radius) and are similar to the ball at the nearest point of the upper range of the line.*/
 export function rayCapsuleHit(
   origin: Vector3,
   dir: Vector3,
@@ -121,7 +121,7 @@ export function createLurcher(
   const rng = host.rng;
 
   const lensMat = materials.lensBase.clone();
-  // 每只一份发光条材质，精英染成紫色
+  // Each luminous material, the elite dyes purple. Colour
   const glowMat = materials.glow.clone();
   const rig = attachRig(
     build,
@@ -317,7 +317,7 @@ export function createLurcher(
     lurcherStats,
   );
 
-  // 每帧交给步态的机身运动和地面高度：复用同一个对象，不每帧新建
+  // Body motion and surface height per frame given to step: repeat the same object and not create it every frame
   const gaitMotion = { x: 0, y: 0, z: 0, yaw: 0, velX: 0, velZ: 0, yawRate: 0 };
   const groundHeight = (x: number, z: number, hint: number) =>
     game.physics.groundHeight(x, z, hint);
@@ -330,7 +330,7 @@ export function createLurcher(
     part: string,
   ): boolean {
     if (!lurcher.alive) return false;
-    // 装甲：打身体伤害减半，打弱点不减
+    // Armoured: reducing physical injury by half, vulnerability
     if (lurcher.elite === 'armored' && part !== 'weak') {
       amount *= ARMOR_LURCHER;
     }
@@ -491,11 +491,11 @@ export function createLurcher(
   }
 
   function update(dt: number): void {
-    // EMP：定住的这几秒什么都不做（不走、不转、不开火），像断了电
+    // EP: For the last few seconds, nothing is done.
     if (lurcher.alive && lurcher.stunT > 0) {
       lurcher.stunT = Math.max(0, lurcher.stunT - dt);
       lurcher.speed = 0;
-      // 让出攻击名额、丢掉正在蓄的攻击或扑击；眼睛灭掉、伺服声停住，看得出断了电
+      // We're gonna get out of the way, throw out what we're trying to do or Elaboration. We're gonna get out of the way.
       host.releaseToken(lurcher);
       lurcher.lurcherPhase = 'move';
       lurcher.esT = 0;
@@ -603,9 +603,9 @@ export function createLurcher(
     const tracerLength = hitPlayer ? lurcher.muzzle.distanceTo(scratchTarget) : (hit?.dist ?? 90);
     scratchTracerEnd.copy(lurcher.muzzle).addScaledVector(scratchDir, tracerLength);
 
-    // 扑击机的炮弹口径大、每发都是曳光（玩家要看得出它从哪里打过来）
+    // Luc MANAGEMENT'S LARCHER'S LAUGHTER'S Efficient.
     callDefined(game.fx, 'tracer', lurcher.muzzle, scratchTracerEnd, { width: 1.5, tracer: true });
-    // 枪口焰自己会亮一盏灯（systems/fx.ts 的 MUZZLE_LIGHT）
+    // The gun will light itself a lamp.
     callDefined(game.fx, 'muzzleFlash', lurcher.muzzle, scratchDir, { scale: 0.9 });
     game.events.emit(GameEvents.EnemyFire, {
       enemy: lurcher,
@@ -617,9 +617,9 @@ export function createLurcher(
     lurcher.sY.v -= 0.25;
   }
 
-  /** 走路：推进步态（enemies/lurcher-gait.ts），每组对角腿落地响一声。 */
+  /** Walking: Propulsive step (enemies/lurcher-gait.ts) with each pair of horny legs slamming.*/
   function stepFeet(dt: number): void {
-    // 迅捷的扑击机实际走得快 speedMul 倍，落脚点要按实际速度预测，不然脚跟不上身体
+    // The quick lurcher actually travels fast, so it's double the speed of the drop point.
     gaitMotion.x = lurcher.pos.x;
     gaitMotion.y = lurcher.pos.y;
     gaitMotion.z = lurcher.pos.z;
@@ -629,7 +629,7 @@ export function createLurcher(
     gaitMotion.yawRate = lurcher.yawRate;
 
     const landed = stepGait(lurcher.gait, feet, gaitMotion, LURCHER_DIMS, groundHeight, dt);
-    // 左前（0）和右前（1）各带一组对角腿：一组落地报一次脚步，机身往下沉一点
+    // Left front (0 Examination) and right front Concerns leg: Figured one foot down and the fuselage down.
     for (let leg = 0; leg < 2; leg += 1) {
       if (landed & (1 << leg)) {
         lurcher.sY.v -= 0.08 + lurcher.speed * lurcher.speedMul * 0.02;
@@ -644,8 +644,8 @@ export function createLurcher(
   }
 
   /**
-   * 摆姿势：机身贴着四只脚拟合的平面（enemies/lurcher-gait.ts 的 supportAttitude），加上加减速的点头、转弯的侧倾、
-   * 小跑的上下颠，都过弹簧；炮塔、头、天线；最后四条腿用 IK 够到脚。死了的姿势由 updateCorpse 给目标。
+   * Position Meeting: Airframes Takes 4 feet deals ( CRC/Lurcher-gait.ts) plus speed reduction nodes, turn sides,
+   * Up and down in the run, through springs; turret Agreed, head, antenna; last four legs reached feet with IK. Dead position by updatecorpse to target.
    */
   function updatePose(dt: number): void {
     const accel = dt > 0 ? (lurcher.speed - lurcher.prevSpeed) / dt : 0;
@@ -691,8 +691,8 @@ export function createLurcher(
   }
 
   /**
-   * 四条腿够到脚：把脚的世界位置换到机身骨骼的坐标里（先去掉朝向，再去掉机身的平移、俯仰、横滚，和 rig 里
-   * body 骨骼的变换次序相反），减去髋外展关节的位置，交给 solveLeg。小腿末端落在离地 0.6 个脚球半径处。
+   * Four legs to the foot: switch the world position of the foot to the coordinates of the bones of the fuselage.
+   * Body skeletal transformation in the opposite order) Permits the location of the hip outreach joint to Authorized Leg. The end of the calf landed at 0.6 football radius from the ground.
    */
   function poseLegs(bodyX: number, bodyY: number, pitch: number, roll: number): void {
     const cy = Math.cos(lurcher.yaw);
@@ -735,7 +735,7 @@ export function createLurcher(
 
   function kill(_impulse: { x: number; z: number } | null): void {
     lurcher.alive = false;
-    // 易爆：死的时候炸一下
+    // Explosive: Blow up when you die.
     if (lurcher.elite === 'volatile') {
       callDefined(game.fx, 'explosion', lurcher.pos, 1.1);
       game.combat?.explode?.(lurcher.pos, VOLATILE_RADIUS, VOLATILE_DAMAGE, 'enemy');
@@ -755,7 +755,7 @@ export function createLurcher(
     const sinYaw = Math.sin(lurcher.yaw);
     for (let i = 0; i < 4; i += 1) {
       const foot = readDefined(feet[i]);
-      // 摆在半空的脚掉回地上
+      // Half-empty feet fall back on the ground.
       if (lurcher.gait.swinging[i]) {
         foot.p.y = lurcher.pos.y;
       }
