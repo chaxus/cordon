@@ -92,7 +92,7 @@ Order: finish half-wired features, then systems that make this map replayable, d
     - Deepen rifle before second gun: 2–3 mods (underbarrel grenade, AP, suppressor affecting alarm);
     - One throwable: EMP vs drones.
 
-    **Progress**: three mods **done** ([rifle-mods](design-notes.md)); EMP **done** ([emp](design-notes.md)).
+    **Progress**: three mods **done** ([rifle-mods](design-notes.md)); EMP **done** ([emp](design-notes.md)); multi-weapon viewmodel, 2-bone arm IK, and reload animation architecture planned in [viewmodel-and-animation-plan.md](viewmodel-and-animation-plan.md).
 
 ### Phase 4: Mission structure and maps
 
