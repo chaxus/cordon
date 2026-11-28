@@ -66,7 +66,10 @@ onLocaleChange(() => {
   paintBootCopy();
 });
 
-const enginePromise: Promise<unknown> = Promise.allSettled([import('./engine')]);
+const enginePromise: Promise<unknown> = import('./engine').catch((error: unknown) => {
+  chrome.showBootError(error);
+  return undefined;
+});
 
 // 第二次进入走缓存（scripts/sw-template.js）；开发模式不注册，免得缓存住改动
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
