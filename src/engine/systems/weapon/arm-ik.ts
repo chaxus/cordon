@@ -25,6 +25,9 @@ export interface ArmIkOutput {
   elbow: Vector3;
   wrist: Vector3;
   upperQuat: Quaternion;
+  /** Forearm orientation aligned with the elbow bend plane (0% wrist twist). */
+  forearmUntwistedQuat: Quaternion;
+  /** Forearm orientation blended toward wrist pronation/supination hint. */
   lowerQuat: Quaternion;
   upperScaleY: number;
   lowerScaleY: number;
@@ -35,6 +38,7 @@ export const createArmIkOutput = (): ArmIkOutput => ({
   elbow: new Vector3(),
   wrist: new Vector3(),
   upperQuat: new Quaternion(),
+  forearmUntwistedQuat: new Quaternion(),
   lowerQuat: new Quaternion(),
   upperScaleY: 1,
   lowerScaleY: 1,
@@ -149,6 +153,7 @@ export function solveArmIk(
   } else {
     _yAxis.copy(_dir);
   }
+  orientSegmentY(_yAxis, _bendDir, out.forearmUntwistedQuat);
   const tw = cfg.twistWeight ?? 0.5;
   if (wristUpHint && tw > 0) {
     _wristHint
@@ -157,7 +162,7 @@ export function solveArmIk(
       .addScaledVector(wristUpHint, tw);
     orientSegmentY(_yAxis, _wristHint, out.lowerQuat);
   } else {
-    orientSegmentY(_yAxis, _bendDir, out.lowerQuat);
+    out.lowerQuat.copy(out.forearmUntwistedQuat);
   }
   out.lowerScaleY = actualLower / L2;
 

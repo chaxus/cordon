@@ -116,13 +116,27 @@ export interface PlayerApi extends EngineModule {
 
 /** Typed edge for the equipped viewmodel weapon. */
 export interface WeaponApi extends EngineModule {
+  id?: string;
+  slot?: number;
+  weaponClass?: string;
+  reloadStyle?: string;
   ammo?: number;
   magSize?: number;
   reserve?: number;
+  maxReserve?: number;
   state?: string;
   ads?: number;
   spread?: number;
   root?: unknown;
+  slots?: readonly {
+    id: string;
+    slot: number;
+    shortName: string;
+    ammo: number;
+    reserve: number;
+    active: boolean;
+  }[];
+  selectWeapon?: (idOrSlot: string | number, instant?: boolean) => boolean;
   update?: (dt?: number) => void;
   reset?: () => void;
   setVisible?: (visible: boolean) => void;

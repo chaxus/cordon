@@ -78,7 +78,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.compassW': 'OESTE',
   'ui.contactWarn': 'Contato — {dir}',
   'ui.controls': 'Controles',
-  'ui.controlsNote': 'Se o navegador não capturar o mouse, segure um botão e arraste para olhar (esquerdo também atira, direito também mira). Setas ou <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> viram, <kbd>Enter</kbd> atira.',
+  'ui.controlsNote':
+    'Se o navegador não capturar o mouse, segure um botão e arraste para olhar (esquerdo também atira, direito também mira). Setas ou <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> viram, <kbd>Enter</kbd> atira.',
   'ui.crouch': 'Agachar',
   'ui.crouchKeys': 'C ou Ctrl',
   'ui.cutHoldE': 'Segure E',
@@ -113,11 +114,13 @@ const catalog: Record<MessageKey, string> = {
   'ui.fireAuto': 'AUTO',
   'ui.fireLmb': 'Botão esquerdo',
   'ui.fireMode': 'Modo de tiro',
+  'ui.firePump': 'PUMP',
   'ui.fireSemi': 'SEMI',
   'ui.fov': 'Campo de visão',
   'ui.fsUnavailable': 'Tela cheia indisponível aqui',
   'ui.gamepad': 'Controle',
-  'ui.gamepadNote': 'Analógicos andam e olham · RT atira · LT mira · A pula · B agacha · X recarrega · Y usa · L3 corre · Start pausa.',
+  'ui.gamepadNote':
+    'Analógicos andam e olham · RT atira · LT mira · A pula · B agacha · X recarrega · Y usa · L3 corre · Start pausa.',
   'ui.gear.ap_rounds': 'Munição AP',
   'ui.gear.extra_mag': 'Carregador extra',
   'ui.gear.launcher': 'Lançador sob o cano',
@@ -130,11 +133,12 @@ const catalog: Record<MessageKey, string> = {
   'ui.gearDesc.med_pouch': '+20 de vida máxima',
   'ui.gearDesc.steady_grip': '15% menos espalhamento',
   'ui.gearDesc.suppressor': 'Tiros deixam de chamar inimigos distantes; 10% menos dano',
-  'ui.gpuLost': 'O dispositivo gráfico parou de responder ({reason}). Recarregue a página para continuar.',
+  'ui.gpuLost':
+    'O dispositivo gráfico parou de responder ({reason}). Recarregue a página para continuar.',
   'ui.gradeDamage': 'Dano',
   'ui.gradeStealth': 'Furtividade',
   'ui.graphics': 'Qualidade gráfica',
-  'ui.hauledOut': 'Puxado para fora d\'água',
+  'ui.hauledOut': "Puxado para fora d'água",
   'ui.highContrast': 'HUD de alto contraste',
   'ui.holdLabel': 'Segurar',
   'ui.holdLabel.railyard': 'Painel do portão',
@@ -163,7 +167,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.loadoutNote': 'Equipamento não vale na corrida diária.',
   'ui.locNote': 'REGISTRO DE MARÉ 05:31 — lancha parada na escada 2. Tripulação sem resposta.',
   'ui.locNote.office': 'LIVRO DE VISITAS — último registro 22:14. Sem assinatura.',
-  'ui.locNote.railyard': 'DIÁRIO DE TURNO 19:02 — último trem parado no sinal. Equipe mandada pra casa.',
+  'ui.locNote.railyard':
+    'DIÁRIO DE TURNO 19:02 — último trem parado no sinal. Equipe mandada pra casa.',
   'ui.locSub': 'Contract 0417 — sozinho, sem reforço',
   'ui.locTitle': 'Bacia Norte · Cais 9 · 05:42',
   'ui.locTitle.office': 'Bacia Norte · Escritório do porto · 05:10',
@@ -179,7 +184,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mastSpotted': 'O holofote te pegou',
   'ui.melee': 'Corpo a corpo',
   'ui.modeClick': 'Clique na vista para capturar o mouse',
-  'ui.modeDrag': 'Captura do mouse indisponível — mova o mouse para olhar, deixe na beira da tela para continuar virando · clique atira · setas ou IJKL também viram',
+  'ui.modeDrag':
+    'Captura do mouse indisponível — mova o mouse para olhar, deixe na beira da tela para continuar virando · clique atira · setas ou IJKL também viram',
   'ui.modeLocked': 'Mouse capturado — Esc libera',
   'ui.modeTouch': 'Controles por toque ativos',
   'ui.move': 'Mover',
@@ -191,7 +197,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mutations': 'Mutações',
   'ui.newChallenges': 'Desafios concluídos',
   'ui.newRecord': 'Novo recorde',
-  'ui.note': 'Cada superfície, máquina e som é gerado no seu navegador. Nenhum arquivo de imagem, modelo ou áudio é baixado.',
+  'ui.note':
+    'Cada superfície, máquina e som é gerado no seu navegador. Nenhum arquivo de imagem, modelo ou áudio é baixado.',
   'ui.objBoat': 'Chegue à lancha',
   'ui.objBoat.berth4': 'Alcance a lancha antes que zarpe',
   'ui.objBoat.railyard': 'Passe pelo portão',
@@ -216,12 +223,15 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Operação em espera',
   'ui.pickup.ammo': '+{amount} cartuchos',
   'ui.pickup.med': '+{amount} vida',
-  'ui.premise': 'Dentro do cordão, as máquinas ainda cumprem a última ordem que receberam. Ache um caminho.',
+  'ui.premise':
+    'Dentro do cordão, as máquinas ainda cumprem a última ordem que receberam. Ache um caminho.',
   'ui.pressureCalm': 'Calmo',
   'ui.pressureHot': 'Intenso',
   'ui.pressureStandard': 'Padrão',
-  'ui.qnoteAuto': 'A qualidade foi escolhida para este aparelho ({quality}). Baixe se o FPS sofrer.',
-  'ui.qnoteManual': 'Mudanças de qualidade valem na hora; sombras e reflexos podem demorar um pouco a remontar.',
+  'ui.qnoteAuto':
+    'A qualidade foi escolhida para este aparelho ({quality}). Baixe se o FPS sofrer.',
+  'ui.qnoteManual':
+    'Mudanças de qualidade valem na hora; sombras e reflexos podem demorar um pouco a remontar.',
   'ui.qualityDefault': 'Padrão',
   'ui.qualityHigh': 'Alta',
   'ui.qualityLow': 'Baixa',
@@ -241,13 +251,19 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioCut1': 'Duas. Agora vêm mais duro.',
   'ui.radioDone': 'Você saiu. Contrato cumprido.',
   'ui.radioHold': 'Segura a posição.',
-  'ui.radioHold.railyard': 'Cartão leu. O portão precisa de quarenta segundos pra subir — fica no painel.',
-  'ui.radioIntro': 'Último trecho. Três balizas ainda chamam as máquinas pro píer. Mata elas, depois a lancha.',
-  'ui.radioIntro.berth4': 'Reta final. Um mastro no extremo norte ainda dá ordens pra eles. Corta a energia — o galpão, as pilhas — e derruba ele.',
-  'ui.radioIntro.office': 'O bloco do escritório. Três balizas — último andar do alto, os escritórios do oeste, a garagem. Alguém deixou as luzes acesas.',
-  'ui.radioIntro.railyard': 'Você entrou. No despacho — o cartão do portão ainda deve estar no armário. Ninguém voltou pra pegar.',
+  'ui.radioHold.railyard':
+    'Cartão leu. O portão precisa de quarenta segundos pra subir — fica no painel.',
+  'ui.radioIntro':
+    'Último trecho. Três balizas ainda chamam as máquinas pro píer. Mata elas, depois a lancha.',
+  'ui.radioIntro.berth4':
+    'Reta final. Um mastro no extremo norte ainda dá ordens pra eles. Corta a energia — o galpão, as pilhas — e derruba ele.',
+  'ui.radioIntro.office':
+    'O bloco do escritório. Três balizas — último andar do alto, os escritórios do oeste, a garagem. Alguém deixou as luzes acesas.',
+  'ui.radioIntro.railyard':
+    'Você entrou. No despacho — o cartão do portão ainda deve estar no armário. Ninguém voltou pra pegar.',
   'ui.radioLow': 'Você tá bem ferido. Esconde atrás de aço e respira.',
-  'ui.radioMast': 'Os dois alimentadores fora. O mastro tá abrindo — três núcleos, extremo norte. Fica fora da luz dele.',
+  'ui.radioMast':
+    'Os dois alimentadores fora. O mastro tá abrindo — três núcleos, extremo norte. Fica fora da luz dele.',
   'ui.radioVoice': 'Voz do rádio',
   'ui.rating': 'Nota',
   'ui.ratingClean': 'Limpo',

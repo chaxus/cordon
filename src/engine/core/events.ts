@@ -29,6 +29,8 @@ export const GameEvents = {
   WeaponMelee: 'weapon:melee',
   /** Fire mode changed: { mode: 'auto' | 'semi' }. */
   WeaponFireMode: 'weapon:fireMode',
+  /** Weapon switch holster/draw: { phase: 'holster' | 'draw', id, weaponClass }. */
+  WeaponEquip: 'weapon:equip',
   /** Launched an underbarrel grenade: { pos }. */
   WeaponLaunch: 'weapon:launch',
   /** EMP blast: { pos, spotters, lurchers } (spotters downed, lurchers stunned). */

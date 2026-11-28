@@ -1,5 +1,10 @@
 /**
- * Player viewmodel weapon factory (createWeapon).
+ * Multi-weapon player viewmodel controller (`createWeapon`).
+ *
+ * Hosts all 4 procedural firearms defined in `WEAPON_CATALOG` (`tr4`, `vx9`, `m87`, `p12`),
+ * sharing one dual-pivot framing rig, continuous 3-bone GPU-skinned arm IK, 4-pose left-hand
+ * morphing, holster/draw equip transitions, staged box/pistol reload checkpoints, and
+ * interruptible shell-by-shell tube shotgun reloads.
  */
 import {
   BufferAttribute,
@@ -34,11 +39,8 @@ import {
 } from './intent';
 import {
   rifleDetail,
-  viewmodelAimPose,
   viewmodelEulerToQuat,
-  viewmodelIdlePose,
   viewmodelRainAmountUniform,
-  viewmodelSightPose,
   viewmodelSmootherstep,
   viewmodelSplitSegment,
   viewmodelSpring,
@@ -48,11 +50,17 @@ import {
 } from './viewmodel';
 import type { GameContext } from '../../context';
 import type { BufferGeometry, EulerOrder, Material, Object3D } from 'three';
-import { buildRifleModel, MAG, RIFLE, RIFLE_MARKINGS } from './rifle-model';
-import { TR4_RIG_SPEC } from './rig-spec';
-import { createArmIkOutput, DEFAULT_ARM_IK, solveArmIk } from './arm-ik';
+import { RIFLE_MARKINGS } from './rifle-model';
 import {
-  buildArmSegment,
+  WEAPON_CATALOG,
+  type ReloadStyle,
+  type WeaponClass,
+  type WeaponDef,
+  type WeaponId,
+} from './catalog';
+import { DEFAULT_ARM_IK, solveArmIk } from './arm-ik';
+import { createSkinnedArmRig } from './skinned-arm';
+import {
   buildHand,
   SUPPORT_HAND,
   SUPPORT_MAG_HAND,
@@ -72,9 +80,20 @@ import {
   magStateAt,
   sampleKeys,
   type HandPose,
+  type ReloadPlan,
 } from './reload-anim';
 import {
+  checkpointForTime,
+  createTubeReload,
+  resolveStagedResume,
+  stepTubeReload,
+  TUBE_TIMING,
+  type ReloadCheckpoint,
+  type TubeReloadState,
+} from './reload-stage';
+import {
   burstPitchScale,
+  defaultHandfeel,
   firePitchImpulse,
   fireRecoilScale,
   fireYawImpulse,
@@ -86,15 +105,12 @@ import { log } from '../../core/log';
 import { readDefined, type ReloadAnim, type WeaponDebug, type WeaponWorld } from './types';
 import { GameEvents } from '../../core/events';
 
-/** The rotor axis (y, z on the local side of the receiver) and the angle of the pins (round the x-axis, 0 points directly above). */
 const SELECTOR_PIVOT = [-0.04, -0.047] as const;
 const SELECTOR_ANGLE: Record<'auto' | 'semi', number> = {
   auto: Math.atan2(-0.0335 - SELECTOR_PIVOT[1], -0.027 - SELECTOR_PIVOT[0]),
   semi: Math.atan2(-0.049 - SELECTOR_PIVOT[1], -0.0262 - SELECTOR_PIVOT[0]),
 };
-/** A semi-automatic line can wait as long as it lasts (secs) before a shot is fired for a long time. */
 const SEMI_QUEUE_SEC = 0.25;
-/** The shooting mode exists in localStorage, the next time you open it is the last time you choose. */
 const FIRE_MODE_KEY = 'cordon.fireMode';
 const readFireMode = (): FireMode => {
   try {
@@ -103,12 +119,11 @@ const readFireMode = (): FireMode => {
     return 'auto';
   }
 };
-/** The time and the duration of the entire action is determined by Melee. */
-const MELEE_CONTACT_SEC = 0.1,
-  MELEE_TOTAL_SEC = 0.42;
+const MELEE_CONTACT_SEC = 0.1;
+const MELEE_TOTAL_SEC = 0.42;
 const recoilSprings = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
 
-const geomAttr = function geomAttr(geo: BufferGeometry, name: string): BufferAttribute {
+const geomAttr = (geo: BufferGeometry, name: string): BufferAttribute => {
   const attr = geo.attributes[name];
   if (!(attr instanceof BufferAttribute)) {
     throw new Error(`missing ${name}`);
@@ -116,62 +131,98 @@ const geomAttr = function geomAttr(geo: BufferGeometry, name: string): BufferAtt
   return attr;
 };
 
-/** Change the cartridges/ the forearms of the hand holding the handle are in the direction of the camera: down, slightly left, slightly outward (not in the lens). */
 const FOREARM_HANG = new Vector3(-0.3, -0.95, -0.1);
-/** The wrists can also rise up (about 20°, rad Present). */
 const WRIST_LIFT = 0.35;
-/** Quality (kg) for reloading: full cartridge, hand, whole gun, gun crew. */
 const MASS = { mag: 0.48, hand: 0.4, rifle: 3.4, carrier: 0.32 } as const;
-/** The speed change (m/ s, converted to the mass of the gun) of the repuls Forty-Four spring. It's the only factor that's got a visual sense in it. */
 const RECOIL_FEEL = 6;
-/** The rate of impact (floor, machine gun crash) passed to the gun, while the rest was absorbed by holding hands and shoulders. */
 const HOLD_TRANSFER = 0.3;
-/** Re-entry spring of the handle: PCB frequency (radians/ seconds) and Nibi. */
 const RACK_SPRING = { omega: 90, zeta: 0.35 } as const;
+const TRACER_EVERY = 4;
+
+interface WeaponSlotSummary {
+  id: WeaponId;
+  slot: number;
+  shortName: string;
+  ammo: number;
+  reserve: number;
+  active: boolean;
+}
+
+interface BuiltWeapon {
+  readonly def: WeaponDef;
+  readonly group: Group;
+  readonly boltMesh: Mesh;
+  readonly handleMesh: Mesh;
+  readonly magGroup: Group;
+  readonly magPos: Vector3;
+  readonly roundMesh: Mesh;
+  readonly selectorLever: Group | null;
+  readonly triggerHandPos: Vector3;
+  readonly triggerHandQuat: Quaternion;
+  readonly supportRestPose: HandPose;
+  readonly magInHandPos: Vector3;
+  readonly magInHandQuat: Quaternion;
+  readonly pouchRifle: Vector3;
+  readonly reloadPlans: { tactical: ReloadPlan; empty: ReloadPlan } | null;
+  readonly tris: number;
+  ammo: number;
+  reserve: number;
+  fireMode: FireMode;
+  boltLocked: boolean;
+  checkpoint: ReloadCheckpoint;
+}
+
+interface EquipAnim {
+  phase: 'holster' | 'draw';
+  t: number;
+  dur: number;
+  targetIndex: number;
+}
 
 export async function createWeapon(raw: GameContext) {
   const ctx = raw as unknown as WeaponWorld;
-  const rigSpec = TR4_RIG_SPEC;
   const root = new Group();
   root.name = 'viewmodel-rifle';
   // Dual-pivot hierarchy: `root` holds base framing & reload counter-motion; `pivotGroup` rotates
-  // around the shoulder/grip fulcrum (`rigSpec.pivot`) for recoil, sway, ADS cant, sprint, and bob.
+  // around the active weapon's shoulder/grip fulcrum (`rig.pivot`) for procedural feel.
   const pivotGroup = new Group();
   pivotGroup.name = 'viewmodel-pivot';
-  pivotGroup.position.set(rigSpec.pivot[0], rigSpec.pivot[1], rigSpec.pivot[2]);
   const weaponBody = new Group();
   weaponBody.name = 'viewmodel-body';
-  weaponBody.position.set(-rigSpec.pivot[0], -rigSpec.pivot[1], -rigSpec.pivot[2]);
   pivotGroup.add(weaponBody);
   root.add(pivotGroup);
-  const skinColors = buildRifleModel(),
-    matScale: Record<string, number> = {
-      anodized_black: 2,
-      gunmetal: 2,
-      brass: 4,
-      glove_fabric: 3,
-      rubber: 4,
-    },
-    getMat = (materialName: string) =>
-      ctx.mats.get(materialName, {
-        triplanar: true,
-        vertexColors: true,
-        scale: matScale[materialName] ?? 1,
-      }),
-    makeMesh = (geometry: BufferGeometry, material: Material) => {
-      const mesh = new Mesh(geometry, material);
-      return (
-        (mesh.castShadow = false), (mesh.receiveShadow = true), (mesh.frustumCulled = false), mesh
-      );
-    },
-    matAnodised = new MeshStandardMaterial({
-      color: new Color(0.045, 0.048, 0.055),
-      roughness: 0.4,
-      metalness: 0.45,
+
+  const matScale: Record<string, number> = {
+    anodized_black: 2,
+    gunmetal: 2,
+    brass: 4,
+    glove_fabric: 3,
+    rubber: 4,
+  };
+  const getMat = (materialName: string) =>
+    ctx.mats.get(materialName, {
+      triplanar: true,
       vertexColors: true,
+      scale: matScale[materialName] ?? 1,
     });
+  const makeMesh = (geometry: BufferGeometry, material: Material) => {
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    return mesh;
+  };
+
+  // Shared PBR weapon materials with procedural rifleDetail surface breakup.
+  const matAnodised = new MeshStandardMaterial({
+    color: new Color(0.045, 0.048, 0.055),
+    roughness: 0.4,
+    metalness: 0.45,
+    vertexColors: true,
+  });
   matAnodised.name = 'rifle_anodised';
   rifleDetail(matAnodised, 0);
+
   const matMatte = new MeshStandardMaterial({
     color: 16_777_215,
     roughness: 0.92,
@@ -179,6 +230,7 @@ export async function createWeapon(raw: GameContext) {
     vertexColors: true,
   });
   matMatte.name = 'rifle_matte';
+
   const matPhosphate = new MeshStandardMaterial({
     color: new Color(0.055, 0.055, 0.058),
     roughness: 0.5,
@@ -187,6 +239,7 @@ export async function createWeapon(raw: GameContext) {
   });
   matPhosphate.name = 'rifle_phosphate';
   rifleDetail(matPhosphate, 1);
+
   const matPolymer = new MeshStandardMaterial({
     color: new Color(0.04, 0.041, 0.043),
     roughness: 0.62,
@@ -195,70 +248,27 @@ export async function createWeapon(raw: GameContext) {
   });
   matPolymer.name = 'rifle_polymer';
   rifleDetail(matPolymer, 2);
-  const matPolymerTan = new MeshStandardMaterial({
-    color: new Color(0.105, 0.08, 0.05),
-    roughness: 0.62,
-    metalness: 0,
-    vertexColors: true,
-  });
-  matPolymerTan.name = 'rifle_polymer_tan';
-  rifleDetail(matPolymerTan, 2);
-  weaponBody.add(
-    makeMesh(skinColors.ano, matAnodised),
-    makeMesh(skinColors.gun, matPhosphate),
-    makeMesh(skinColors.poly, matPolymer),
-    makeMesh(skinColors.plain, matMatte),
-  );
-  const boltMesh = makeMesh(skinColors.bolt, matPhosphate);
-  weaponBody.add(boltMesh);
-  const handleMesh = makeMesh(skinColors.handle, matPhosphate);
-  weaponBody.add(handleMesh);
-  const magGroup = new Group(),
-    magPos = new ViewmodelTmpVecB().fromArray(RIFLE.magPos);
-  magGroup.position.copy(magPos);
-  const roundMesh = makeMesh(skinColors.round, getMat('brass'));
-  magGroup.add(makeMesh(skinColors.mag, matPolymerTan), roundMesh);
-  weaponBody.add(magGroup);
-  // Selector lever on left receiver wall (auto / semi).
-  const selectorMat = new MeshStandardMaterial({
-      color: new Color(0.16, 0.16, 0.15),
-      roughness: 0.32,
-      metalness: 0.8,
-    }),
-    selectorLever = Object.assign(new Group(), { name: 'selector' }),
-    selectorArm = makeMesh(makeBoxGeometry(0.0026, 0.011, 0.0042), selectorMat),
-    selectorHub = makeMesh(makeBoxGeometry(0.0024, 0.0068, 0.0068), selectorMat);
-  selectorLever.position.set(-0.0182, SELECTOR_PIVOT[0], SELECTOR_PIVOT[1]);
-  selectorArm.position.set(0, 0.0055, 0);
-  selectorLever.add(selectorHub, selectorArm);
-  weaponBody.add(selectorLever);
-  let handLeft: Mesh | null = null;
-  try {
-    handLeft = buildMarkings(RIFLE_MARKINGS);
-    handLeft.castShadow = false;
-    handLeft.receiveShadow = true;
-    handLeft.frustumCulled = false;
-    weaponBody.add(handLeft);
-  } catch (error: unknown) {
-    log.warn(`[weapon] markings skipped: ${String(error)}`);
-  }
-  const lens = buildReflexLens(viewmodelRainAmountUniform);
-  weaponBody.add(lens);
-  const handsRoot = buildMuzzleFlash();
-  handsRoot.position.fromArray(RIFLE.muzzle);
-  handsRoot.visible = false;
-  weaponBody.add(handsRoot);
-  const triggerHandQuat = viewmodelEulerToQuat(-0.24, 0, 0).multiply(
-      viewmodelEulerToQuat(0, 0, -Math.PI / 2),
-    ),
-    triggerPalm = buildHand(TRIGGER_HAND, TRIGGER_INDEX, false),
-    triggerHandGroup = new Group();
-  triggerHandGroup.quaternion.copy(triggerHandQuat);
-  triggerHandGroup.position
-    .fromArray(RIFLE.grip)
-    .sub(new ViewmodelTmpVecB(0.006, -0.031, -0.085).applyQuaternion(triggerHandQuat));
+
+  const matBrass = getMat('brass');
   const gloveMaterial = getMat('glove_fabric');
   const armorMaterial = getMat('rubber');
+  const selectorMat = new MeshStandardMaterial({
+    color: new Color(0.16, 0.16, 0.15),
+    roughness: 0.32,
+    metalness: 0.8,
+  });
+
+  // Shared muzzle flash repositioned to active weapon's muzzle socket on switch.
+  const handsRoot = buildMuzzleFlash();
+  handsRoot.visible = false;
+  weaponBody.add(handsRoot);
+
+  // Detached trigger hand (right) + animated trigger finger.
+  const triggerHandQuatBase = viewmodelEulerToQuat(-0.24, 0, 0).multiply(
+    viewmodelEulerToQuat(0, 0, -Math.PI / 2),
+  );
+  const triggerPalm = buildHand(TRIGGER_HAND, TRIGGER_INDEX, false);
+  const triggerHandGroup = new Group();
   triggerHandGroup.add(
     makeMesh(triggerPalm.fabric, gloveMaterial),
     makeMesh(triggerPalm.armor, armorMaterial),
@@ -272,15 +282,14 @@ export async function createWeapon(raw: GameContext) {
   const triggerFingerMesh = makeMesh(indexOpen.clone(), gloveMaterial);
   triggerHandGroup.add(triggerFingerMesh);
   weaponBody.add(triggerHandGroup);
+
   const Epos = geomAttr(indexOpen, 'position'),
     Ecurl = geomAttr(indexCurl, 'position'),
     Npos = geomAttr(indexOpen, 'normal'),
     Ncurl = geomAttr(indexCurl, 'normal');
   let lastFingerAmount = -1;
-  const setTriggerFinger = function setTriggerFinger(amount: number): void {
-    if (Math.abs(amount - lastFingerAmount) < 0.004) {
-      return;
-    }
+  const setTriggerFinger = (amount: number): void => {
+    if (Math.abs(amount - lastFingerAmount) < 0.004) return;
     lastFingerAmount = amount;
     const positions = geomAttr(triggerFingerMesh.geometry, 'position'),
       normals = geomAttr(triggerFingerMesh.geometry, 'normal'),
@@ -299,12 +308,12 @@ export async function createWeapon(raw: GameContext) {
     positions.needsUpdate = true;
     normals.needsUpdate = true;
   };
-  // Left support hand: 4 identical-topology poses (handguard rest, beer-can mag grip,
-  // open palm-heel slap, charging-handle hook) blended smoothly during reloads.
+
+  // Detached support hand (left) with 4 identical-topology morph poses.
   const supportHandQuat = viewmodelEulerToQuat(0, 0, Math.PI / 2 - 0.36).multiply(
-      viewmodelEulerToQuat(0.1, -0.08, 0),
-    ),
-    supportPalm = buildHand(SUPPORT_HAND, undefined, false),
+    viewmodelEulerToQuat(0.1, -0.08, 0),
+  );
+  const supportPalm = buildHand(SUPPORT_HAND, undefined, false),
     supportMagPalm = buildHand(SUPPORT_MAG_HAND, undefined, false),
     supportSlapPalm = buildHand(SUPPORT_SLAP_HAND, undefined, false),
     supportRackPalm = buildHand(SUPPORT_RACK_HAND, undefined, false),
@@ -313,6 +322,7 @@ export async function createWeapon(raw: GameContext) {
     supportHandGroup = new Group();
   supportHandGroup.add(supportFabricMesh, supportArmorMesh);
   weaponBody.add(supportHandGroup);
+
   const sFabOpenP = geomAttr(supportPalm.fabric, 'position'),
     sFabMagP = geomAttr(supportMagPalm.fabric, 'position'),
     sFabSlapP = geomAttr(supportSlapPalm.fabric, 'position'),
@@ -339,11 +349,7 @@ export async function createWeapon(raw: GameContext) {
   let lastSupportMag = -1,
     lastSupportSlap = -1,
     lastSupportRack = -1;
-  const setSupportHandPose = function setSupportHandPose(
-    wMag: number,
-    wSlap: number,
-    wRack: number,
-  ): void {
+  const setSupportHandPose = (wMag: number, wSlap: number, wRack: number): void => {
     let wm = saturate(wMag),
       ws = saturate(wSlap),
       wr = saturate(wRack);
@@ -426,28 +432,18 @@ export async function createWeapon(raw: GameContext) {
       sArmRackN,
     );
   };
-  // Camera-space 2-bone IK arm sleeves anchored to fixed shoulders with outward/downward elbows.
+
+  // Continuous 3-bone GPU-skinned camera-space arm sleeves shared across all weapons.
   const armsRoot = new Group();
   armsRoot.name = 'viewmodel-arms';
-  const makeArmRig = (cfg: (typeof DEFAULT_ARM_IK)['left']) => {
-    const upperGeo = buildArmSegment(cfg.upperLen, 0.052, 0.044, false);
-    const lowerGeo = buildArmSegment(cfg.lowerLen, 0.044, 0.035, true);
-    return {
-      cfg,
-      upperGeo,
-      lowerGeo,
-      upper: makeMesh(upperGeo, gloveMaterial),
-      lower: makeMesh(lowerGeo, gloveMaterial),
-      ik: createArmIkOutput(),
-    };
-  };
-  const leftArm = makeArmRig(DEFAULT_ARM_IK.left);
-  const rightArm = makeArmRig(DEFAULT_ARM_IK.right);
-  armsRoot.add(leftArm.upper, leftArm.lower, rightArm.upper, rightArm.lower);
+  const leftArm = createSkinnedArmRig(DEFAULT_ARM_IK.left, gloveMaterial);
+  const rightArm = createSkinnedArmRig(DEFAULT_ARM_IK.right, gloveMaterial);
+  armsRoot.add(leftArm.group, rightArm.group);
   armsRoot.traverse((object: Object3D): void => {
     object.layers.set(qualityScale);
   });
   ctx.camera.add(armsRoot);
+
   const _weaponToCam = new Matrix4(),
     _handToCam = new Matrix4(),
     _wristCam = new Vector3(),
@@ -455,9 +451,7 @@ export async function createWeapon(raw: GameContext) {
   const updateArmIk = (): void => {
     const showArms = root.visible && root.parent === ctx.camera;
     armsRoot.visible = showArms;
-    if (!showArms) {
-      return;
-    }
+    if (!showArms) return;
     root.updateMatrix();
     pivotGroup.updateMatrix();
     weaponBody.updateMatrix();
@@ -468,50 +462,44 @@ export async function createWeapon(raw: GameContext) {
     _wristCam.fromArray(WRIST_ANCHOR_LEFT).applyMatrix4(_handToCam);
     _wristHintCam.set(0, 1, 0).transformDirection(_handToCam);
     solveArmIk(leftArm.cfg, _wristCam, leftArm.ik, _wristHintCam);
-    leftArm.upper.position.copy(leftArm.ik.shoulder);
-    leftArm.upper.quaternion.copy(leftArm.ik.upperQuat);
-    leftArm.upper.scale.set(1, leftArm.ik.upperScaleY, 1);
-    leftArm.lower.position.copy(leftArm.ik.elbow);
-    leftArm.lower.quaternion.copy(leftArm.ik.lowerQuat);
-    leftArm.lower.scale.set(1, leftArm.ik.lowerScaleY, 1);
+    leftArm.applyIk();
 
     triggerHandGroup.updateMatrix();
     _handToCam.multiplyMatrices(_weaponToCam, triggerHandGroup.matrix);
     _wristCam.fromArray(WRIST_ANCHOR_RIGHT).applyMatrix4(_handToCam);
     _wristHintCam.set(0, 1, 0).transformDirection(_handToCam);
     solveArmIk(rightArm.cfg, _wristCam, rightArm.ik, _wristHintCam);
-    rightArm.upper.position.copy(rightArm.ik.shoulder);
-    rightArm.upper.quaternion.copy(rightArm.ik.upperQuat);
-    rightArm.upper.scale.set(1, rightArm.ik.upperScaleY, 1);
-    rightArm.lower.position.copy(rightArm.ik.elbow);
-    rightArm.lower.quaternion.copy(rightArm.ik.lowerQuat);
-    rightArm.lower.scale.set(1, rightArm.ik.lowerScaleY, 1);
+    rightArm.applyIk();
   };
-  let prevAdsLin = 0,
-    lastStepIndex = 0;
-  /** Support hand forearm point (hand local; mirrored from left, x flipped). */
+
   const supportForearm = new ViewmodelTmpVecB(
     -(SUPPORT_HAND.forearm?.[0] ?? 0),
     SUPPORT_HAND.forearm?.[1] ?? 0,
     SUPPORT_HAND.forearm?.[2] ?? 1,
   );
-  if (ctx.viewCamera) {
-    ctx.viewCamera.fov = rigSpec.viewFovHip;
-    ctx.viewCamera.updateProjectionMatrix?.();
-  }
-  const halfFov = ((ctx.viewCamera?.fov ?? rigSpec.viewFovHip) * Math.PI) / 360;
-  /**
-   * The position of the gun on the switch. With the right hand holding the handle, the gun turns around the wrists of the handle, not flat:
-   * (a) Turn around the barrel axle, turn one 152 to the point of view of the gun (e.g. opening of a magazine well);
-   * The point where you have to work (focus) below the middle line rectified below the middle line (in half a field asks for the wrist to be raised first.
-   * WRIST LIFT) at most, it is not enough to lift the whole gun up by the arm.
-   * Returns the 6 deviations in the rifle orbit, and the conversion of the camera coordinates under this position.
-   */
-  const present = (axis: Vector3, facing: number, focus: Vector3, below: number) => {
-    const p0 = new ViewmodelTmpVecB().fromArray(viewmodelIdlePose.p),
-      e0 = new Euler(...(viewmodelIdlePose.r as [number, number, number]), 'YXZ' as EulerOrder),
+  const palmGripOffset = new ViewmodelTmpVecB(0, -0.015, -0.055);
+  const handPoseAt = (
+    q: Quaternion,
+    at: readonly number[],
+    offset: Vector3 = palmGripOffset,
+  ): HandPose => ({
+    q: q.clone(),
+    p: new ViewmodelTmpVecB().fromArray(at).sub(offset.clone().applyQuaternion(q)),
+  });
+
+  // Compute camera-space presentation offset for a weapon's magwell or charging handle.
+  const presentFor = (
+    def: WeaponDef,
+    axis: Vector3,
+    facing: number,
+    focus: Vector3,
+    below: number,
+  ) => {
+    const halfFov = (def.rig.viewFovHip * Math.PI) / 360;
+    const p0 = new ViewmodelTmpVecB().fromArray(def.rig.idle.p),
+      e0 = new Euler(...(def.rig.idle.r as [number, number, number]), 'YXZ' as EulerOrder),
       q0 = new ViewmodelTmpQuat().setFromEuler(e0),
-      wrist = new ViewmodelTmpVecB().fromArray(RIFLE.grip),
+      wrist = new ViewmodelTmpVecB().fromArray(def.rig.sockets.grip),
       pivot = wrist.clone().applyQuaternion(q0).add(p0),
       barrel = new ViewmodelTmpVecB(0, 0, -1).applyQuaternion(q0),
       flat = (v: Vector3): Vector3 => v.clone().addScaledVector(barrel, -v.dot(barrel)).normalize(),
@@ -527,19 +515,14 @@ export async function createWeapon(raw: GameContext) {
         return { q, p, at: focus.clone().applyQuaternion(q).add(p) };
       },
       want = -below * Math.tan(halfFov);
-    // The higher we lift, the closer we get Possible, the closer we get to the image: two to the focus y / depth = want
     let lo = 0,
       hi = WRIST_LIFT;
     for (let k = 0; k < 30; k += 1) {
       const mid = (lo + hi) / 2,
         { at } = posed(mid);
-      if (at.y / -at.z < want) {
-        lo = mid;
-      } else {
-        hi = mid;
-      }
+      if (at.y / -at.z < want) lo = mid;
+      else hi = mid;
     }
-    // When the wrist is not high enough, the rest of the gun is carried up by the arm.
     const { q: q1, p: p1, at: atFinal } = posed(lo);
     if (atFinal.y / -atFinal.z < want) {
       p1.y += want * -atFinal.z - atFinal.y;
@@ -558,10 +541,6 @@ export async function createWeapon(raw: GameContext) {
       ],
       toRifle: (cam: Vector3): Vector3 => cam.clone().sub(p1).applyQuaternion(inv),
       toRifleDir: (cam: Vector3): Vector3 => cam.clone().applyQuaternion(inv),
-      /**
-       * When the hand is close to the eye, the front arm is behind it: turn your hand and let the Salary arm (local direction of the hand) be in the camera towards hang (lower left)
-       * Return this hand in the direction of the gun coordinates.
-       */
       hang: (q: Quaternion, forearm: Vector3, hang: Vector3): Quaternion => {
         const cam = q1.clone().multiply(q),
           now = forearm.clone().applyQuaternion(cam).normalize();
@@ -572,223 +551,545 @@ export async function createWeapon(raw: GameContext) {
       },
     };
   };
-  // Switching cartridges: The opening of the well of the magazine goes up to the vertical line of view (90°) and looks reaffirms from the side the wellhead and the whole magazine; the mid-point of the magazine is carried 25% below the middle line of the picture.
-  // Thrust: Turn the left side of the gun to 60° and look at it.
-  const showWell = present(
-      new ViewmodelTmpVecB(0, -1, 0),
+
+  // Build all 4 weapons in WEAPON_CATALOG once at startup.
+  const buildWeaponInstance = (def: WeaponDef): BuiltWeapon => {
+    const group = new Group();
+    group.name = `weapon-${def.id}`;
+    const geos = def.model.build();
+    const matMag = new MeshStandardMaterial({
+      color: new Color(def.model.magColor[0], def.model.magColor[1], def.model.magColor[2]),
+      roughness: 0.6,
+      metalness: 0.05,
+      vertexColors: true,
+    });
+    matMag.name = `weapon_mag_${def.id}`;
+    rifleDetail(matMag, 2);
+
+    group.add(
+      makeMesh(geos.ano, matAnodised),
+      makeMesh(geos.gun, matPhosphate),
+      makeMesh(geos.poly, matPolymer),
+      makeMesh(geos.plain, matMatte),
+    );
+    const boltMesh = makeMesh(geos.bolt, matPhosphate);
+    group.add(boltMesh);
+    const handleMesh = makeMesh(
+      geos.handle,
+      def.weaponClass === 'shotgun' ? matPolymer : matPhosphate,
+    );
+    group.add(handleMesh);
+
+    const magGroup = new Group();
+    const magPos = new Vector3().fromArray(def.model.magPos);
+    magGroup.position.copy(magPos);
+    const roundMesh = makeMesh(geos.round, matBrass);
+    magGroup.add(makeMesh(geos.mag, matMag), roundMesh);
+    if (def.reloadStyle === 'tube') {
+      magGroup.visible = false;
+    }
+    group.add(magGroup);
+
+    let selectorLever: Group | null = null;
+    if (def.model.hasRifleMarkings) {
+      selectorLever = Object.assign(new Group(), { name: 'selector' });
+      const selectorArm = makeMesh(makeBoxGeometry(0.0026, 0.011, 0.0042), selectorMat);
+      const selectorHub = makeMesh(makeBoxGeometry(0.0024, 0.0068, 0.0068), selectorMat);
+      selectorLever.position.set(-0.0182, SELECTOR_PIVOT[0], SELECTOR_PIVOT[1]);
+      selectorArm.position.set(0, 0.0055, 0);
+      selectorLever.add(selectorHub, selectorArm);
+      group.add(selectorLever);
+      try {
+        const markings = buildMarkings(RIFLE_MARKINGS);
+        markings.castShadow = false;
+        markings.receiveShadow = true;
+        markings.frustumCulled = false;
+        group.add(markings);
+      } catch (error: unknown) {
+        log.warn(`[weapon] markings skipped: ${String(error)}`);
+      }
+    }
+
+    if (def.model.reflex) {
+      const lens = buildReflexLens(
+        viewmodelRainAmountUniform,
+        def.model.reflex.window,
+        def.model.sightY,
+        def.model.reflex.lensZ,
+      );
+      group.add(lens);
+    }
+
+    const triggerHandQuat = triggerHandQuatBase.clone();
+    const triggerHandPos = new Vector3()
+      .fromArray(def.rig.sockets.grip)
+      .sub(new Vector3(0.006, -0.031, -0.085).applyQuaternion(triggerHandQuat));
+
+    const supportRestPose = handPoseAt(supportHandQuat, def.rig.sockets.foregrip);
+    const halfFov = (def.rig.viewFovHip * Math.PI) / 360;
+    const pouchCam = new Vector3(-0.08, -(Math.tan(halfFov) * 0.25 + 0.2), -0.25);
+
+    const showWell = presentFor(
+      def,
+      new Vector3(0, -1, 0),
       Math.PI / 2,
-      new ViewmodelTmpVecB(magPos.x, magPos.y - MAG.len / 2, magPos.z),
-      0.25,
-    ),
-    showLeft = present(
-      new ViewmodelTmpVecB(-1, 0, 0),
-      Math.PI / 3,
-      new ViewmodelTmpVecB().fromArray(RIFLE.handlePos),
+      new Vector3(magPos.x, magPos.y - def.model.magLen / 2, magPos.z),
       0.25,
     );
-  /** Wallet position outside the image (camera coordinates): At a depth Keeping 0.25 m from the eye, 20 c 6,000 cm below the image, a little left. */
-  const pouchInView = (): Vector3 => {
-    const depth = 0.25;
-    return new ViewmodelTmpVecB(-0.08, -(Math.tan(halfFov) * depth + 0.2), -depth);
-  };
-  const palmGripOffset = new ViewmodelTmpVecB(0, -0.015, -0.055),
-    /** Hand position: heading towards q, the point of infset falls on the att of the gun. */
-    handPoseAt = (
-      q: Quaternion,
-      at: readonly number[],
-      offset: Vector3 = palmGripOffset,
-    ): HandPose => ({
-      q: q.clone(),
-      p: new ViewmodelTmpVecB().fromArray(at).sub(offset.clone().applyQuaternion(q)),
-    }),
-    supportRestPose = handPoseAt(supportHandQuat, rigSpec.sockets.foregrip),
-    // Beer-Can Grip: the palms close to the lower part of the cartridge, the left side of the wall, and the four fingers close to the front ridge and the right side along the cartridge.
-    // The thumbs are pressurized upwards along the vertical axis of the magazine, avoiding both the wellhead and the right hand trigger.
-    magGripPose = ((): HandPose => {
-      const lowerOffset = 0.082,
-        magCenterY = magPos.y - MAG.upper - lowerOffset * Math.cos(MAG.rake),
-        magCenterZ = magPos.z - lowerOffset * Math.sin(MAG.rake),
-        q = viewmodelEulerToQuat(MAG.rake, 0, 0)
-          .multiply(viewmodelEulerToQuat(0, 0, Math.PI / 2))
-          .multiply(viewmodelEulerToQuat(0.16, -0.1, -0.14));
-      return handPoseAt(q, [-MAG.half - 0.005, magCenterY, magCenterZ + 0.008]);
-    })(),
-    // Thrust the handle: pull it up from the bottom left.
-    handlePose = handPoseAt(
+    const showLeft = presentFor(
+      def,
+      new Vector3(-1, 0, 0),
+      Math.PI / 3,
+      new Vector3().fromArray(def.rig.sockets.chargingHandle),
+      0.25,
+    );
+    const pouchRifle = showWell.toRifle(pouchCam);
+
+    const lowerOffset = Math.min(0.082, def.model.magLen * 0.42);
+    const magCenterY = magPos.y - def.model.magUpper - lowerOffset * Math.cos(def.model.magRake);
+    const magCenterZ = magPos.z - lowerOffset * Math.sin(def.model.magRake);
+    const magQ = viewmodelEulerToQuat(def.model.magRake, 0, 0)
+      .multiply(viewmodelEulerToQuat(0, 0, Math.PI / 2))
+      .multiply(viewmodelEulerToQuat(0.16, -0.1, -0.14));
+    const magGripPose = handPoseAt(magQ, [
+      -def.model.magHalf - 0.005,
+      magCenterY,
+      magCenterZ + 0.008,
+    ]);
+    const handlePose = handPoseAt(
       showLeft.hang(
         supportHandQuat.clone().multiply(viewmodelEulerToQuat(0.45, 0, 0)),
         supportForearm,
         FOREARM_HANG,
       ),
       [
-        (RIFLE.handlePos[0] ?? 0) - 0.013,
-        (RIFLE.handlePos[1] ?? 0) - 0.006,
-        (RIFLE.handlePos[2] ?? 0) + 0.008,
+        def.rig.sockets.chargingHandle[0] - 0.013,
+        def.rig.sockets.chargingHandle[1] - 0.006,
+        def.rig.sockets.chargingHandle[2] + 0.008,
       ],
-    ),
-    // Pull the handle with the gun crew.
-    rackTravel = RIFLE.boltTravel,
-    reloadPlans = buildReloadPlans({
-      rest: supportRestPose,
-      grip: magGripPose,
-      handle: handlePose,
-      well: magPos.clone(),
-      magAxis: new ViewmodelTmpVecB(0, -1, 0),
-      magPull: MAG.upper + 0.01,
-      magRake: MAG.rake,
-      left: new ViewmodelTmpVecB(-1, 0, 0),
-      pouch: showWell.toRifle(pouchInView()),
-      rackTravel,
-      showWell: showWell.offset,
-      showLeft: showLeft.offset,
-      down: showWell.toRifleDir(new ViewmodelTmpVecB(0, -1, 0)),
-    }),
-    // Position of the cartridge relative to hand: Production relative to the moment of residence in a slot
-    magInHandQuat = magGripPose.q.clone().invert(),
-    magInHandPos = magPos.clone().sub(magGripPose.p).applyQuaternion(magInHandQuat),
-    handSample: number[] = [0, 0, 0, 0, 0, 0],
+    );
+
+    const reloadPlans =
+      def.reloadStyle === 'tube'
+        ? null
+        : buildReloadPlans({
+            rest: supportRestPose,
+            grip: magGripPose,
+            handle: handlePose,
+            well: magPos.clone(),
+            magAxis: new Vector3(0, -1, 0),
+            magPull: def.model.magUpper + 0.01,
+            magRake: def.model.magRake,
+            left: new Vector3(-1, 0, 0),
+            pouch: pouchRifle,
+            rackTravel: def.model.boltTravel,
+            showWell: showWell.offset,
+            showLeft: showLeft.offset,
+            down: showWell.toRifleDir(new Vector3(0, -1, 0)),
+          });
+
+    const magInHandQuat = magGripPose.q.clone().invert();
+    const magInHandPos = magPos.clone().sub(magGripPose.p).applyQuaternion(magInHandQuat);
+    const tris = Object.values(geos).reduce((sum, geo) => sum + viewmodelTriangleCount(geo), 0);
+
+    group.visible = false;
+    weaponBody.add(group);
+
+    return {
+      def,
+      group,
+      boltMesh,
+      handleMesh,
+      magGroup,
+      magPos,
+      roundMesh,
+      selectorLever,
+      triggerHandPos,
+      triggerHandQuat,
+      supportRestPose,
+      magInHandPos,
+      magInHandQuat,
+      pouchRifle,
+      reloadPlans,
+      tris,
+      ammo: def.ballistics.magSize,
+      reserve: def.ballistics.reserve,
+      fireMode: def.id === 'tr4' ? readFireMode() : def.defaultFireMode,
+      boltLocked: false,
+      checkpoint: 'none',
+    };
+  };
+
+  const instances: BuiltWeapon[] = WEAPON_CATALOG.map(buildWeaponInstance);
+  let activeIndex = 0;
+  let previousIndex = 1;
+  let active: BuiltWeapon = instances[0]!;
+  let equipAnim: EquipAnim | null = null;
+
+  const slotSummaries: WeaponSlotSummary[] = instances.map((inst, i) => ({
+    id: inst.def.id,
+    slot: inst.def.slot,
+    shortName: inst.def.shortName,
+    ammo: inst.ammo,
+    reserve: inst.reserve,
+    active: i === 0,
+  }));
+
+  const syncSlotSummaries = (): void => {
+    for (let i = 0; i < instances.length; i += 1) {
+      const inst = instances[i]!;
+      const s = slotSummaries[i]!;
+      s.ammo = i === activeIndex ? weapon.ammo : inst.ammo;
+      s.reserve = i === activeIndex ? weapon.reserve : inst.reserve;
+      s.active = i === activeIndex;
+    }
+  };
+
+  root.traverse((object: Object3D): void => {
+    object.layers.set(qualityScale);
+  });
+  ctx.camera.add(root);
+
+  const handSample: number[] = [0, 0, 0, 0, 0, 0],
     handTurn: number[] = [0, 0, 0],
     handPoseSample: number[] = [0, 0, 0],
     rifleOffset: number[] = [0, 0, 0, 0, 0, 0],
     sampledQuat = new ViewmodelTmpQuat(),
     dropAxis = new ViewmodelTmpVecB();
-  supportHandGroup.position.copy(supportRestPose.p);
-  supportHandGroup.quaternion.copy(supportRestPose.q);
-  root.traverse((object: Object3D): void => {
-    object.layers.set(qualityScale);
-  });
-  ctx.camera.add(root);
-  const triangleCount =
-    Object.values(skinColors).reduce((sum, geo): number => sum + viewmodelTriangleCount(geo), 0) +
+
+  const totalArmAndHandTris =
     viewmodelTriangleCount(triggerPalm.fabric) +
     viewmodelTriangleCount(indexOpen) +
     viewmodelTriangleCount(supportPalm.fabric) +
-    viewmodelTriangleCount(leftArm.upperGeo) +
-    viewmodelTriangleCount(leftArm.lowerGeo) +
-    viewmodelTriangleCount(rightArm.upperGeo) +
-    viewmodelTriangleCount(rightArm.lowerGeo) +
-    (handLeft ? viewmodelTriangleCount(handLeft.geometry) : 0) +
+    viewmodelTriangleCount(leftArm.geometry) +
+    viewmodelTriangleCount(rightArm.geometry) +
     2;
   let meshCount = 0;
   root.traverse((object: Object3D): void => {
-    if (object instanceof Mesh) {
-      meshCount += 1;
-    }
+    if (object instanceof Mesh) meshCount += 1;
   });
   armsRoot.traverse((object: Object3D): void => {
-    if (object instanceof Mesh) {
-      meshCount += 1;
-    }
+    if (object instanceof Mesh) meshCount += 1;
   });
+  const tr4Tris = Math.round(instances[0]!.tris + totalArmAndHandTris);
   log.info(
-    `[weapon] ${RIFLE.name}: ${Math.round(triangleCount)} tris, ${meshCount} meshes (flash only while firing)`,
+    `[weapon] roster (${instances.length} guns): active ${instances[0]!.def.name} (${tr4Tris} tris), ${meshCount} total viewmodel meshes`,
   );
-  const random = (() => {
-      if (ctx.rng && ctx.rng.fork) {
-        return ctx.rng.fork();
-      }
-      return Math.random;
-    })(),
-    weaponState = {
-      t: 0,
-      cooldown: 0,
-      prevFire: false,
-      dryDone: false,
-      autoReload: -1,
-      reload: null as ReloadAnim | null,
-      burst: 0,
-      lastShot: -9,
-      bloom: 0,
-      heat: 0,
-      smoke: 0,
-      smokeTick: 0,
-      adsLin: 0,
-      adsE: 0,
-      sprintT: 0,
-      bobPhase: 0,
-      bobAmt: 0,
-      finger: 0,
-      boltT: 9,
-      boltLocked: false,
-      flashT: 0,
-      flashDur: handfeel.weapon.muzzleLightDuration,
-      recPhase: 0,
-      wasGround: true,
-      lastVy: 0,
-      spreadS: handfeel.weapon.spreadHip,
-      idleT: 0,
-      inspect: -1,
-      meleeT: -1,
-      meleeHit: false,
-      meleeCd: 0,
-      meleeW: 0,
-      semiQueued: false,
-      semiQueuedAt: 0,
-      kZ: viewmodelSpring(520, 30),
-      kP: viewmodelSpring(380, 26),
-      kY: viewmodelSpring(300, 22),
-      kR: viewmodelSpring(300, 20),
-      swY: viewmodelSpring(110, 15),
-      swP: viewmodelSpring(110, 15),
-      jY: viewmodelSpring(140, 13),
-      jP: viewmodelSpring(140, 13),
-      bump: viewmodelSpring(600, 30),
-    },
-    debug: WeaponDebug = {
-      freeze: false,
-      reloadT: null,
-      empty: false,
-      flash: false,
-      noFire: false,
-    },
-    weapon = {
-      name: RIFLE.name,
-      fireMode: readFireMode(),
-      ammo: handfeel.weapon.magSize,
-      magSize: handfeel.weapon.magSize,
-      reserve: handfeel.weapon.reserve,
-      state: 'idle',
-      ads: 0,
-      spread: handfeel.weapon.spreadHip,
-      damage: handfeel.weapon.damage,
-      rpm: handfeel.weapon.rpm,
-      root: root,
-      debug: debug,
-      info: { tris: Math.round(triangleCount), meshes: meshCount },
-      update: updateWeapon,
-      reset: resetWeapon,
-      setVisible(visible: boolean): void {
-        root.visible = visible;
-        armsRoot.visible = visible && root.parent === ctx.camera;
-      },
-      muzzleWorld: muzzleWorldFn,
-      reloadNow: startReload,
-      addAmmo(amount: number): void {
-        weapon.reserve += amount;
-      },
-      setWetness(wetness: number): void {
-        viewmodelRainAmountUniform.value = Math.max(0, Math.min(1, wetness || 0));
-      },
-      snap(): void {
-        weaponState.adsLin = ctx.input.ads ? 1 : 0;
-        for (const springKey of recoilSprings) {
-          weaponState[springKey].x = 0;
-          weaponState[springKey].v = 0;
-        }
-        weaponState.sprintT = ctx.player.sprinting ? 1 : 0;
-      },
-    };
-  function resetWeapon(): void {
-    weapon.ammo = handfeel.weapon.magSize;
-    weapon.reserve = handfeel.weapon.reserve;
-    weapon.state = 'idle';
+
+  const random = ctx.rng && ctx.rng.fork ? ctx.rng.fork() : Math.random;
+  const weaponState = {
+    t: 0,
+    cooldown: 0,
+    prevFire: false,
+    dryDone: false,
+    autoReload: -1,
+    reload: null as ReloadAnim | null,
+    tubeReload: null as TubeReloadState | null,
+    burst: 0,
+    lastShot: -9,
+    bloom: 0,
+    heat: 0,
+    smoke: 0,
+    smokeTick: 0,
+    adsLin: 0,
+    adsE: 0,
+    sprintT: 0,
+    bobPhase: 0,
+    bobAmt: 0,
+    finger: 0,
+    boltT: 9,
+    boltLocked: false,
+    pumpT: 9,
+    pumpCueDone: true,
+    flashT: 0,
+    flashDur: handfeel.weapon.muzzleLightDuration,
+    recPhase: 0,
+    wasGround: true,
+    lastVy: 0,
+    spreadS: handfeel.weapon.spreadHip,
+    idleT: 0,
+    inspect: -1,
+    meleeT: -1,
+    meleeHit: false,
+    meleeCd: 0,
+    meleeW: 0,
+    semiQueued: false,
+    semiQueuedAt: 0,
+    kZ: viewmodelSpring(520, 30),
+    kP: viewmodelSpring(380, 26),
+    kY: viewmodelSpring(300, 22),
+    kR: viewmodelSpring(300, 20),
+    swY: viewmodelSpring(110, 15),
+    swP: viewmodelSpring(110, 15),
+    jY: viewmodelSpring(140, 13),
+    jP: viewmodelSpring(140, 13),
+    bump: viewmodelSpring(600, 30),
+  };
+
+  let prevAdsLin = 0;
+  let lastStepIndex = 0;
+
+  const debug: WeaponDebug = {
+    freeze: false,
+    reloadT: null,
+    empty: false,
+    flash: false,
+    noFire: false,
+    weaponId: null,
+  };
+
+  /** Cancel an in-progress reload while persisting box/pistol checkpoint progress. */
+  const cancelActiveReload = (): void => {
+    if (weaponState.reload && active.reloadPlans) {
+      const plan = weaponState.reload.empty
+        ? active.reloadPlans.empty
+        : active.reloadPlans.tactical;
+      active.checkpoint = checkpointForTime(
+        plan,
+        weaponState.reload.t,
+        weaponState.reload.empty,
+        active.checkpoint,
+      );
+      weaponState.reload = null;
+      rifleOffset.fill(0);
+      supportHandGroup.position.copy(active.supportRestPose.p);
+      supportHandGroup.quaternion.copy(active.supportRestPose.q);
+      setSupportHandPose(0, 0, 0);
+      active.magGroup.quaternion.identity();
+      active.magGroup.position.copy(active.magPos);
+      active.magGroup.visible = active.checkpoint !== 'mag_out';
+    }
+    if (weaponState.tubeReload) {
+      weaponState.tubeReload = null;
+      rifleOffset.fill(0);
+      active.magGroup.visible = false;
+      supportHandGroup.position.copy(active.supportRestPose.p);
+      supportHandGroup.quaternion.copy(active.supportRestPose.q);
+      setSupportHandPose(0, 0, 0);
+    }
+  };
+
+  const applyActiveWeaponRig = (index: number): void => {
+    // Persist outgoing weapon state
+    active.ammo = weapon.ammo;
+    active.reserve = weapon.reserve;
+    active.fireMode = weapon.fireMode;
+    active.boltLocked = weaponState.boltLocked;
+    active.group.visible = false;
+
+    if (index !== activeIndex) {
+      previousIndex = activeIndex;
+    }
+    activeIndex = index;
+    active = instances[activeIndex]!;
+    active.group.visible = true;
+
+    const rig = active.def.rig;
+    pivotGroup.position.set(rig.pivot[0], rig.pivot[1], rig.pivot[2]);
+    weaponBody.position.set(-rig.pivot[0], -rig.pivot[1], -rig.pivot[2]);
+    handsRoot.position.fromArray(rig.sockets.muzzle);
+
+    triggerHandGroup.position.copy(active.triggerHandPos);
+    triggerHandGroup.quaternion.copy(active.triggerHandQuat);
+    supportHandGroup.position.copy(active.supportRestPose.p);
+    supportHandGroup.quaternion.copy(active.supportRestPose.q);
+    setSupportHandPose(0, 0, 0);
+
+    active.boltMesh.position.z = active.boltLocked ? active.def.model.boltTravel * 0.86 : 0;
+    active.handleMesh.position.z = 0;
+    active.magGroup.position.copy(active.magPos);
+    active.magGroup.quaternion.identity();
+    if (active.def.reloadStyle === 'tube') {
+      active.magGroup.visible = false;
+    } else {
+      active.magGroup.visible = active.checkpoint !== 'mag_out';
+      active.roundMesh.visible = active.ammo > 0;
+    }
+
+    weapon.id = active.def.id;
+    weapon.slot = active.def.slot;
+    weapon.name = active.def.name;
+    weapon.shortName = active.def.shortName;
+    weapon.weaponClass = active.def.weaponClass;
+    weapon.reloadStyle = active.def.reloadStyle;
+    weapon.fireMode = active.fireMode;
+    weapon.ammo = active.ammo;
+    weapon.magSize = active.def.ballistics.magSize;
+    weapon.reserve = active.reserve;
+    weapon.maxReserve = active.def.ballistics.reserve;
+    weapon.damage = active.def.ballistics.damage;
+    weapon.rpm = active.def.ballistics.rpm;
+
+    weaponState.boltLocked = active.boltLocked;
+    weaponState.boltT = 9;
+    weaponState.pumpT = 9;
+    weaponState.pumpCueDone = true;
+    weaponState.cooldown = 0;
+    weaponState.autoReload = -1;
+    weaponState.dryDone = false;
+    weaponState.semiQueued = false;
+    weaponState.adsLin = 0;
+    weaponState.adsE = 0;
+    weaponState.spreadS = active.def.ballistics.spreadHip;
     weapon.ads = 0;
+    weapon.spread = weaponState.spreadS;
+    prevAdsLin = 0;
+
+    if (ctx.viewCamera) {
+      ctx.viewCamera.fov = rig.viewFovHip;
+      ctx.viewCamera.updateProjectionMatrix?.();
+    }
+    syncSlotSummaries();
+  };
+
+  const requestSwitchIndex = (targetIndex: number, instant = false): boolean => {
+    if (targetIndex < 0 || targetIndex >= instances.length) return false;
+    if (instant) {
+      cancelActiveReload();
+      equipAnim = null;
+      applyActiveWeaponRig(targetIndex);
+      root.position.fromArray(active.def.rig.idle.p);
+      root.rotation.set(
+        active.def.rig.idle.r[0],
+        active.def.rig.idle.r[1],
+        active.def.rig.idle.r[2],
+        'YXZ',
+      );
+      pivotGroup.rotation.set(0, 0, 0, 'YXZ');
+      updateArmIk();
+      return true;
+    }
+    if (weaponState.meleeT >= 0) return false;
+    if (equipAnim) {
+      if (equipAnim.phase === 'holster') {
+        equipAnim.targetIndex = targetIndex;
+        return true;
+      }
+      if (targetIndex === activeIndex) return false;
+    } else if (targetIndex === activeIndex) {
+      return false;
+    }
+    cancelActiveReload();
+    weaponState.inspect = -1;
+    weaponState.idleT = 0;
+    equipAnim = {
+      phase: 'holster',
+      t: 0,
+      dur: active.def.ballistics.holsterSec,
+      targetIndex,
+    };
+    ctx.events.emit(GameEvents.WeaponEquip, {
+      phase: 'holster',
+      id: active.def.id,
+      weaponClass: active.def.weaponClass,
+    });
+    return true;
+  };
+
+  const selectWeapon = (idOrSlot: WeaponId | string | number, instant = false): boolean => {
+    const idx =
+      typeof idOrSlot === 'number'
+        ? instances.findIndex((w) => w.def.slot === idOrSlot)
+        : instances.findIndex((w) => w.def.id === idOrSlot);
+    if (idx < 0) return false;
+    return requestSwitchIndex(idx, instant);
+  };
+
+  const cycleWeapon = (delta: 1 | -1): boolean => {
+    const base = equipAnim ? equipAnim.targetIndex : activeIndex;
+    const next = (base + delta + instances.length) % instances.length;
+    return requestSwitchIndex(next, false);
+  };
+
+  const switchLastWeapon = (): boolean => {
+    const target =
+      previousIndex !== activeIndex ? previousIndex : (activeIndex + 1) % instances.length;
+    return requestSwitchIndex(target, false);
+  };
+
+  const weapon = {
+    id: active.def.id as WeaponId,
+    slot: active.def.slot as number,
+    name: active.def.name,
+    shortName: active.def.shortName,
+    weaponClass: active.def.weaponClass as WeaponClass,
+    reloadStyle: active.def.reloadStyle as ReloadStyle,
+    fireMode: active.fireMode,
+    ammo: active.ammo,
+    magSize: active.def.ballistics.magSize,
+    reserve: active.reserve,
+    maxReserve: active.def.ballistics.reserve,
+    state: 'idle',
+    ads: 0,
+    spread: active.def.ballistics.spreadHip,
+    damage: active.def.ballistics.damage,
+    rpm: active.def.ballistics.rpm,
+    root,
+    debug,
+    slots: slotSummaries as readonly WeaponSlotSummary[],
+    info: { tris: tr4Tris, meshes: meshCount },
+    update: updateWeapon,
+    reset: resetWeapon,
+    selectWeapon,
+    cycleWeapon,
+    lastWeapon: switchLastWeapon,
+    setVisible(visible: boolean): void {
+      root.visible = visible;
+      armsRoot.visible = visible && root.parent === ctx.camera;
+    },
+    muzzleWorld: muzzleWorldFn,
+    reloadNow: startReload,
+    addAmmo(amount: number): void {
+      // Scale ammo pickup relative to TR-4 baseline mag size so shotgun/pistol/SMG get balanced refills.
+      const ratio = amount / Math.max(1, defaultHandfeel.weapon.magSize);
+      const activeAdd = Math.max(1, Math.round(ratio * active.def.ballistics.magSize));
+      weapon.reserve = Math.min(active.def.ballistics.reserve * 2, weapon.reserve + activeAdd);
+      active.reserve = weapon.reserve;
+      // Also top up holstered weapons at 50% share so switching stays rewarding.
+      for (let i = 0; i < instances.length; i += 1) {
+        if (i === activeIndex) continue;
+        const inst = instances[i]!;
+        const extra = Math.max(1, Math.round(ratio * inst.def.ballistics.magSize * 0.5));
+        inst.reserve = Math.min(inst.def.ballistics.reserve * 2, inst.reserve + extra);
+      }
+      syncSlotSummaries();
+    },
+    setWetness(wetness: number): void {
+      viewmodelRainAmountUniform.value = Math.max(0, Math.min(1, wetness || 0));
+    },
+    snap(): void {
+      weaponState.adsLin = ctx.input.ads ? 1 : 0;
+      for (const springKey of recoilSprings) {
+        weaponState[springKey].x = 0;
+        weaponState[springKey].v = 0;
+      }
+      weaponState.sprintT = ctx.player.sprinting ? 1 : 0;
+    },
+  };
+
+  function resetWeapon(): void {
+    equipAnim = null;
+    for (const inst of instances) {
+      inst.ammo = inst.def.ballistics.magSize;
+      inst.reserve = inst.def.ballistics.reserve;
+      inst.fireMode = inst.def.id === 'tr4' ? readFireMode() : inst.def.defaultFireMode;
+      inst.boltLocked = false;
+      inst.checkpoint = 'none';
+      inst.boltMesh.position.z = 0;
+      inst.handleMesh.position.z = 0;
+      inst.magGroup.position.copy(inst.magPos);
+      inst.magGroup.quaternion.identity();
+      inst.magGroup.visible = inst.def.reloadStyle !== 'tube';
+      inst.roundMesh.visible = true;
+    }
+    weapon.state = 'idle';
     Object.assign(weaponState, {
       cooldown: 0,
       prevFire: false,
       dryDone: false,
       autoReload: -1,
       reload: null,
+      tubeReload: null,
       burst: 0,
       lastShot: -9,
       bloom: 0,
@@ -799,6 +1100,8 @@ export async function createWeapon(raw: GameContext) {
       sprintT: 0,
       boltT: 9,
       boltLocked: false,
+      pumpT: 9,
+      pumpCueDone: true,
       flashT: 0,
       idleT: 0,
       inspect: -1,
@@ -812,30 +1115,28 @@ export async function createWeapon(raw: GameContext) {
       weaponState[springKey].x = 0;
       weaponState[springKey].v = 0;
     }
-    roundMesh.visible = true;
-    magGroup.visible = true;
-    magGroup.position.copy(magPos);
-    magGroup.quaternion.identity();
-    supportHandGroup.position.copy(supportRestPose.p);
-    supportHandGroup.quaternion.copy(supportRestPose.q);
-    setSupportHandPose(0, 0, 0);
-    root.position.fromArray(viewmodelIdlePose.p);
+    previousIndex = 1;
+    const initialIdx = debug.weaponId
+      ? Math.max(
+          0,
+          instances.findIndex((w) => w.def.id === debug.weaponId),
+        )
+      : 0;
+    applyActiveWeaponRig(initialIdx);
+    root.position.fromArray(active.def.rig.idle.p);
     root.rotation.set(
-      readDefined(viewmodelIdlePose.r[0]),
-      readDefined(viewmodelIdlePose.r[1]),
-      readDefined(viewmodelIdlePose.r[2]),
+      active.def.rig.idle.r[0],
+      active.def.rig.idle.r[1],
+      active.def.rig.idle.r[2],
       'YXZ',
     );
     pivotGroup.rotation.set(0, 0, 0, 'YXZ');
     prevAdsLin = 0;
     lastStepIndex = 0;
-    if (ctx.viewCamera) {
-      ctx.viewCamera.fov = rigSpec.viewFovHip;
-      ctx.viewCamera.updateProjectionMatrix?.();
-    }
     updateArmIk();
   }
-  const localToWorld = function localToWorld(localPos: readonly number[], out: Vector3): Vector3 {
+
+  const localToWorld = (localPos: readonly number[], out: Vector3): Vector3 => {
     root.updateMatrix();
     pivotGroup.updateMatrix();
     weaponBody.updateMatrix();
@@ -850,17 +1151,20 @@ export async function createWeapon(raw: GameContext) {
       out.applyQuaternion(camera.quaternion).add(camera.position)
     );
   };
+
   function muzzleWorldFn(out: Vector3 = new ViewmodelTmpVecB()): Vector3 {
-    return localToWorld(RIFLE.muzzle, out);
+    return localToWorld(active.def.rig.sockets.muzzle, out);
   }
+
   function startReload(): boolean {
-    // Melee can't change a bullet until he's finished.
-    if (weaponState.meleeT >= 0) {
-      return false;
-    }
+    if (weaponState.meleeT >= 0 || equipAnim) return false;
+    if (weaponState.reload || weaponState.tubeReload) return false;
+    // Allow resuming a staged `'mag_in'` chamber-rack even if ammo is now full!
+    const needsChamberOnly = active.checkpoint === 'mag_in' && weaponState.boltLocked;
     if (
+      !needsChamberOnly &&
       !canStartReload({
-        reloading: Boolean(weaponState.reload),
+        reloading: false,
         ammo: weapon.ammo,
         magSize: weapon.magSize,
         reserve: weapon.reserve,
@@ -868,89 +1172,131 @@ export async function createWeapon(raw: GameContext) {
     ) {
       return false;
     }
-    const magEmpty = weapon.ammo <= 0;
-    return (
-      (weaponState.reload = {
-        t: 0,
-        T: magEmpty ? reloadPlans.empty.T : reloadPlans.tactical.T,
-        empty: magEmpty,
-        f: {},
-      }),
-      (weaponState.autoReload = -1),
-      ctx.events.emit(GameEvents.WeaponReload, { phase: 'start', empty: magEmpty }),
-      true
-    );
+
+    if (active.def.reloadStyle === 'tube') {
+      weaponState.tubeReload = createTubeReload(weapon.ammo <= 0);
+      weaponState.autoReload = -1;
+      ctx.events.emit(GameEvents.WeaponReload, {
+        phase: 'start',
+        empty: weapon.ammo <= 0,
+        weaponClass: active.def.weaponClass,
+        reloadPitch: active.def.audio.reloadPitch,
+      });
+      return true;
+    }
+
+    const plans = active.reloadPlans;
+    if (!plans) return false;
+    const magEmpty = weapon.ammo <= 0 || needsChamberOnly;
+    const plan = magEmpty ? plans.empty : plans.tactical;
+    const resume = resolveStagedResume(plan, active.checkpoint, magEmpty);
+    weaponState.reload = {
+      t: resume.startTime,
+      T: plan.T,
+      empty: magEmpty,
+      f: { ...resume.prefired },
+    };
+    weaponState.autoReload = -1;
+    ctx.events.emit(GameEvents.WeaponReload, {
+      phase: 'start',
+      empty: magEmpty,
+      weaponClass: active.def.weaponClass,
+      reloadPitch: active.def.audio.reloadPitch,
+    });
+    return true;
   }
-  /** Ratified: 4 ); */
-  const TRACER_EVERY = 4;
+
   const shotDirection = new ViewmodelTmpVecB(),
     muzzlePosition = new ViewmodelTmpVecB(),
     hitPosition = new ViewmodelTmpVecB(),
     ejectDir = new ViewmodelTmpVecB(),
     shellVelocity = new ViewmodelTmpVecB(),
     shotOrigin = new ViewmodelTmpVecB();
-  const fireShot = function fireShot(): void {
+
+  const fireShot = (): void => {
     const player = ctx.player,
       camera = ctx.camera,
-      feel = handfeel.weapon;
+      feel = handfeel.weapon,
+      bal = active.def.ballistics,
+      damageRatio = feel.damage / Math.max(1, defaultHandfeel.weapon.damage);
+
     weapon.ammo -= 1;
+    active.ammo = weapon.ammo;
     weaponState.burst += 1;
     weaponState.lastShot = weaponState.t;
-    weaponState.heat = Math.min(feel.heatCap, weaponState.heat + feel.heatPerShot);
-    const spreadAngle = weapon.spread,
-      spreadPhase = random() * Math.PI * 2;
-    const spreadOffset = fireSpreadOffset(spreadPhase, Math.tan(spreadAngle), random());
-    shotDirection
-      .set(spreadOffset.x, spreadOffset.y, -1)
-      .normalize()
-      .applyQuaternion(camera.quaternion);
-    shotOrigin.copy(player.eye ?? camera.position);
-    let hit = null;
-    try {
-      hit = ctx.combat.playerShot(shotOrigin, shotDirection, {
-        damage: feel.damage,
-        range: feel.range,
-      });
-    } catch {}
-    if (hit && hit.point) {
-      hitPosition.copy(hit.point);
-    } else {
-      hitPosition.copy(shotOrigin).addScaledVector(shotDirection, feel.range);
-    }
+    weaponState.heat = Math.min(
+      feel.heatCap,
+      weaponState.heat + feel.heatPerShot * (bal.pellets > 1 ? 2.6 : 1),
+    );
     muzzleWorldFn(muzzlePosition);
+    shotOrigin.copy(player.eye ?? camera.position);
+
+    const spreadAngle = weapon.spread;
     const fx = ctx.fx;
-    if (fx) {
-      if (fx.tracer) {
-        fx.tracer(muzzlePosition, hitPosition, { tracer: weapon.ammo % TRACER_EVERY === 0 });
+    for (let pellet = 0; pellet < bal.pellets; pellet += 1) {
+      const pelletCone =
+        pellet === 0 && bal.pellets > 1 ? spreadAngle * 0.5 : spreadAngle + bal.pelletSpread;
+      const spreadPhase =
+        bal.pellets > 1
+          ? (pellet / bal.pellets + random() * 0.14) * Math.PI * 2
+          : random() * Math.PI * 2;
+      const spreadOffset = fireSpreadOffset(spreadPhase, Math.tan(pelletCone), random());
+      shotDirection
+        .set(spreadOffset.x, spreadOffset.y, -1)
+        .normalize()
+        .applyQuaternion(camera.quaternion);
+      let hit = null;
+      try {
+        hit = ctx.combat.playerShot(shotOrigin, shotDirection, {
+          damage: bal.damage * damageRatio,
+          range: bal.range,
+        });
+      } catch {}
+      if (hit && hit.point) {
+        hitPosition.copy(hit.point);
+      } else {
+        hitPosition.copy(shotOrigin).addScaledVector(shotDirection, bal.range);
       }
-      if (fx.shell) {
-        localToWorld(RIFLE.eject, ejectDir);
-        shellVelocity
-          .set(2 + random() * 1.2, 1.2 + random() * 0.8, 0.5 - random() * 0.6)
-          .applyQuaternion(camera.quaternion);
-        if (player.vel) {
-          shellVelocity.add(player.vel);
-        }
-        fx.shell(ejectDir, shellVelocity);
+      if (fx && fx.tracer && (bal.pellets === 1 || pellet % 2 === 0)) {
+        fx.tracer(muzzlePosition, hitPosition, {
+          tracer: bal.pellets > 1 || weapon.ammo % TRACER_EVERY === 0,
+        });
       }
     }
+
+    if (fx && fx.shell) {
+      localToWorld(active.def.model.eject, ejectDir);
+      shellVelocity
+        .set(2 + random() * 1.2, 1.2 + random() * 0.8, 0.5 - random() * 0.6)
+        .applyQuaternion(camera.quaternion);
+      if (player.vel) shellVelocity.add(player.vel);
+      fx.shell(ejectDir, shellVelocity);
+    }
+
     if (ctx.render && ctx.render.lightPool) {
       ctx.render.lightPool.flash(
         muzzlePosition,
         feel.muzzleLightColor,
-        feel.muzzleLightIntensity,
+        feel.muzzleLightIntensity * (bal.pellets > 1 ? 1.35 : 1),
         feel.muzzleLightDistance,
         feel.muzzleLightDuration,
       );
     }
+
     ctx.events.emit(GameEvents.WeaponFire, {
       suppressed: Boolean((ctx as { loadout?: { suppressor?: boolean } }).loadout?.suppressor),
       origin: shotOrigin,
       dir: shotDirection,
       muzzle: muzzlePosition,
       ads: weaponState.adsE,
+      weaponId: active.def.id,
+      weaponClass: active.def.weaponClass,
+      shotPitch: active.def.audio.shotPitch,
+      shotGain: active.def.audio.shotGain,
     });
-    const recoilScale = fireRecoilScale(weaponState.adsE, Boolean(player.crouching)),
+
+    const recoilScale =
+        fireRecoilScale(weaponState.adsE, Boolean(player.crouching)) * bal.recoilScale,
       burstCount = weaponState.burst,
       pitchScale = burstPitchScale(burstCount),
       yawImpulse = fireYawImpulse(burstCount, recoilScale, random(), weaponState.recPhase);
@@ -960,46 +1306,54 @@ export async function createWeapon(raw: GameContext) {
     if (player.addShake) {
       player.addShake(feel.shakePerShot * recoilScale);
     }
-    weaponState.kZ.v += feel.springKickZ * lerp(1, 0.6, weaponState.adsE);
-    weaponState.kP.v += feel.springKickP * recoilScale;
-    weaponState.kY.v += (random() - 0.5) * feel.springKickY * recoilScale;
-    weaponState.kR.v += (random() - 0.5) * feel.springKickRoll * recoilScale;
-    weaponState.bloom = Math.min(feel.bloomCap, weaponState.bloom + feel.bloomPerShot);
+    const sp = bal.springScale;
+    weaponState.kZ.v += feel.springKickZ * sp * lerp(1, 0.6, weaponState.adsE);
+    weaponState.kP.v += feel.springKickP * sp * recoilScale;
+    weaponState.kY.v += (random() - 0.5) * feel.springKickY * sp * recoilScale;
+    weaponState.kR.v += (random() - 0.5) * feel.springKickRoll * sp * recoilScale;
+    weaponState.bloom = Math.min(feel.bloomCap, weaponState.bloom + feel.bloomPerShot * sp);
     weaponState.flashT = weaponState.flashDur = feel.flashBase + random() * feel.flashJitter;
+
     const flashUniforms = handsRoot.material.uniforms;
     const uSeed = flashUniforms['uSeed'];
     const uJet = flashUniforms['uJet'];
-    if (uSeed) {
-      uSeed.value = random() * 100;
-    }
-    if (uJet) {
-      uJet.value = 0.6 + random() * 0.6;
-    }
+    if (uSeed) uSeed.value = random() * 100;
+    if (uJet) uJet.value = (0.6 + random() * 0.6) * (bal.pellets > 1 ? 1.35 : 1);
     handsRoot.rotation.z = (random() - 0.5) * 0.4;
-    const flashScale = (0.8 + random() * 0.5) * lerp(1, 0.62, weaponState.adsE);
+    const flashScale =
+      (0.8 + random() * 0.5) * lerp(1, 0.62, weaponState.adsE) * (bal.pellets > 1 ? 1.25 : 1);
     handsRoot.scale.set(flashScale, flashScale, flashScale * (0.8 + random() * 0.5));
+
     weaponState.boltT = 0;
+    if (bal.pumpCycleSec > 0 && weapon.ammo > 0) {
+      weaponState.pumpT = 0;
+      weaponState.pumpCueDone = false;
+    }
     if (weapon.ammo <= 0) {
       weaponState.boltLocked = true;
-      roundMesh.visible = false;
+      active.boltLocked = true;
+      active.roundMesh.visible = false;
     }
+    syncSlotSummaries();
   };
-  /** Cut-off mode: Remember the choice, the trigger line was empty, the gun was light. Multiple shots were fired. */
+
   function setFireMode(mode: FireMode): void {
+    if (!active.def.fireModes.includes(mode)) return;
     weapon.fireMode = mode;
+    active.fireMode = mode;
     weaponState.semiQueued = false;
     weaponState.kR.v += 0.35;
     weaponState.bump.v -= 0.04;
-    try {
-      localStorage.setItem(FIRE_MODE_KEY, mode);
-    } catch {
-      // I can't save it. It's only here.
+    if (active.def.id === 'tr4') {
+      try {
+        localStorage.setItem(FIRE_MODE_KEY, mode);
+      } catch {}
     }
     ctx.events.emit(GameEvents.WeaponFireMode, { mode });
   }
+
   const meleeEye = new ViewmodelTmpVecB(),
     meleeForward = new ViewmodelTmpVecB();
-  /** Melee: As determined by the subsequent 0.1 s hand, the whole WIPO action 0.42 s; cannot fire and cannot change the bullet when s Percentage of sprinting, reloading cannot be Melee. */
   function updateMelee(dt: number): void {
     const input = ctx.input,
       player = ctx.player,
@@ -1009,11 +1363,15 @@ export async function createWeapon(raw: GameContext) {
       input.pressed &&
       input.pressed('melee') &&
       weaponState.meleeCd <= 0 &&
-      !weaponState.reload &&
+      !equipAnim &&
       weaponState.sprintT < 0.45 &&
       root.visible &&
       !debug.noFire
     ) {
+      // Melee interrupts reloads cleanly while preserving box/pistol checkpoints!
+      if (weaponState.reload || weaponState.tubeReload) {
+        cancelActiveReload();
+      }
       weaponState.meleeT = 0;
       weaponState.idleT = 0;
       weaponState.meleeHit = false;
@@ -1045,34 +1403,101 @@ export async function createWeapon(raw: GameContext) {
       weaponState.meleeW = 0;
     }
   }
+
   function updateWeapon(dt: number): void {
     const player = ctx.player,
       input = ctx.input;
     if (!player || !input || !player.alive) {
       weaponState.prevFire = false;
       weaponState.semiQueued = false;
-      if (handsRoot) {
-        handsRoot.visible = false;
-      }
+      handsRoot.visible = false;
       return;
     }
     weaponState.t += dt;
+
+    // Weapon switch inputs (1..4, Q quick-switch, mouse wheel)
+    if (input.pressed && root.visible && !debug.noFire) {
+      if (input.pressed('slot1')) selectWeapon(1);
+      else if (input.pressed('slot2')) selectWeapon(2);
+      else if (input.pressed('slot3')) selectWeapon(3);
+      else if (input.pressed('slot4')) selectWeapon(4);
+      else if (input.pressed('lastWeapon')) switchLastWeapon();
+      else if (input.pressed('weaponNext')) cycleWeapon(1);
+      else if (input.pressed('weaponPrev')) cycleWeapon(-1);
+    }
+
+    // Advance holster / draw equip animation
+    let equipDropY = 0;
+    let equipPitch = 0;
+    let equipRoll = 0;
+    if (equipAnim) {
+      equipAnim.t += dt;
+      const u = saturate(equipAnim.t / Math.max(0.01, equipAnim.dur));
+      if (equipAnim.phase === 'holster') {
+        const s = u * u * (3 - 2 * u);
+        equipDropY = -0.19 * s;
+        equipPitch = -0.56 * s;
+        equipRoll = 0.28 * s;
+        if (equipAnim.t >= equipAnim.dur) {
+          const nextIdx = equipAnim.targetIndex;
+          applyActiveWeaponRig(nextIdx);
+          equipAnim = {
+            phase: 'draw',
+            t: 0,
+            dur: active.def.ballistics.drawSec,
+            targetIndex: nextIdx,
+          };
+          ctx.events.emit(GameEvents.WeaponEquip, {
+            phase: 'draw',
+            id: active.def.id,
+            weaponClass: active.def.weaponClass,
+          });
+          player.addCameraImpulse?.(0.05, 0, -0.045);
+        }
+      } else {
+        // Snappy draw with subtle outBack settle
+        const c1 = 0.55;
+        const v = u - 1;
+        const ease = 1 + (c1 + 1) * v * v * v + c1 * v * v;
+        const rem = 1 - ease;
+        equipDropY = -0.19 * rem;
+        equipPitch = -0.52 * rem;
+        equipRoll = 0.24 * rem;
+        if (equipAnim.t >= equipAnim.dur) {
+          equipAnim = null;
+        }
+      }
+    }
+
+    const reloadingNow = Boolean(weaponState.reload || weaponState.tubeReload);
     const controlSample = {
       fire: Boolean(input.fire),
       ads: Boolean(input.ads),
       sprinting: Boolean(player.sprinting),
-      reloading: Boolean(weaponState.reload),
+      reloading: reloadingNow || Boolean(equipAnim),
       visible: root.visible,
       noFire: Boolean(debug.noFire),
       sprintBlend: weaponState.sprintT,
     };
     const wantsFire = wantFire(controlSample);
+    // Tube shotgun reload interrupt: pressing Fire or ADS cleanly exits after active shell seats!
+    if (weaponState.tubeReload && weapon.ammo > 0 && (Boolean(input.fire) || Boolean(input.ads))) {
+      weaponState.tubeReload.interrupt = true;
+    }
+
     if (semiShotQueued(weapon.fireMode, wantsFire, weaponState.prevFire)) {
       weaponState.semiQueued = true;
       weaponState.semiQueuedAt = weaponState.t;
     }
     weaponState.prevFire = wantsFire;
-    if (input.pressed && input.pressed('firemode') && !weaponState.reload) {
+
+    if (
+      input.pressed &&
+      input.pressed('firemode') &&
+      !reloadingNow &&
+      !equipAnim &&
+      active.def.fireModes.length > 1
+    ) {
       setFireMode(nextFireMode(weapon.fireMode));
     }
     if (!wantsFire) {
@@ -1084,47 +1509,54 @@ export async function createWeapon(raw: GameContext) {
       startReload();
     }
     updateMelee(dt);
-    // Pulling the pole in is a dispersed move.
-    selectorLever.rotation.x = damp(
-      selectorLever.rotation.x,
-      SELECTOR_ANGLE[weapon.fireMode],
-      30,
-      dt,
-    );
-    if (weaponState.autoReload >= 0 && weaponState.meleeT < 0) {
+
+    if (active.selectorLever) {
+      active.selectorLever.rotation.x = damp(
+        active.selectorLever.rotation.x,
+        SELECTOR_ANGLE[weapon.fireMode],
+        30,
+        dt,
+      );
+    }
+    if (weaponState.autoReload >= 0 && weaponState.meleeT < 0 && !equipAnim) {
       weaponState.autoReload -= dt;
       if (weaponState.autoReload < 0) {
         startReload();
       }
     }
+
     let rackPull = 0;
-    if (debug.reloadT !== null && !weaponState.reload) {
+    if (debug.reloadT !== null && !weaponState.reload && active.reloadPlans) {
       weaponState.reload = {
         t: 0,
-        T: debug.empty ? reloadPlans.empty.T : reloadPlans.tactical.T,
+        T: debug.empty ? active.reloadPlans.empty.T : active.reloadPlans.tactical.T,
         empty: debug.empty,
         f: {},
       };
     }
     rifleOffset.fill(0);
-    if (weaponState.reload) {
+
+    // ---- Box / Pistol Staged Reload ----
+    if (weaponState.reload && active.reloadPlans) {
       const reload = weaponState.reload;
       if (debug.reloadT !== null) {
         reload.t = debug.reloadT;
       } else {
-        reload.t += dt;
+        reload.t += dt * active.def.model.reloadSpeed;
       }
-      const plan = reload.empty ? reloadPlans.empty : reloadPlans.tactical,
+      const plan = reload.empty ? active.reloadPlans.empty : active.reloadPlans.tactical,
         t = reload.t,
         cue = (phase: string, at: number): boolean => {
-          if (t < at || reload.f[phase]) {
-            return false;
-          }
+          if (t < at || reload.f[phase]) return false;
           reload.f[phase] = 1;
-          ctx.events.emit(GameEvents.WeaponReload, { phase, empty: reload.empty });
+          ctx.events.emit(GameEvents.WeaponReload, {
+            phase,
+            empty: reload.empty,
+            weaponClass: active.def.weaponClass,
+            reloadPitch: active.def.audio.reloadPitch,
+          });
           return true;
         };
-      // Impulse scaling from physical mass ratio (mag / hand / bolt carrier relative to rifle).
       const tactile = debug.reloadT === null;
       if (tactile) {
         for (const camCue of plan.camCues) {
@@ -1142,7 +1574,8 @@ export async function createWeapon(raw: GameContext) {
       }
       if (t >= plan.fresh && !reload.f.fresh) {
         reload.f.fresh = 1;
-        roundMesh.visible = true;
+        active.roundMesh.visible = true;
+        active.magGroup.visible = true;
       }
       if (cue('magin', plan.cues.magin)) {
         weaponState.bump.v += RECOIL_FEEL * (MASS.mag / MASS.rifle) * plan.speeds.magin;
@@ -1152,9 +1585,17 @@ export async function createWeapon(raw: GameContext) {
         const loaded = Math.min(weapon.magSize - weapon.ammo, weapon.reserve);
         weapon.ammo += loaded;
         weapon.reserve -= loaded;
+        active.ammo = weapon.ammo;
+        active.reserve = weapon.reserve;
+        active.magGroup.visible = true;
         if (!reload.empty) {
           weaponState.boltLocked = false;
+          active.boltLocked = false;
+          active.checkpoint = 'none';
+        } else {
+          active.checkpoint = 'mag_in';
         }
+        syncSlotSummaries();
       }
       if (t >= plan.cues.tap && !reload.f.tap) {
         reload.f.tap = 1;
@@ -1184,7 +1625,9 @@ export async function createWeapon(raw: GameContext) {
         }
         if (plan.cues.bolt !== undefined && cue('bolt', plan.cues.bolt)) {
           weaponState.boltLocked = false;
-          const carrierSpeed = RACK_SPRING.omega * rackTravel;
+          active.boltLocked = false;
+          active.checkpoint = 'none';
+          const carrierSpeed = RACK_SPRING.omega * active.def.model.boltTravel;
           weaponState.kZ.v -=
             RECOIL_FEEL * (MASS.carrier / MASS.rifle) * carrierSpeed * HOLD_TRANSFER;
           weaponState.kP.v -= 0.55;
@@ -1192,70 +1635,184 @@ export async function createWeapon(raw: GameContext) {
           if (tactile) player.addShake?.(0.055);
         }
       }
-      // Support hand transform & 4-pose morph blend (rest, mag, palm-slap, charging-handle hook).
       sampleKeys(plan.hand, t, handSample);
       supportHandGroup.position.set(handSample[0]!, handSample[1]!, handSample[2]!);
       handTurn[0] = handSample[3]!;
       handTurn[1] = handSample[4]!;
       handTurn[2] = handSample[5]!;
-      fromRotationVector(supportRestPose.q, handTurn, sampledQuat);
+      fromRotationVector(active.supportRestPose.q, handTurn, sampledQuat);
       supportHandGroup.quaternion.copy(sampledQuat);
       sampleKeys(plan.handPose, t, handPoseSample);
       setSupportHandPose(handPoseSample[0]!, handPoseSample[1]!, handPoseSample[2]!);
+
       const magState = magStateAt(plan, t);
+      active.magGroup.visible = true;
       if (magState === 'hand') {
-        magGroup.quaternion.copy(sampledQuat).multiply(magInHandQuat);
-        magGroup.position
-          .copy(magInHandPos)
+        active.magGroup.quaternion.copy(sampledQuat).multiply(active.magInHandQuat);
+        active.magGroup.position
+          .copy(active.magInHandPos)
           .applyQuaternion(sampledQuat)
           .add(supportHandGroup.position);
       } else if (magState === 'drop' && plan.drop) {
         const { t: t0, v, g, spin } = plan.drop,
           fall = t - t0;
-        magGroup.position.set(
-          magPos.x + v[0] * fall + 0.5 * g[0] * fall * fall,
-          magPos.y + v[1] * fall + 0.5 * g[1] * fall * fall,
-          magPos.z + v[2] * fall + 0.5 * g[2] * fall * fall,
+        active.magGroup.position.set(
+          active.magPos.x + v[0] * fall + 0.5 * g[0] * fall * fall,
+          active.magPos.y + v[1] * fall + 0.5 * g[1] * fall * fall,
+          active.magPos.z + v[2] * fall + 0.5 * g[2] * fall * fall,
         );
         dropAxis.fromArray(spin);
         const rate = dropAxis.length();
-        magGroup.quaternion.setFromAxisAngle(dropAxis.divideScalar(rate), rate * fall);
-        roundMesh.visible = false;
+        active.magGroup.quaternion.setFromAxisAngle(dropAxis.divideScalar(rate), rate * fall);
+        active.roundMesh.visible = false;
       } else {
-        magGroup.quaternion.identity();
-        magGroup.position.copy(magPos);
+        active.magGroup.quaternion.identity();
+        active.magGroup.position.copy(active.magPos);
       }
-      // Rifle counter-motion.
       sampleKeys(plan.rifle, t, rifleOffset);
       if (t >= reload.T && debug.reloadT === null) {
         weaponState.reload = null;
+        active.checkpoint = 'none';
         rifleOffset.fill(0);
-        ctx.events.emit(GameEvents.WeaponReload, { phase: 'done' });
-        supportHandGroup.position.copy(supportRestPose.p);
-        supportHandGroup.quaternion.copy(supportRestPose.q);
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'done',
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+        supportHandGroup.position.copy(active.supportRestPose.p);
+        supportHandGroup.quaternion.copy(active.supportRestPose.q);
         setSupportHandPose(0, 0, 0);
-        magGroup.quaternion.identity();
-        magGroup.position.copy(magPos);
+        active.magGroup.quaternion.identity();
+        active.magGroup.position.copy(active.magPos);
+        active.magGroup.visible = true;
       }
     }
+
+    // ---- Tube Shotgun Shell-by-Shell Reload ----
+    if (weaponState.tubeReload) {
+      const tube = weaponState.tubeReload;
+      const res = stepTubeReload(tube, dt, weapon.ammo, weapon.magSize, weapon.reserve);
+      if (res.seatedShell) {
+        weapon.ammo += 1;
+        weapon.reserve -= 1;
+        active.ammo = weapon.ammo;
+        active.reserve = weapon.reserve;
+        weaponState.bump.v += 0.34;
+        weaponState.kP.v += 0.3;
+        weaponState.kR.v += 0.25;
+        player.addCameraImpulse?.(0.085, -0.04, 0.08);
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'magin',
+          empty: false,
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+        syncSlotSummaries();
+      }
+      if (res.pumpedChamber) {
+        weaponState.boltLocked = false;
+        active.boltLocked = false;
+        weaponState.kZ.v -= 0.25;
+        weaponState.kP.v -= 0.45;
+        weaponState.kR.v -= 0.4;
+        player.addCameraImpulse?.(-0.08, 0.06, -0.1);
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'bolt',
+          empty: true,
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+      }
+      rackPull = Math.max(rackPull, res.pumpPull);
+
+      // Animate shotgun cant + support hand feeding shells into bottom port
+      let cantBlend = 1;
+      if (tube.phase === 'enter') {
+        cantBlend = viewmodelSmootherstep(tube.phaseT / TUBE_TIMING.enterSec);
+      } else if (tube.phase === 'exit') {
+        cantBlend = 1 - viewmodelSmootherstep(tube.phaseT / TUBE_TIMING.exitSec);
+      } else if (tube.phase === 'pump') {
+        cantBlend = 0.25;
+      }
+      rifleOffset[0] = -0.025 * cantBlend;
+      rifleOffset[1] = 0.022 * cantBlend;
+      rifleOffset[3] = 0.24 * cantBlend;
+      rifleOffset[4] = 0.16 * cantBlend;
+      rifleOffset[5] = -0.62 * cantBlend;
+
+      if (tube.phase === 'shell') {
+        const u = saturate(tube.phaseT / TUBE_TIMING.shellSec);
+        const reach =
+          u < 0.6 ? viewmodelSmootherstep(u / 0.6) : 1 - viewmodelSmootherstep((u - 0.6) / 0.4);
+        supportHandGroup.position.set(
+          lerp(active.pouchRifle.x * 0.55, active.magPos.x - 0.028, reach),
+          lerp(active.pouchRifle.y * 0.65, active.magPos.y - 0.032, reach),
+          lerp(active.pouchRifle.z * 0.45, active.magPos.z + 0.015, reach),
+        );
+        supportHandGroup.quaternion.copy(active.supportRestPose.q);
+        setSupportHandPose(reach, 0, 0);
+        active.magGroup.visible = u < 0.62;
+        active.magGroup.position.set(
+          supportHandGroup.position.x + 0.022,
+          supportHandGroup.position.y + 0.026,
+          supportHandGroup.position.z - 0.012,
+        );
+        active.magGroup.quaternion.identity();
+      } else if (tube.phase === 'pump') {
+        active.magGroup.visible = false;
+        supportHandGroup.position.copy(active.supportRestPose.p);
+        supportHandGroup.position.z += active.def.model.boltTravel * res.pumpPull;
+        supportHandGroup.quaternion.copy(active.supportRestPose.q);
+        setSupportHandPose(0, 0, 0);
+      } else {
+        active.magGroup.visible = false;
+        supportHandGroup.position.copy(active.supportRestPose.p);
+        supportHandGroup.quaternion.copy(active.supportRestPose.q);
+        setSupportHandPose(0, 0, 0);
+      }
+
+      if (res.done) {
+        weaponState.tubeReload = null;
+        active.magGroup.visible = false;
+        rifleOffset.fill(0);
+        supportHandGroup.position.copy(active.supportRestPose.p);
+        supportHandGroup.quaternion.copy(active.supportRestPose.q);
+        setSupportHandPose(0, 0, 0);
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'done',
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+      }
+    }
+
+    // ---- Firing & Pump-Action Cycle ----
     weaponState.cooldown -= dt;
-    const canFire = !weaponState.reload && weaponState.sprintT < 0.45 && weaponState.meleeT < 0;
+    const canFire =
+      !weaponState.reload &&
+      !weaponState.tubeReload &&
+      !equipAnim &&
+      weaponState.sprintT < 0.45 &&
+      weaponState.meleeT < 0 &&
+      !(active.checkpoint === 'mag_in' && weaponState.boltLocked);
+
     if (weapon.fireMode === 'semi') {
-      // Semi-automatic: one round of triggers every time; line up faster than the speed of the firing, cool as soon as it arrives, without refilling
       if (weaponState.semiQueued && canFire && weapon.ammo > 0 && weaponState.cooldown <= 0) {
         weaponState.semiQueued = false;
         fireShot();
         weaponState.cooldown =
-          Math.max(weaponState.cooldown, 0) + shotIntervalSec(handfeel.weapon.rpm);
+          Math.max(weaponState.cooldown, 0) + shotIntervalSec(active.def.ballistics.rpm);
       } else if (
         weaponState.reload ||
+        weaponState.tubeReload ||
+        equipAnim ||
         weapon.ammo <= 0 ||
         weaponState.t - weaponState.semiQueuedAt > SEMI_QUEUE_SEC
       ) {
-        // Sprinted to take the gun, and Melee kept it until he was finished.
         weaponState.semiQueued = false;
       }
     }
+
     if (wantsFire && canFire) {
       if (weapon.ammo > 0) {
         let shotsThisFrame = 0;
@@ -1267,27 +1824,50 @@ export async function createWeapon(raw: GameContext) {
           shotsThisFrame < 3;
         ) {
           fireShot();
-          weaponState.cooldown += shotIntervalSec(handfeel.weapon.rpm);
+          weaponState.cooldown += shotIntervalSec(active.def.ballistics.rpm);
           shotsThisFrame += 1;
         }
-      } else {
-        if (!weaponState.dryDone) {
-          weaponState.dryDone = true;
-          ctx.events.emit(GameEvents.WeaponDry, {});
-          weaponState.bump.v -= 0.08;
-          if (weapon.reserve > 0) {
-            weaponState.autoReload = 0.32;
-          }
+      } else if (!weaponState.dryDone) {
+        weaponState.dryDone = true;
+        ctx.events.emit(GameEvents.WeaponDry, {});
+        weaponState.bump.v -= 0.08;
+        if (weapon.reserve > 0) {
+          weaponState.autoReload = 0.32;
         }
       }
     }
     if (weaponState.cooldown < 0) {
       weaponState.cooldown = Math.max(weaponState.cooldown, -0.001);
     }
-    if (weaponState.t - weaponState.lastShot > 0.24) {
-      if (weaponState.burst > 0) {
-        weaponState.recPhase = random() * 6.28;
+
+    // Post-shot shotgun pump cycle
+    const pumpDur = active.def.ballistics.pumpCycleSec;
+    if (pumpDur > 0 && weaponState.pumpT < 0.1 + pumpDur && !weaponState.tubeReload) {
+      weaponState.pumpT += dt;
+      if (weaponState.pumpT >= 0.1) {
+        const u = saturate((weaponState.pumpT - 0.1) / pumpDur);
+        const pull = Math.sin(u * Math.PI);
+        rackPull = Math.max(rackPull, pull);
+        supportHandGroup.position.copy(active.supportRestPose.p);
+        supportHandGroup.position.z += active.def.model.boltTravel * pull;
+        if (!weaponState.pumpCueDone && u >= 0.42) {
+          weaponState.pumpCueDone = true;
+          ctx.events.emit(GameEvents.WeaponReload, {
+            phase: 'bolt',
+            empty: false,
+            weaponClass: active.def.weaponClass,
+            reloadPitch: active.def.audio.reloadPitch,
+          });
+          player.addCameraImpulse?.(-0.06, 0.04, -0.08);
+        }
+        if (u >= 1) {
+          supportHandGroup.position.copy(active.supportRestPose.p);
+        }
       }
+    }
+
+    if (weaponState.t - weaponState.lastShot > 0.24) {
+      if (weaponState.burst > 0) weaponState.recPhase = random() * 6.28;
       weaponState.burst = 0;
     }
     weaponState.bloom = Math.max(0, weaponState.bloom - dt * handfeel.weapon.bloomDecay);
@@ -1314,17 +1894,17 @@ export async function createWeapon(raw: GameContext) {
       }
     }
     weaponState.heat = Math.max(0, weaponState.heat - dt * 0.2);
+
     const wantsAds = wantAds({
       ...controlSample,
-      reloading: Boolean(weaponState.reload),
+      reloading: Boolean(weaponState.reload || weaponState.tubeReload || equipAnim),
       sprintBlend: weaponState.sprintT,
     });
     weaponState.adsLin = clamp(
-      weaponState.adsLin + (wantsAds ? dt : -dt) / handfeel.weapon.adsBlendSec,
+      weaponState.adsLin + (wantsAds ? dt : -dt) / active.def.ballistics.adsBlendSec,
       0,
       1,
     );
-    // Subtle inertia when settling into or releasing ADS.
     if (prevAdsLin < 0.88 && weaponState.adsLin >= 0.88) {
       weaponState.kZ.v += 0.045;
       weaponState.kR.v += 0.14;
@@ -1335,38 +1915,53 @@ export async function createWeapon(raw: GameContext) {
     prevAdsLin = weaponState.adsLin;
     weaponState.adsE = viewmodelSmootherstep(weaponState.adsLin);
     weapon.ads = weaponState.adsE;
+
+    const rig = active.def.rig;
     if (ctx.viewCamera) {
-      const targetViewFov = lerp(rigSpec.viewFovHip, rigSpec.viewFovAds, weaponState.adsE);
+      const targetViewFov = lerp(rig.viewFovHip, rig.viewFovAds, weaponState.adsE);
       if (Math.abs(ctx.viewCamera.fov - targetViewFov) > 0.02) {
         ctx.viewCamera.fov = targetViewFov;
         ctx.viewCamera.updateProjectionMatrix?.();
       }
     }
+
     const speed = player.speed || 0,
       speedNorm = saturate(speed / 6),
-      targetSpread = targetSpreadCone({
+      hipRatio = handfeel.weapon.spreadHip / Math.max(1e-5, defaultHandfeel.weapon.spreadHip),
+      adsRatio = handfeel.weapon.spreadAds / Math.max(1e-5, defaultHandfeel.weapon.spreadAds),
+      baseTargetSpread = targetSpreadCone({
         adsE: weaponState.adsE,
-        speedNorm: speedNorm,
+        speedNorm,
         bloom: weaponState.bloom,
         airborne: player.onGround === false,
         crouching: Boolean(player.crouching),
-      });
+      }),
+      weaponBaseSpread = lerp(
+        active.def.ballistics.spreadHip * hipRatio,
+        active.def.ballistics.spreadAds * adsRatio,
+        weaponState.adsE,
+      ),
+      defaultBaseSpread = lerp(
+        handfeel.weapon.spreadHip,
+        handfeel.weapon.spreadAds,
+        weaponState.adsE,
+      ),
+      targetSpread = Math.max(0.0005, baseTargetSpread + (weaponBaseSpread - defaultBaseSpread));
     weaponState.spreadS = damp(weaponState.spreadS, targetSpread, handfeel.weapon.spreadDamp, dt);
     weapon.spread = weaponState.spreadS;
+
     if (
       shouldResetIdleInspect({
         firing: wantsFire,
         ads: Boolean(input.ads),
-        reloading: Boolean(weaponState.reload),
+        reloading: Boolean(weaponState.reload || weaponState.tubeReload || equipAnim),
         moveSpeed: speed,
         lookDelta: input.look ? Math.abs(input.look.dx) + Math.abs(input.look.dy) : 0,
         sprintBlend: weaponState.sprintT,
       })
     ) {
       weaponState.idleT = 0;
-      if (weaponState.inspect >= 0) {
-        weaponState.inspect = Math.max(weaponState.inspect, 2.9);
-      }
+      if (weaponState.inspect >= 0) weaponState.inspect = Math.max(weaponState.inspect, 2.9);
     } else {
       weaponState.idleT += dt;
     }
@@ -1390,15 +1985,19 @@ export async function createWeapon(raw: GameContext) {
         weaponState.idleT = 0;
       }
     }
-    weapon.state = weaponState.reload
-      ? 'reloading'
-      : weaponState.inspect >= 0
-        ? 'inspect'
-        : weaponState.sprintT > 0.5
-          ? 'sprinting'
-          : weaponState.t - weaponState.lastShot < 0.14
-            ? 'firing'
-            : 'idle';
+
+    weapon.state = equipAnim
+      ? 'equipping'
+      : weaponState.reload || weaponState.tubeReload
+        ? 'reloading'
+        : weaponState.inspect >= 0
+          ? 'inspect'
+          : weaponState.sprintT > 0.5
+            ? 'sprinting'
+            : weaponState.t - weaponState.lastShot < 0.14
+              ? 'firing'
+              : 'idle';
+
     weaponState.boltT += dt;
     const boltCycle = 0.072;
     let boltOffset =
@@ -1406,30 +2005,25 @@ export async function createWeapon(raw: GameContext) {
     if (weaponState.boltLocked && weaponState.boltT > boltCycle * 0.5) {
       boltOffset = Math.max(boltOffset, 0.86);
     }
-    boltMesh.position.z = RIFLE.boltTravel * Math.max(boltOffset * 0.95, rackPull);
-    // The handle only moves when you pull it.
-    handleMesh.position.z = rackTravel * rackPull;
+    active.boltMesh.position.z =
+      active.def.model.boltTravel * Math.max(boltOffset * 0.95, rackPull);
+    active.handleMesh.position.z = active.def.model.boltTravel * rackPull;
+
     weaponState.finger = damp(
       weaponState.finger,
-      ((): 0 | 1 => {
-        if ((wantsFire && canFire) || debug.flash) {
-          return 1;
-        }
-        return 0;
-      })(),
+      (wantsFire && canFire) || debug.flash ? 1 : 0,
       30,
       dt,
     );
     setTriggerFinger(weaponState.finger);
+
     const flashUniforms = handsRoot.material.uniforms;
     const flashSeed = flashUniforms['uSeed'];
     const flashInt = flashUniforms['uInt'];
     const flashHeat = flashUniforms['uHeat'];
     if (debug.flash) {
       weaponState.flashT = weaponState.flashDur = 0.05;
-      if (flashSeed) {
-        flashSeed.value = 3.7;
-      }
+      if (flashSeed) flashSeed.value = 3.7;
     }
     weaponState.flashT -= dt;
     if (flashInt) {
@@ -1439,19 +2033,18 @@ export async function createWeapon(raw: GameContext) {
           : 0;
     }
     if (flashHeat) {
-      // Heat only tints the flash while a shot is lit — never keeps the jet mesh on.
       flashHeat.value =
         typeof flashInt?.value === 'number' && flashInt.value > 0
           ? saturate((weaponState.heat - 0.45) / 0.8) * 2.2
           : 0;
     }
-    // Flash quads must only show during the fire flash. Gating on heat alone
-    // left long additive beams stuck on the muzzle between shots.
     handsRoot.visible = (typeof flashInt?.value === 'number' ? flashInt.value : 0) > 0;
+
     if (debug.freeze) {
       updateArmIk();
       return;
     }
+
     const onGround = player.onGround !== false,
       velocityY = player.vel ? player.vel.y : 0;
     weaponState.bobAmt = damp(weaponState.bobAmt, onGround ? saturate(speed / 3.6) : 0, 8, dt);
@@ -1479,12 +2072,14 @@ export async function createWeapon(raw: GameContext) {
       idleSwayScale = lerp(1, 0.3, weaponState.adsE),
       time = weaponState.t,
       lookSwayScale = lerp(1, 0.4, weaponState.adsE);
+
     weaponState.swY.v += clamp(input.look ? input.look.dx : 0, -0.2, 0.2) * 3.2 * lookSwayScale;
     weaponState.swP.v += clamp(input.look ? input.look.dy : 0, -0.2, 0.2) * 2.6 * lookSwayScale;
     viewmodelSplitSegment(weaponState.swY, 0, dt);
     viewmodelSplitSegment(weaponState.swP, 0, dt);
     weaponState.swY.x = clamp(weaponState.swY.x, -0.09, 0.09);
     weaponState.swP.x = clamp(weaponState.swP.x, -0.07, 0.07);
+
     if (weaponState.wasGround && !onGround && velocityY > 1) {
       weaponState.jY.v -= 0.22;
       weaponState.jP.v += 0.7;
@@ -1496,9 +2091,8 @@ export async function createWeapon(raw: GameContext) {
       weaponState.kR.v += (random() - 0.5) * landImpact * 2;
     }
     weaponState.wasGround = onGround;
-    if (!onGround) {
-      weaponState.lastVy = velocityY;
-    }
+    if (!onGround) weaponState.lastVy = velocityY;
+
     viewmodelSplitSegment(
       weaponState.jY,
       onGround ? 0 : clamp(-velocityY * 0.0045, -0.02, 0.024),
@@ -1510,15 +2104,19 @@ export async function createWeapon(raw: GameContext) {
     viewmodelSplitSegment(weaponState.kY, 0, dt);
     viewmodelSplitSegment(weaponState.kR, 0, dt);
     viewmodelSplitSegment(weaponState.bump, 0, dt);
+
     const moveX = input.move ? input.move.x : 0,
       moveY = input.move ? input.move.y : 0,
       hipWeight = 1 - weaponState.adsE,
       adsWeight = weaponState.adsE,
       adsArc = 4 * adsWeight * hipWeight,
       sprintWeight = weaponState.sprintT,
+      idlePose = rig.idle,
+      adsPose = rig.ads,
+      sprintPoseSpec = rig.sprint,
       positionX =
-        lerp(readDefined(viewmodelIdlePose.p[0]), readDefined(viewmodelSightPose.p[0]), adsWeight) +
-        readDefined(readDefined(viewmodelAimPose).p[0]) * sprintWeight +
+        lerp(readDefined(idlePose.p[0]), readDefined(adsPose.p[0]), adsWeight) +
+        readDefined(sprintPoseSpec.p[0]) * sprintWeight +
         rifleOffset[0]! +
         bobX +
         Math.sin(time * 0.85 + 1) * 0.0012 * idleSwayScale -
@@ -1526,9 +2124,10 @@ export async function createWeapon(raw: GameContext) {
         moveX * 0.004 * hipWeight -
         0.035 * inspectBlend,
       positionY =
-        lerp(readDefined(viewmodelIdlePose.p[1]), readDefined(viewmodelSightPose.p[1]), adsWeight) +
-        readDefined(readDefined(viewmodelAimPose).p[1]) * sprintWeight +
+        lerp(readDefined(idlePose.p[1]), readDefined(adsPose.p[1]), adsWeight) +
+        readDefined(sprintPoseSpec.p[1]) * sprintWeight +
         rifleOffset[1]! +
+        equipDropY +
         bobY -
         0.008 * adsArc +
         Math.sin(time * 1.7) * 0.0016 * idleSwayScale +
@@ -1538,17 +2137,18 @@ export async function createWeapon(raw: GameContext) {
         0.03 * weaponState.meleeW +
         0.045 * inspectBlend,
       positionZ =
-        lerp(readDefined(viewmodelIdlePose.p[2]), readDefined(viewmodelSightPose.p[2]), adsWeight) +
-        readDefined(readDefined(viewmodelAimPose).p[2]) * sprintWeight +
+        lerp(readDefined(idlePose.p[2]), readDefined(adsPose.p[2]), adsWeight) +
+        readDefined(sprintPoseSpec.p[2]) * sprintWeight +
         rifleOffset[2]! +
         weaponState.kZ.x * 0.55 -
         0.17 * weaponState.meleeW +
         moveY * 0.004 * hipWeight * (1 - sprintWeight),
-      baseRotX = readDefined(readDefined(viewmodelIdlePose).r[0]) * hipWeight + rifleOffset[3]!,
-      baseRotY = readDefined(readDefined(viewmodelIdlePose).r[1]) * hipWeight + rifleOffset[4]!,
-      baseRotZ = readDefined(readDefined(viewmodelIdlePose).r[2]) * hipWeight + rifleOffset[5]!,
+      baseRotX = readDefined(idlePose.r[0]) * hipWeight + rifleOffset[3]!,
+      baseRotY = readDefined(idlePose.r[1]) * hipWeight + rifleOffset[4]!,
+      baseRotZ = readDefined(idlePose.r[2]) * hipWeight + rifleOffset[5]!,
       procRotX =
-        readDefined(readDefined(viewmodelAimPose).r[0]) * sprintWeight +
+        readDefined(sprintPoseSpec.r[0]) * sprintWeight +
+        equipPitch +
         Math.sin(time * 1.7 + 0.8) * 0.0035 * idleSwayScale +
         Math.sin(2 * bobPhase + 0.5) * 0.009 * bobAmount +
         weaponState.swP.x +
@@ -1558,7 +2158,7 @@ export async function createWeapon(raw: GameContext) {
         0.3 * weaponState.meleeW +
         0.3 * inspectBlend,
       procRotY =
-        readDefined(readDefined(viewmodelAimPose).r[1]) * sprintWeight +
+        readDefined(sprintPoseSpec.r[1]) * sprintWeight +
         Math.sin(time * 0.6) * 0.002 * idleSwayScale +
         Math.sin(bobPhase) * 0.011 * bobAmount +
         weaponState.swY.x +
@@ -1566,7 +2166,8 @@ export async function createWeapon(raw: GameContext) {
         0.18 * inspectBlend +
         0.25 * inspectTwist,
       procRotZ =
-        readDefined(readDefined(viewmodelAimPose).r[2]) * sprintWeight +
+        readDefined(sprintPoseSpec.r[2]) * sprintWeight +
+        equipRoll +
         Math.sin(bobPhase) * 0.016 * bobAmount +
         weaponState.swY.x * 0.7 -
         moveX * 0.035 * hipWeight +
@@ -1576,11 +2177,13 @@ export async function createWeapon(raw: GameContext) {
         0.75 * inspectTilt +
         0.55 * inspectTwist +
         Math.sin(time * 0.5) * 0.004 * idleSwayScale;
+
     root.position.set(positionX, positionY, positionZ);
     root.rotation.set(baseRotX, baseRotY, baseRotZ, 'YXZ');
     pivotGroup.rotation.set(procRotX, procRotY, procRotZ, 'YXZ');
     updateArmIk();
   }
+
   return (resetWeapon(), weapon);
 }
 

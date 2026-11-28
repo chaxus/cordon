@@ -49,6 +49,7 @@ export interface WeaponDebug {
   empty: boolean;
   flash: boolean;
   noFire: boolean;
+  weaponId?: string | null;
 }
 export interface WeaponPlayer {
   alive: boolean;

@@ -240,13 +240,14 @@ function createHud(raw: GameContext) {
     ammoPanel = hudMakeEl(
       'div',
       'h-ammo',
-      '<div class="h-cue"></div><div class="h-ammo-row"><b class="h-ammo-n">30</b><span class="h-ammo-r">120</span></div><div class="h-pips"></div><div class="h-wname"></div><div class="h-fmode"></div>',
+      '<div class="h-cue"></div><div class="h-ammo-row"><b class="h-ammo-n">30</b><span class="h-ammo-r">120</span></div><div class="h-pips"></div><div class="h-wname"></div><div class="h-fmode"></div><div class="h-slots"></div>',
     ),
     ammoCount = ammoPanel.querySelector('.h-ammo-n'),
     reserveCount = ammoPanel.querySelector('.h-ammo-r'),
     ammoPipsEl = ammoPanel.querySelector('.h-pips'),
     weaponNameEl = ammoPanel.querySelector('.h-wname'),
     fireModeEl = ammoPanel.querySelector('.h-fmode'),
+    weaponSlotsEl = ammoPanel.querySelector('.h-slots'),
     ammoCueEl = ammoPanel.querySelector('.h-cue'),
     worldMarks = hudMakeEl('div', 'h-marks');
   hudRoot.append(
@@ -283,6 +284,7 @@ function createHud(raw: GameContext) {
     reserve: number;
     name: string | null;
     fireMode: string | null;
+    slotsKey: string | null;
     cue: string | null;
     low: boolean | null;
     hp: number;
@@ -305,6 +307,7 @@ function createHud(raw: GameContext) {
     reserve: -1,
     name: null,
     fireMode: null,
+    slotsKey: null,
     cue: null,
     low: null,
     hp: -1,
@@ -792,13 +795,58 @@ function createHud(raw: GameContext) {
     // Take the words in the current language and cut the language and change it.
     const loadout = (ctx as { loadout?: { launcher?: boolean; grenades?: number; emps?: number } })
       .loadout;
+    const modeKey =
+      (weapon as { weaponClass?: string }).weaponClass === 'shotgun'
+        ? 'ui.firePump'
+        : weapon.fireMode === 'semi'
+          ? 'ui.fireSemi'
+          : 'ui.fireAuto';
     const fireModeText =
-      translate(weapon.fireMode === 'semi' ? 'ui.fireSemi' : 'ui.fireAuto') +
+      translate(modeKey) +
       (loadout?.launcher ? ` · ${translate('ui.launcher')} ${loadout.grenades ?? 0}` : '') +
       (loadout ? ` · ${translate('ui.emp')} ${loadout.emps ?? 0}` : '');
     if (fireModeText !== lastDrawn.fireMode) {
       lastDrawn.fireMode = fireModeText;
       readDefined(fireModeEl).textContent = fireModeText;
+    }
+    const weaponSlots = (
+      weapon as {
+        slots?: readonly {
+          slot: number;
+          shortName: string;
+          ammo: number;
+          reserve: number;
+          active: boolean;
+        }[];
+      }
+    ).slots;
+    if (weaponSlots && weaponSlots.length > 1 && weaponSlotsEl) {
+      let slotsKey = '';
+      for (let i = 0; i < weaponSlots.length; i += 1) {
+        const s = weaponSlots[i]!;
+        slotsKey += `${s.slot}:${s.active ? 1 : 0}:${s.ammo + s.reserve > 0 ? 1 : 0}|`;
+      }
+      if (slotsKey !== lastDrawn.slotsKey) {
+        lastDrawn.slotsKey = slotsKey;
+        if (weaponSlotsEl.children.length !== weaponSlots.length) {
+          weaponSlotsEl.textContent = '';
+          for (let i = 0; i < weaponSlots.length; i += 1) {
+            const s = weaponSlots[i]!;
+            const el = document.createElement('span');
+            const num = document.createElement('b');
+            num.textContent = String(s.slot);
+            el.append(num, ` ${s.shortName}`);
+            weaponSlotsEl.appendChild(el);
+          }
+        }
+        for (let i = 0; i < weaponSlots.length; i += 1) {
+          const s = weaponSlots[i]!;
+          const el = weaponSlotsEl.children[i];
+          if (el) {
+            el.className = s.active ? 'on' : s.ammo + s.reserve <= 0 ? 'empty' : '';
+          }
+        }
+      }
     }
     const lowAmmo = ammo <= Math.ceil(magSize * 0.27),
       cue = ((): string => {

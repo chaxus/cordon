@@ -78,7 +78,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.compassW': 'W',
   'ui.contactWarn': 'Kontakt — {dir}',
   'ui.controls': 'Steuerung',
-  'ui.controlsNote': 'Wenn der Browser die Maus nicht erfasst, Maustaste halten und ziehen zum Umschauen (links feuert auch, rechts zielt auch). Pfeiltasten oder <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> drehen, <kbd>Enter</kbd> feuert.',
+  'ui.controlsNote':
+    'Wenn der Browser die Maus nicht erfasst, Maustaste halten und ziehen zum Umschauen (links feuert auch, rechts zielt auch). Pfeiltasten oder <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> drehen, <kbd>Enter</kbd> feuert.',
   'ui.crouch': 'Ducken',
   'ui.crouchKeys': 'C oder Ctrl',
   'ui.cutHoldE': 'E halten',
@@ -113,11 +114,13 @@ const catalog: Record<MessageKey, string> = {
   'ui.fireAuto': 'AUTO',
   'ui.fireLmb': 'Linke Taste',
   'ui.fireMode': 'Feuermodus',
+  'ui.firePump': 'PUMP',
   'ui.fireSemi': 'SEMI',
   'ui.fov': 'Sichtfeld',
   'ui.fsUnavailable': 'Vollbild hier nicht verfügbar',
   'ui.gamepad': 'Gamepad',
-  'ui.gamepadNote': 'Sticks bewegen und umschauen · RT Feuer · LT Zielen · A Springen · B Ducken · X Nachladen · Y Nutzen · L3 Sprint · Start Pause.',
+  'ui.gamepadNote':
+    'Sticks bewegen und umschauen · RT Feuer · LT Zielen · A Springen · B Ducken · X Nachladen · Y Nutzen · L3 Sprint · Start Pause.',
   'ui.gear.ap_rounds': 'Panzerbrechende Munition',
   'ui.gear.extra_mag': 'Zusätzliches Magazin',
   'ui.gear.launcher': 'Unterlaufgranatwerfer',
@@ -130,7 +133,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.gearDesc.med_pouch': '+20 max. Gesundheit',
   'ui.gearDesc.steady_grip': '15 % engere Streuung',
   'ui.gearDesc.suppressor': 'Schüsse locken keine entfernten Feinde mehr; 10 % weniger Schaden',
-  'ui.gpuLost': 'Das Grafikgerät reagiert nicht mehr ({reason}). Seite neu laden, um weiterzuspielen.',
+  'ui.gpuLost':
+    'Das Grafikgerät reagiert nicht mehr ({reason}). Seite neu laden, um weiterzuspielen.',
   'ui.gradeDamage': 'Schaden',
   'ui.gradeStealth': 'Tarnung',
   'ui.graphics': 'Grafikqualität',
@@ -161,9 +165,11 @@ const catalog: Record<MessageKey, string> = {
   'ui.licences': 'Open-Source-Lizenzen',
   'ui.loadout': 'Startausrüstung',
   'ui.loadoutNote': 'Ausrüstung gilt nicht im Tageslauf.',
-  'ui.locNote': 'GEZEITENPROTOKOLL 05:31 — Barkasse an Leiter 2 gehalten. Besatzung meldet sich nicht.',
+  'ui.locNote':
+    'GEZEITENPROTOKOLL 05:31 — Barkasse an Leiter 2 gehalten. Besatzung meldet sich nicht.',
   'ui.locNote.office': 'BESUCHERBUCH — letzter Eintrag 22:14. Keine Unterschrift.',
-  'ui.locNote.railyard': 'SCHICHTPROTOKOLL 19:02 — letzter Zug am Signal gehalten. Besatzung nach Hause geschickt.',
+  'ui.locNote.railyard':
+    'SCHICHTPROTOKOLL 19:02 — letzter Zug am Signal gehalten. Besatzung nach Hause geschickt.',
   'ui.locSub': 'Contract 0417 — einer rein, keine Verstärkung',
   'ui.locTitle': 'Nordbecken · Kai 9 · 05:42',
   'ui.locTitle.office': 'Nordbecken · Hafenamt · 05:10',
@@ -179,7 +185,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mastSpotted': 'Der Suchscheinwerfer hat dich',
   'ui.melee': 'Nahkampf',
   'ui.modeClick': 'Ansicht anklicken, um die Maus zu erfassen',
-  'ui.modeDrag': 'Mausfang nicht verfügbar — Maus bewegen zum Umschauen, am Bildschirmrand halten zum Weiterdrehen · Klick feuert · Pfeile oder IJKL drehen auch',
+  'ui.modeDrag':
+    'Mausfang nicht verfügbar — Maus bewegen zum Umschauen, am Bildschirmrand halten zum Weiterdrehen · Klick feuert · Pfeile oder IJKL drehen auch',
   'ui.modeLocked': 'Maus erfasst — Esc gibt sie frei',
   'ui.modeTouch': 'Touch-Steuerung aktiv',
   'ui.move': 'Bewegen',
@@ -191,7 +198,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.mutations': 'Mutationen',
   'ui.newChallenges': 'Herausforderungen erledigt',
   'ui.newRecord': 'Neuer Rekord',
-  'ui.note': 'Jede Fläche, Maschine und jeder Klang entsteht in deinem Browser. Es werden keine Bilder, Modelle oder Audiodateien heruntergeladen.',
+  'ui.note':
+    'Jede Fläche, Maschine und jeder Klang entsteht in deinem Browser. Es werden keine Bilder, Modelle oder Audiodateien heruntergeladen.',
   'ui.objBoat': 'Zur Barkasse',
   'ui.objBoat.berth4': 'Die Barkasse erreichen, bevor sie ablegt',
   'ui.objBoat.railyard': 'Durch das Tor',
@@ -216,12 +224,15 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Einsatz unterbrochen',
   'ui.pickup.ammo': '+{amount} Patronen',
   'ui.pickup.med': '+{amount} Gesundheit',
-  'ui.premise': 'Innerhalb der Absperrung folgen die Maschinen noch dem letzten Befehl, den sie erhalten haben. Finde einen Weg hindurch.',
+  'ui.premise':
+    'Innerhalb der Absperrung folgen die Maschinen noch dem letzten Befehl, den sie erhalten haben. Finde einen Weg hindurch.',
   'ui.pressureCalm': 'Ruhig',
   'ui.pressureHot': 'Heiß',
   'ui.pressureStandard': 'Standard',
-  'ui.qnoteAuto': 'Qualität wurde für dieses Gerät gewählt ({quality}). Senken, wenn die Bildrate stockt.',
-  'ui.qnoteManual': 'Qualitätsänderungen gelten sofort; Schatten und Spiegelungen brauchen ggf. einen Moment zum Neuaufbau.',
+  'ui.qnoteAuto':
+    'Qualität wurde für dieses Gerät gewählt ({quality}). Senken, wenn die Bildrate stockt.',
+  'ui.qnoteManual':
+    'Qualitätsänderungen gelten sofort; Schatten und Spiegelungen brauchen ggf. einen Moment zum Neuaufbau.',
   'ui.qualityDefault': 'Standard',
   'ui.qualityHigh': 'Hoch',
   'ui.qualityLow': 'Niedrig',
@@ -241,13 +252,19 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioCut1': 'Zwei. Sie kommen härter.',
   'ui.radioDone': 'Du bist raus. Das ist der Auftrag.',
   'ui.radioHold': 'Position halten.',
-  'ui.radioHold.railyard': 'Karte angenommen. Das Tor braucht vierzig Sekunden zum Hochfahren — bleib am Panel.',
-  'ui.radioIntro': 'Letzter Abschnitt. Drei Baken rufen die Maschinen noch zum Pier. Schalt sie ab, dann zur Barkasse.',
-  'ui.radioIntro.berth4': 'Letzter Abschnitt. Ein Mast am Nordende gibt ihnen noch Befehle. Kapp den Strom — Schuppen, Stapel — dann leg ihn um.',
-  'ui.radioIntro.office': 'Der Büroblock. Drei Baken — oberste Etage des hohen, die Westbüros, die Garage. Irgendwer hat das Licht angelassen.',
-  'ui.radioIntro.railyard': 'Du bist drin. Das Dispositionsbüro — die Torkarte sollte noch im Schrank liegen. Niemand ist zurückgekommen.',
+  'ui.radioHold.railyard':
+    'Karte angenommen. Das Tor braucht vierzig Sekunden zum Hochfahren — bleib am Panel.',
+  'ui.radioIntro':
+    'Letzter Abschnitt. Drei Baken rufen die Maschinen noch zum Pier. Schalt sie ab, dann zur Barkasse.',
+  'ui.radioIntro.berth4':
+    'Letzter Abschnitt. Ein Mast am Nordende gibt ihnen noch Befehle. Kapp den Strom — Schuppen, Stapel — dann leg ihn um.',
+  'ui.radioIntro.office':
+    'Der Büroblock. Drei Baken — oberste Etage des hohen, die Westbüros, die Garage. Irgendwer hat das Licht angelassen.',
+  'ui.radioIntro.railyard':
+    'Du bist drin. Das Dispositionsbüro — die Torkarte sollte noch im Schrank liegen. Niemand ist zurückgekommen.',
   'ui.radioLow': 'Du bist schwer getroffen. Hinter Stahl und atmen.',
-  'ui.radioMast': 'Beide Zuführungen tot. Der Mast öffnet sich — drei Kerne, Nordende. Bleib aus seinem Licht.',
+  'ui.radioMast':
+    'Beide Zuführungen tot. Der Mast öffnet sich — drei Kerne, Nordende. Bleib aus seinem Licht.',
   'ui.radioVoice': 'Funkstimme',
   'ui.rating': 'Bewertung',
   'ui.ratingClean': 'Sauber',

@@ -19,11 +19,16 @@ afterEach(() => {
 });
 
 describe('keybinds', () => {
-  it('maps default WASD and formats codes', () => {
+  it('maps default WASD, weapon slots, and formats codes', () => {
     expect(getActionForCode('KeyW')).toBe('forward');
     expect(primaryCodeForAction('jump')).toBe('Space');
     expect(formatKeyCode('KeyR')).toBe('R');
     expect(formatKeyCode('ShiftLeft')).toBe('Shift');
+    expect(getActionForCode('Digit1')).toBe('slot1');
+    expect(getActionForCode('Digit2')).toBe('slot2');
+    expect(getActionForCode('Digit3')).toBe('slot3');
+    expect(getActionForCode('Digit4')).toBe('slot4');
+    expect(getActionForCode('KeyQ')).toBe('lastWeapon');
   });
 
   it('rebinds an action and clears the previous code', () => {

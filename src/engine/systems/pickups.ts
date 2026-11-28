@@ -39,7 +39,7 @@ type PickupHost = {
     def?: { pickups?: { ammo: number; med: number } };
   };
   player?: { alive: boolean; pos: Vec; health: number; maxHealth: number; heal(n: number): void };
-  weapon?: { reserve?: number; addAmmo?: (n: number) => void };
+  weapon?: { reserve?: number; maxReserve?: number; addAmmo?: (n: number) => void };
   mutations?: { ids: readonly string[] };
 };
 
@@ -107,12 +107,20 @@ export const createPickups = function createPickups(raw: GameContext) {
     const boost = ctx.mutations?.ids.includes('scarce') ? 2 : 1;
     if (kind === 'ammo') {
       const weapon = ctx.weapon,
-        cap = handfeel.weapon.reserve,
-        have = weapon?.reserve ?? cap;
-      if (!weapon?.addAmmo || cap - have < PICKUP_AMMO * MIN_NEED) return 0;
-      const amount = Math.min(PICKUP_AMMO * boost, cap - have);
+        cap = weapon?.maxReserve ?? handfeel.weapon.reserve,
+        have = weapon?.reserve ?? cap,
+        scaledPickup = Math.max(
+          1,
+          Math.round((PICKUP_AMMO / Math.max(1, handfeel.weapon.reserve)) * cap),
+        );
+      if (!weapon?.addAmmo || cap - have < scaledPickup * MIN_NEED) return 0;
+      const needRatio = (cap - have) / Math.max(1, cap);
+      const amount = Math.min(
+        PICKUP_AMMO * boost,
+        Math.max(1, Math.round(needRatio * handfeel.weapon.reserve)),
+      );
       weapon.addAmmo(amount);
-      return amount;
+      return Math.min(scaledPickup * boost, cap - have);
     }
     const player = ctx.player;
     if (!player || player.maxHealth - player.health < PICKUP_HEAL * MIN_NEED) return 0;

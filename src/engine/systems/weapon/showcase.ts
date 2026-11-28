@@ -47,6 +47,8 @@ export const showcaseWeapon = async function showcaseWeapon(raw: GameContext) {
     weapon.debug.flash = false;
     weapon.debug.empty = false;
     weapon.debug.freeze = !inspectPose;
+    const gunOpt = opts['wgun'];
+    weapon.debug.weaponId = typeof gunOpt === 'string' && gunOpt ? gunOpt : null;
     weapon.reset();
     let camPos: readonly number[] = [defaultCamPos.x, defaultCamPos.y, defaultCamPos.z],
       camTarget: readonly number[] = camPos,
