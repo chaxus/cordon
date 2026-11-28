@@ -4,6 +4,12 @@
  */
 import { createRng } from '../core/prelude';
 import {
+  SEABIRD_ELBOW as ELBOW,
+  SEABIRD_PATH_SHAPE as PATH_SHAPE,
+  SEABIRD_ROOT as ROOT,
+  SEABIRD_WGSL,
+} from '../core/seabird-spec';
+import {
   BufferGeometry,
   Color,
   DoubleSide,
@@ -11,10 +17,6 @@ import {
   Mesh,
   MeshBasicMaterial,
 } from '../three/binds';
-
-/** 翼根和肘离身子中线多远（拼进着色器，见 SEABIRD_WGSL）。 */
-const ROOT = 0.07;
-const ELBOW = 0.42;
 
 /** 一只鸟的三角形（局部 x 朝前、y 朝上、z 沿翼展），左右翼对称。 */
 const half: ReadonlyArray<readonly [number, number, number]> = [
@@ -44,14 +46,7 @@ const body: ReadonlyArray<readonly [number, number, number]> = [
 ];
 const BIRD = [...body, ...half, ...half.map(([x, y, z]) => [x, y, -z] as const)];
 
-/** 航线绕中心在 x 方向走 ±半径、z 方向 ±0.6 半径、上下 ±0.12 半径（拼进着色器，见 SEABIRD_WGSL）。 */
-export const PATH_SHAPE = { x: 1, z: 0.6, y: 0.12 };
-
-/** 着色器（gpu/wgsl/custom/seabirds.wgsl）用的形状常数，由 gpu/custom-specs.ts 拼在着色器源码前面：只有这一份。 */
-export const SEABIRD_WGSL = `const ROOT: f32 = ${ROOT};
-const ELBOW: f32 = ${ELBOW};
-const PATH: vec3f = vec3f(${PATH_SHAPE.x}, ${PATH_SHAPE.y}, ${PATH_SHAPE.z});
-`;
+export { PATH_SHAPE, SEABIRD_WGSL };
 
 /**
  * 三群鸟：航线中心的范围 [x0, x1, y0, y1, z0, z1]、半径范围、几只。范围留出了航线摆动和半个翼展，

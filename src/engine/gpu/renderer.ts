@@ -1009,6 +1009,8 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     pendingModules: PENDING_RESTORE,
   };
 
+  const baker = createBaker(device, textures);
+
   return {
     kind: 'webgpu',
     device,
@@ -1034,7 +1036,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       sky.setFlash(intensity, dir);
     },
     textures,
-    baker: createBaker(device, textures),
+    baker,
     postState,
     resize,
     renderSize: () => renderSize,
@@ -1098,6 +1100,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       device.queue.writeBuffer = queueWrite;
       setAnimationLoop(null);
       sceneDraw.dispose();
+      baker.dispose();
       sky.dispose();
       post.dispose();
       gpuTimer.dispose();

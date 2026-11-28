@@ -1590,6 +1590,16 @@ export const createSceneDraw = (
     dispose() {
       invalidateBundle();
       invalidateShadowCache();
+      geometries.dispose();
+      for (const s of skins.values()) s.buffer.destroy();
+      skins.clear();
+      for (const inst of instances.values()) {
+        inst.matrix.destroy();
+        inst.color.destroy();
+      }
+      instances.clear();
+      for (const cr of customRes.values()) cr.buffer.destroy();
+      customRes.clear();
       objectBuffer?.destroy();
       worldFrame.destroy();
       viewFrame.destroy();

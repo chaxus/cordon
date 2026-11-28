@@ -7,7 +7,7 @@ import type { CustomSpec } from './custom';
 import { apron, sea } from './water-specs';
 import lampsWgsl from './wgsl/custom/lamps.wgsl?raw';
 import seabirdsWgsl from './wgsl/custom/seabirds.wgsl?raw';
-import { SEABIRD_WGSL } from '../world/seabirds';
+import { SEABIRD_WGSL } from '../core/seabird-spec';
 import rainSharedWgsl from './wgsl/custom/rain-shared.wgsl?raw';
 import rainStreaksWgsl from './wgsl/custom/rain-streaks.wgsl?raw';
 import rainDripsWgsl from './wgsl/custom/rain-drips.wgsl?raw';

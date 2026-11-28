@@ -68,6 +68,14 @@ describe('input polarity / viewmodel guards', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('gpu/ never imports world/, props/, or systems/ (only reads RenderList)', () => {
+    const offenders = sourceEntries
+      .filter(([path]) => path.startsWith('./gpu/'))
+      .filter(([, src]) => /from\s+['"](?:\.\.\/)+(?:world|props|systems)(?:\/|['"])/.test(src))
+      .map(([path]) => path);
+    expect(offenders).toEqual([]);
+  });
+
   it('run variations + telegraph readability route through run-variations table', () => {
     const run = read('./core/run-variations.ts');
     expect(run).toMatch(/export const resolveRunVariations/);

@@ -1,13 +1,5 @@
 import { readDefined, playerDims } from '../core/prelude';
 import type { GameContext } from '../context';
-import {
-  audioMasterHz,
-  audioNoiseCeil,
-  audioNoiseFloor,
-  audioGameFlags,
-  audioMaxVoices,
-  audioPitchScale,
-} from './audio';
 import { handfeel, onHandfeelChange } from './handfeel';
 import { getActionForCode, loadKeybinds } from './keybinds';
 import { loadA11y } from './a11y';
@@ -15,6 +7,13 @@ import { loadA11y } from './a11y';
 import { log } from '../core/log';
 import { onLocaleChange, translate, type MessageKey } from '../../i18n';
 import { GameEvents } from '../core/events';
+
+const audioNoiseFloor = 0.0021;
+const audioNoiseCeil = 0.0052;
+const audioPitchScale = 2.1;
+const audioMaxVoices = 3;
+const audioMasterHz = 58;
+const audioGameFlags: Record<string, number> = { pause: 1 };
 
 type InputMode = 'lock' | 'drag' | 'touch';
 type SourceKind = 'key' | 'mouse' | 'touch' | 'pad';
