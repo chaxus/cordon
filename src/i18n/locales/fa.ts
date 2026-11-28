@@ -262,6 +262,8 @@ const catalog: Record<MessageKey, string> = {
     'داخل شدی. دفتر اعزام — کارت دروازه باید هنوز توی کابینت باشد. کسی برنگشت دنبالش.',
   'ui.radioLow': 'سخت خوردی. برو پشت فولاد و نفس بکش.',
   'ui.radioMast': 'هر دو خط قطع. دکل باز می‌شود — سه هسته، انتهای شمال. توی نورش نایست.',
+  'ui.radioSignal': 'سیگنال',
+  'ui.radioSpeech': 'صدا',
   'ui.radioVoice': 'صدای رادیو',
   'ui.rating': 'رتبه',
   'ui.ratingClean': 'تمیز',

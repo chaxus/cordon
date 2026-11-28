@@ -57,9 +57,7 @@ describe('createAppVoice English fallback', () => {
   it('falls back to English voice and fallbackText when locale pack is missing', () => {
     voices = [{ lang: 'en-US', name: 'English' }];
     createAppVoice().speak('سلام', { locale: 'fa', fallbackText: 'Hello control' });
-    expect(spoken).toEqual([
-      { text: 'Hello control', lang: 'en-US', voiceLang: 'en-US' },
-    ]);
+    expect(spoken).toEqual([{ text: 'Hello control', lang: 'en-US', voiceLang: 'en-US' }]);
   });
 
   it('keeps localized text when falling back without fallbackText', () => {
@@ -67,5 +65,24 @@ describe('createAppVoice English fallback', () => {
     createAppVoice().speak('سلام', { locale: 'fa' });
     expect(spoken[0]?.text).toBe('سلام');
     expect(spoken[0]?.lang.toLowerCase().startsWith('en')).toBe(true);
+  });
+
+  it('prefers neural/natural voices over legacy compact or novelty voices for the same locale', () => {
+    const picked: string[] = [];
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [
+        { lang: 'en-US', name: 'Zarvox' },
+        { lang: 'en-US', name: 'Fred Compact' },
+        { lang: 'en-US', name: 'Microsoft Guy Online (Natural)' },
+        { lang: 'en-US', name: 'Google US English' },
+      ],
+      cancel: vi.fn(),
+      speak: (u: { voice: { name: string } | null }) => {
+        picked.push(u.voice?.name ?? '');
+      },
+      addEventListener: vi.fn(),
+    });
+    createAppVoice().speak('Three beacons left.', { locale: 'en', mood: 'briefing' });
+    expect(picked[0]).toBe('Microsoft Guy Online (Natural)');
   });
 });

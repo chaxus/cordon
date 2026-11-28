@@ -265,6 +265,8 @@ const catalog: Record<MessageKey, string> = {
   'ui.radioLow': 'Du bist schwer getroffen. Hinter Stahl und atmen.',
   'ui.radioMast':
     'Beide Zuführungen tot. Der Mast öffnet sich — drei Kerne, Nordende. Bleib aus seinem Licht.',
+  'ui.radioSignal': 'Signal',
+  'ui.radioSpeech': 'Stimme',
   'ui.radioVoice': 'Funkstimme',
   'ui.rating': 'Bewertung',
   'ui.ratingClean': 'Sauber',

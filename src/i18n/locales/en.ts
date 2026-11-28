@@ -182,6 +182,8 @@ const en = {
   'ui.pressureStandard': 'Standard',
   'ui.pressureHot': 'Hot',
   'ui.radioVoice': 'Radio voice',
+  'ui.radioSignal': 'Signal',
+  'ui.radioSpeech': 'Voice',
   'ui.fireMode': 'Fire mode',
   'ui.fireAuto': 'AUTO',
   'ui.fireSemi': 'SEMI',

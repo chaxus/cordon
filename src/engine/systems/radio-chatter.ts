@@ -6,6 +6,7 @@ import type { GameContext } from '../context';
 import { GameEvents } from '../core/events';
 import { translate, translateFor, type MessageKey } from '../../i18n';
 import { createChatterGate, type ChatterKey } from './radio-gate';
+import type { RadioMood } from './radio-dsp';
 
 /** Seconds without relay progress before nudging to check the compass. */
 const IDLE_SEC = 75;
@@ -27,6 +28,20 @@ const LINES: Record<ChatterKey, readonly MessageKey[]> = {
   dead: ['ui.chat.dead'],
 };
 
+const MOOD_BY_KEY: Record<ChatterKey, RadioMood> = {
+  hit: 'urgent',
+  lurcher: 'urgent',
+  spotters: 'urgent',
+  ammoLow: 'urgent',
+  dead: 'fatal',
+  streak: 'tactical',
+  melee: 'tactical',
+  med: 'tactical',
+  ammo: 'tactical',
+  idle: 'briefing',
+  recovered: 'tactical',
+};
+
 type ChatterHost = {
   events: { on(event: string, fn: (payload?: unknown) => void): void };
   time?: { t: number };
@@ -34,7 +49,7 @@ type ChatterHost = {
     radio?: (
       text: string,
       secs?: number,
-      opts?: { ifIdle?: boolean; fallbackText?: string },
+      opts?: { ifIdle?: boolean; fallbackText?: string; mood?: RadioMood },
     ) => boolean;
   };
   player?: { health: number; maxHealth: number; alive: boolean };
@@ -66,6 +81,7 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
       ctx.hud?.radio?.(text, secs, {
         ifIdle: key !== 'dead',
         fallbackText: translateFor('en', msg),
+        mood: MOOD_BY_KEY[key],
       })
     ) {
       gate.mark(key, t);

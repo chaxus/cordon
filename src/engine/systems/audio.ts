@@ -21,6 +21,12 @@ import { runVariations } from '../core/run-variations';
 import { DEFAULT_KEY_CODE_TO_ACTION } from './keybinds';
 import { resolveLevelDef } from '../world/levels';
 import { createAppVoice } from '../../i18n/voice';
+import {
+  createRadioDsp,
+  normalizeRadioMode,
+  type RadioMood,
+  type RadioVoiceMode,
+} from './radio-dsp';
 
 interface SoundDef {
   n: number;
@@ -179,6 +185,7 @@ interface AudioEvent {
   kind?: unknown;
   text?: unknown;
   fallbackText?: unknown;
+  mood?: unknown;
   surface?: unknown;
   pos?: unknown;
   point?: unknown;
@@ -1583,6 +1590,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
   };
   ln(GameEvents.ExtractionReached, Zo);
+  const radioDsp = createRadioDsp(audioCtx, pauseFadeGain, rand);
+  let radioDuck = 1;
   ln(GameEvents.Thunder, (te: AudioEvent): void => {
     const he = fxClamp(te.intensity !== null ? Number(te.intensity) : 0.6, 0.1, 1);
     playOneShot('thunder', {
@@ -1591,63 +1600,75 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       gain: 0.35 + 0.65 * he,
       jitter: 0.1,
     });
+    radioDsp.pulseInterference(0.55 + 0.45 * he);
+  });
+  ln(GameEvents.PlayerHit, (te: AudioEvent): void => {
+    const dmg = Number(te.amount) || 10;
+    radioDsp.pulseInterference(fxClamp(dmg / 35, 0.3, 0.9));
   });
   ln(GameEvents.UiClick, (): boolean => playOneShot('ui_click'));
   ln(GameEvents.UiHover, (): boolean => playOneShot('ui_hover'));
-  // Radio Voice: Browser Speaks (Web Speech). It can't get into Web Audio, can Meeting Radio.
-  // So just keep the tone down a little bit, speed it up, and press the walkie button.
   /** The number of times the enemy's footsteps is down. */
   let enemyStepGain = 1;
   const radioVoice = createAppVoice();
-  /** There is a lot more to wait for: more than just skip a new line, so that the voice doesn't fall too far behind. */
+  /** Cap queued lines so voice never lags behind gameplay subtitles. */
   const RADIO_QUEUE_MAX = 2;
-  let radioVoiceOn = true,
+  const asRadioMood = (value: unknown): RadioMood =>
+    value === 'briefing' || value === 'tactical' || value === 'urgent' || value === 'fatal'
+      ? value
+      : 'tactical';
+  let radioMode: RadioVoiceMode = 'signal',
     radioPending = 0,
-    radioHeldWhilePaused: { text: string; fallbackText?: string }[] = [];
-  const speakRadio = (text: string, fallbackText?: string): void => {
-    if (radioPending >= RADIO_QUEUE_MAX) {
+    radioHeldWhilePaused: { text: string; fallbackText?: string; mood: RadioMood }[] = [];
+  const speakRadio = (text: string, fallbackText?: string, mood: RadioMood = 'tactical'): void => {
+    if (radioMode === 'off' || radioPending >= RADIO_QUEUE_MAX) {
       return;
     }
     radioPending += 1;
-    playOneShot('radio_squelch');
-    // Queue: After the subtitles, change the next sentence, but the voice is slower Wider, the interruption will cut off the long sentence.
+    if (radioMode === 'signal' || !radioVoice.supported) {
+      radioDsp.playSignal(text, mood, (): void => {
+        radioPending = Math.max(0, radioPending - 1);
+      });
+      return;
+    }
+    radioDsp.beginExternal(mood);
     radioVoice.speak(text, {
       queue: true,
-      pitch: 0.82,
-      rate: 1.08,
+      mood,
       volume: fxClamp(volume, 0, 1),
       ...(fallbackText !== undefined ? { fallbackText } : {}),
       onEnd: (): void => {
         radioPending = Math.max(0, radioPending - 1);
-        playOneShot('radio_squelch', { gain: 0.7 });
+        radioDsp.endExternal(mood);
       },
     });
   };
   const stopRadio = (): void => {
     radioVoice.cancel();
+    radioDsp.cancel();
     radioPending = 0;
     radioHeldWhilePaused = [];
   };
   ln(GameEvents.RadioLine, (te: AudioEvent): void => {
     const text = typeof te.text === 'string' ? te.text : '';
     const fallbackText = typeof te.fallbackText === 'string' ? te.fallbackText : undefined;
-    if (!radioVoiceOn || !radioVoice.supported || !text) {
+    const mood = asRadioMood(te.mood);
+    if (radioMode === 'off' || !text) {
       return;
     }
-    // When the pause is over, the HUD subtitles go down as they go.
     if (isPaused) {
       radioHeldWhilePaused = [
         ...radioHeldWhilePaused,
-        { text, ...(fallbackText !== undefined ? { fallbackText } : {}) },
+        { text, mood, ...(fallbackText !== undefined ? { fallbackText } : {}) },
       ].slice(-RADIO_QUEUE_MAX);
       return;
     }
-    speakRadio(text, fallbackText);
+    speakRadio(text, fallbackText, mood);
   });
   ln(GameEvents.GameState, (te: AudioEvent): void => {
-    // The pause is just to stop; to die, to reopen, to return to the title, to drop everything.
     if (te.state === 'paused') {
       radioVoice.cancel();
+      radioDsp.cancel();
       radioPending = 0;
     } else if (te.state === 'title' || te.state === 'dead' || te.state === 'intro') {
       stopRadio();
@@ -1787,11 +1808,13 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       ut = 0.12 + rand() * 0.88;
     }
     pt += (ut - pt) * ye(0.5);
-    Oe.rain.setGain(ambienceLevel * (1 - 0.93 * interiorMix) * 0.95);
-    Oe.rainIn.setGain(ambienceLevel * interiorMix * 0.95);
-    Oe.wind.setGain(ambienceLevel * (0.3 + 0.7 * pt) * (1 - 0.65 * interiorMix) * 0.75);
+    radioDuck += ((radioDsp.isActive() ? 0.56 : 1) - radioDuck) * ye(6);
+    const stormDuck = 0.78 + 0.22 * radioDuck;
+    Oe.rain.setGain(ambienceLevel * (1 - 0.93 * interiorMix) * 0.95 * stormDuck);
+    Oe.rainIn.setGain(ambienceLevel * interiorMix * 0.95 * stormDuck);
+    Oe.wind.setGain(ambienceLevel * (0.3 + 0.7 * pt) * (1 - 0.65 * interiorMix) * 0.75 * stormDuck);
     Oe.wind.setPitch(0.9 + 0.25 * pt);
-    Oe.sea.setGain(ambienceLevel * (1 - 0.5 * interiorMix) * 1);
+    Oe.sea.setGain(ambienceLevel * (1 - 0.5 * interiorMix) * 1 * stormDuck);
     // Waves outside the dock line 3 m, follow the listeners along the dock, and the range follows the map (world/levels Instruction)
     Oe.sea.setPos([
       seaTerrain.quayX + 3,
@@ -1813,7 +1836,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     })();
     musicIntensity += (ct - musicIntensity) * ye(2);
     musicDuck += (1 - musicDuck) * ye(3.5);
-    musicDuckGain.gain.value = musicDuck * (isPaused ? 0.45 : 1);
+    musicDuckGain.gain.value = musicDuck * radioDuck * (isPaused ? 0.45 : 1);
     if (Xe.playing) {
       const De = musicMixForState(musicIntensity),
         it = ye(1 / 0.5);
@@ -2061,22 +2084,28 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     setStepGain(gain: number): void {
       enemyStepGain = fxClamp(gain, 0, 1);
     },
-    /** The "radio voice" switch in the set; it stops when it's off. */
-    setVoice(on: boolean): void {
-      radioVoiceOn = on;
-      if (!on) {
+    /** Radio mode ('signal' | 'voice' | 'off', or legacy boolean); cancels immediately when off. */
+    setVoice(mode: RadioVoiceMode | boolean): void {
+      radioMode = normalizeRadioMode(mode);
+      if (radioMode === 'off') {
         stopRadio();
+      }
+    },
+    /** Play a decoded pre-recorded voice clip through the full radio DSP chain (future Route 1 hook). */
+    playRadioClip(buffer: AudioBuffer, mood: RadioMood = 'tactical'): void {
+      if (radioMode !== 'off') {
+        radioDsp.playClip(buffer, mood);
       }
     },
     setPaused(te: boolean): void {
       // ue gates bus silence in update; paused ⇒ muted.
       const resumed = isPaused && !te;
       isPaused = te;
-      if (resumed && radioVoiceOn) {
+      if (resumed && radioMode !== 'off') {
         const held = radioHeldWhilePaused;
         radioHeldWhilePaused = [];
         for (const line of held) {
-          speakRadio(line.text, line.fallbackText);
+          speakRadio(line.text, line.fallbackText, line.mood);
         }
       }
     },

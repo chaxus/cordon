@@ -257,6 +257,8 @@ const catalog: Record<MessageKey, string> = {
     '들어왔다. 배차실 — 게이트 카드는 아직 캐비닛에 있을 거야. 아무도 안 찾으러 왔어.',
   'ui.radioLow': '크게 맞았다. 강철 뒤로 숨고 숨 고르자.',
   'ui.radioMast': '둘 다 끊었다. 마스트가 열린다 — 코어 셋, 북쪽 끝. 빛 속에 서지 마.',
+  'ui.radioSignal': '무전 신호',
+  'ui.radioSpeech': '음성',
   'ui.radioVoice': '무전 음성',
   'ui.rating': '등급',
   'ui.ratingClean': '깨끗',

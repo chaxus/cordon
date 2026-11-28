@@ -33,6 +33,7 @@ import './ranui';
 import { GameEvents } from '../../core/events';
 import { hitMarkerProfile, resolveHitMarkerKind, type HitMarkerKind } from '../handfeel';
 import { a11y, loadA11y, setA11y } from '../a11y';
+import { normalizeRadioMode, type RadioMood, type RadioVoiceMode } from '../radio-dsp';
 import { DAILY_STRIPPED, dailyDate, isDailyDate } from '../daily';
 import {
   CHALLENGES,
@@ -65,6 +66,8 @@ interface RadioLine {
   secs: number;
   /** English copy for TTS when the active locale has no voice pack. */
   fallbackText?: string;
+  /** Situational radio mood for DSP carrier/prosody shaping. */
+  mood?: RadioMood;
 }
 interface FeedLine {
   el: HTMLElement;
@@ -127,8 +130,8 @@ interface HudSettings {
   sens: number;
   invertY: boolean;
   volume: number;
-  /** The radio lines should be read. */
-  voice: boolean;
+  /** Radio comms mode: encrypted signal, browser speech, or off. */
+  voice: RadioVoiceMode;
   /** # One new # */
   mutations: boolean;
   fov: number;
@@ -144,7 +147,10 @@ interface MenuActions {
 }
 interface MenuRoot {
   input: HudHost['input'];
-  audio?: { setVolume?: (volume: number) => void; setVoice?: (on: boolean) => void };
+  audio?: {
+    setVolume?: (volume: number) => void;
+    setVoice?: (mode: RadioVoiceMode | boolean) => void;
+  };
   player?: { setFov?: (fov: number) => void };
   params: { shot?: string; q?: string; daily?: string };
   quality: { name?: string };
@@ -561,7 +567,7 @@ function createHud(raw: GameContext) {
     radio(
       text: string,
       secs: number = 4.5,
-      opts: { ifIdle?: boolean; fallbackText?: string } = {},
+      opts: { ifIdle?: boolean; fallbackText?: string; mood?: RadioMood } = {},
     ): boolean {
       if (!text || (opts.ifIdle && (currentRadio || radioQueue.length))) {
         return false;
@@ -570,6 +576,7 @@ function createHud(raw: GameContext) {
         text,
         secs,
         ...(opts.fallbackText !== undefined ? { fallbackText: opts.fallbackText } : {}),
+        ...(opts.mood !== undefined ? { mood: opts.mood } : {}),
       });
       return true;
     },
@@ -972,6 +979,7 @@ function createHud(raw: GameContext) {
         ...(currentRadio.fallbackText !== undefined
           ? { fallbackText: currentRadio.fallbackText }
           : {}),
+        ...(currentRadio.mood !== undefined ? { mood: currentRadio.mood } : {}),
       });
     }
     const text = currentRadio.text;
@@ -995,16 +1003,17 @@ function createHud(raw: GameContext) {
   return (onResize(), hud);
 }
 const hudSettingsKey = 'cordon.settings.v1',
-  hudDefaultSettings = {
+  hudDefaultSettings: HudSettings = {
     quality: 'auto',
     sens: 1,
     invertY: false,
     volume: 0.8,
-    voice: true,
+    voice: 'signal',
     mutations: false,
     fov: playerDims.fov,
   },
-  hudQualityLevels = ['low', 'medium', 'high', 'ultra'];
+  hudQualityLevels = ['low', 'medium', 'high', 'ultra'],
+  hudVoiceModes: readonly RadioVoiceMode[] = ['signal', 'voice', 'off'];
 const hudLoadSettings = function hudLoadSettings() {
   const settings = { ...hudDefaultSettings };
   try {
@@ -1023,8 +1032,8 @@ const hudLoadSettings = function hudLoadSettings() {
       if (Number.isFinite(stored.fov)) {
         settings.fov = Math.min(95, Math.max(60, stored.fov));
       }
-      if (typeof stored.voice === 'boolean') {
-        settings.voice = stored.voice;
+      if ('voice' in stored) {
+        settings.voice = normalizeRadioMode(stored.voice);
       }
       if (typeof stored.mutations === 'boolean') {
         settings.mutations = stored.mutations;
@@ -1246,7 +1255,14 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <div class="row"><label for="s-sens" data-i18n="ui.sensitivity">${translate('ui.sensitivity')}</label><div class="slider"><input id="s-sens" type="range" min="0.2" max="3" step="0.05"><output data-o="sens"></output></div></div>
       <div class="row"><label id="l-inv" data-i18n="ui.invertY">${translate('ui.invertY')}</label><button class="toggle" data-act="invert" aria-labelledby="l-inv" aria-pressed="false"><i></i><span>${translate('ui.off')}</span></button></div>
       <div class="row"><label for="s-vol" data-i18n="ui.volume">${translate('ui.volume')}</label><div class="slider"><input id="s-vol" type="range" min="0" max="100" step="1"><output data-o="vol"></output></div></div>
-      <div class="row"><label id="l-voice" data-i18n="ui.radioVoice">${translate('ui.radioVoice')}</label><button class="toggle" data-act="voice" aria-labelledby="l-voice" aria-pressed="true"><i></i><span>${translate('ui.on')}</span></button></div>
+      <div class="row"><label id="l-voice" data-i18n="ui.radioVoice">${translate('ui.radioVoice')}</label>
+        <div class="seg" role="group" aria-labelledby="l-voice">${hudVoiceModes
+          .map((mode) => {
+            const key: MessageKey =
+              mode === 'signal' ? 'ui.radioSignal' : mode === 'voice' ? 'ui.radioSpeech' : 'ui.off';
+            return `<button data-vmode="${mode}" data-i18n="${key}" aria-pressed="${mode === 'signal'}">${translate(key)}</button>`;
+          })
+          .join('')}</div></div>
       <div class="row"><label id="l-mut" data-i18n="ui.mutations">${translate('ui.mutations')}</label><button class="toggle" data-act="mutations" aria-labelledby="l-mut" aria-pressed="false"><i></i><span>${translate('ui.off')}</span></button></div>
       <div class="row"><label for="s-fov" data-i18n="ui.fov">${translate('ui.fov')}</label><div class="slider"><input id="s-fov" type="range" min="60" max="95" step="1"><output data-o="fov"></output></div></div>
       <div class="row" data-row="fs"><label id="l-fs" data-i18n="ui.display">${translate('ui.display')}</label><r-button class="btn small" data-act="fullscreen" aria-label="${translate('ui.display')} ${translate('ui.enterFs')}"><span id="fs-t">${translate('ui.enterFs')}</span></r-button></div>
@@ -1349,7 +1365,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       }
     };
     syncToggle('[data-act="invert"]', menuSettings.invertY);
-    syncToggle('[data-act="voice"]', menuSettings.voice);
+    for (const button of queryAll('.seg button[data-vmode]')) {
+      button.setAttribute('aria-pressed', String(button.dataset['vmode'] === menuSettings.voice));
+    }
     syncToggle('[data-act="mutations"]', menuSettings.mutations);
     syncToggle('[data-act="a11y-contrast"]', a11y.highContrast);
     syncToggle('[data-act="a11y-motion"]', a11y.reduceMotion);
@@ -1637,6 +1655,13 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       hudSaveSettings(menuSettings);
       return;
     }
+    if (button.dataset['vmode']) {
+      menuSettings.voice = normalizeRadioMode(button.dataset['vmode']);
+      syncSettingsFromDom('voice');
+      applyQualityLabel();
+      hudSaveSettings(menuSettings);
+      return;
+    }
     if (button.dataset['tab']) {
       selectTab(button.dataset['tab']);
       return;
@@ -1667,12 +1692,6 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           } else if (act === 'mutations') {
             // Effective at the next deployment and this is the same.
             menuSettings.mutations = !menuSettings.mutations;
-            applyQualityLabel();
-            hudSaveSettings(menuSettings);
-          } else if (act === 'voice') {
-            menuSettings.voice = !menuSettings.voice;
-            syncSettingsFromDom('voice');
-            // The display of the switch was refreshed by syncToggle from applyQualityLabel
             applyQualityLabel();
             hudSaveSettings(menuSettings);
           } else if (act === 'a11y-contrast') {
@@ -1992,7 +2011,10 @@ const hudStrings = {
     translate('ui.compassW'),
     translate('ui.compassNW'),
   ],
-  hudRadioCopy = (key: Parameters<typeof translate>[0], params?: Parameters<typeof translate>[1]) => ({
+  hudRadioCopy = (
+    key: Parameters<typeof translate>[0],
+    params?: Parameters<typeof translate>[1],
+  ) => ({
     text: translate(key, params),
     fallbackText: translateFor('en', key, params),
   }),
