@@ -82,7 +82,7 @@ Goal: Eliminate "detached wrist tubes" and "fisted slap/rack" artifacts across a
   - `SUPPORT_RACK_HAND` (index/middle-finger hook for charging handle rack)
   - All 4 poses share identical vertex topology (`hand-model.test.ts` verified) for smooth zero-allocation weighted blending (`setSupportHandPose(wMag, wSlap, wRack)` driven by `plan.handPose`).
 
-### Stage 3: Multi-Weapon Roster, GPU-Skinned Arms & Staged Reloads — **In Progress**
+### Stage 3: Multi-Weapon Roster, GPU-Skinned Arms & Staged Reloads — **Done**
 
 Goal: Scale cleanly to 4 distinct weapon classes (carbine, SMG, pump shotgun, sidearm) sharing one continuous GPU-skinned arm rig, holster/draw transitions, and staged/interruptible reloads with zero external asset bloat and zero WGSL changes.
 
