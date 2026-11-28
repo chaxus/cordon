@@ -1,0 +1,1601 @@
+/**
+ * 把 RenderList（render-list.ts）的绘制项编码进阴影 / 世界 / 视图模型三个 pass。
+ * uniform 布局与 scene-shaders.ts 的 Frame / Obj / Skin 结构一一对应。
+ */
+
+import { ENV_LEVELS } from './sky';
+import {
+  createGeometryCache,
+  SKIN_FLOATS,
+  VERTEX_FLOATS,
+  type GeometryGpu,
+} from './geometry-cache';
+import {
+  ENV_INTENSITY_INDOORS,
+  type CustomDraw,
+  type DrawVariant,
+  type InstanceData,
+  type RenderDraw,
+  type RenderList,
+  type ResourceId,
+  type ResourceUpdates,
+  type SkinData,
+  type SurfaceTextures,
+} from './render-list';
+import { SCENE_DRAW_SHADER, SCENE_LIGHTING_WGSL, SCENE_SHADOW_SHADER } from './scene-shaders';
+import { customShaderSource, uniformLayout, type CustomSpec } from './custom';
+import type { TextureStore } from './textures';
+
+/** materials 的 SL_ACUT（镂空）在贴花补丁参数第 11 位里的标志位，同 render/extract.ts。 */
+const SL_ACUT_BIT = 8;
+const FRAME_BYTES = 896;
+/** Frame.view 的位置：points（16 × 8 个 float）之后。 */
+const FRAME_VIEW_FLOAT = 204;
+const FRAME_POINTS_FLOAT = 76;
+const MAX_POINT_LIGHTS = 16;
+/** 每个绘制项的 storage 槽位：Obj 结构正好 256 字节（同时满足 minStorageBufferOffsetAlignment）。 */
+const OBJECT_STRIDE = 256;
+const OBJECT_BYTES = 256;
+
+/** height：渲染目标的像素高（自定义材质算一像素的世界尺寸用）。 */
+export type ViewSetup = {
+  view: Float32Array;
+  proj: Float32Array;
+  camPos: readonly [number, number, number];
+  height: number;
+};
+export type LightingSetup = {
+  sunDir: readonly [number, number, number];
+  sunColor: readonly [number, number, number];
+  sunIntensity: number;
+  /** scene.environmentIntensity（旧版 envIntensityOutdoors）。 */
+  envIntensity: number;
+  /** 视图模型 pass：环境强度（已乘 viewFill）与是否用室内探针（相机在室内盒里）。 */
+  viewmodelEnvIntensity: number;
+  viewmodelInterior: boolean;
+  /** 正在拍室内探针。 */
+  capturingInterior?: boolean;
+  lvp0: Float32Array;
+  lvp1: Float32Array;
+  cascadeSplit: number;
+  /** 近级宽、远级宽、深度跨度（米），PCSS 按米换算半影。 */
+  shadowExtent: readonly [number, number, number];
+  time: number;
+};
+
+const mul4 = (out: Float32Array, a: ArrayLike<number>, b: ArrayLike<number>): Float32Array => {
+  for (let c = 0; c < 4; c += 1) {
+    for (let r = 0; r < 4; r += 1) {
+      let s = 0;
+      for (let k = 0; k < 4; k += 1) s += (a[k * 4 + r] as number) * (b[c * 4 + k] as number);
+      out[c * 4 + r] = s;
+    }
+  }
+  return out;
+};
+
+/** model 左上 3×3 的逆转置，按列写入 out[o..o+11]（三个 vec4）。 */
+const writeNormalMatrix = (out: Float32Array, o: number, e: ArrayLike<number>): void => {
+  const a = (r: number, c: number): number => e[c * 4 + r] as number;
+  const c00 = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1);
+  const c01 = -(a(1, 0) * a(2, 2) - a(1, 2) * a(2, 0));
+  const c02 = a(1, 0) * a(2, 1) - a(1, 1) * a(2, 0);
+  const c10 = -(a(0, 1) * a(2, 2) - a(0, 2) * a(2, 1));
+  const c11 = a(0, 0) * a(2, 2) - a(0, 2) * a(2, 0);
+  const c12 = -(a(0, 0) * a(2, 1) - a(0, 1) * a(2, 0));
+  const c20 = a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1);
+  const c21 = -(a(0, 0) * a(1, 2) - a(0, 2) * a(1, 0));
+  const c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
+  const det = a(0, 0) * c00 + a(0, 1) * c01 + a(0, 2) * c02;
+  const k = det !== 0 ? 1 / det : 0;
+  // 逆转置 = 余子式矩阵 / det；第 c 列为 (C0c, C1c, C2c)
+  out[o] = c00 * k;
+  out[o + 1] = c10 * k;
+  out[o + 2] = c20 * k;
+  out[o + 3] = 0;
+  out[o + 4] = c01 * k;
+  out[o + 5] = c11 * k;
+  out[o + 6] = c21 * k;
+  out[o + 7] = 0;
+  out[o + 8] = c02 * k;
+  out[o + 9] = c12 * k;
+  out[o + 10] = c22 * k;
+  out[o + 11] = 0;
+};
+
+/** 一帧最多几个平面反射（码头地面、海面）。 */
+export const MAX_REFLECTIONS = 2;
+
+export type SceneDraw = {
+  /** 收下两次提取之间的资源变化：上传几何体与贴图，释放被回收的 id（在 prepare 之前调用）。 */
+  applyUpdates(updates: ResourceUpdates): void;
+  /** 每帧调用：上传几何、实例、骨骼与 uniform。 */
+  /** reflections：平面反射相机（每个一份帧 uniform，最多 MAX_REFLECTIONS 个；encodeWorld 传 only 时按 slot 用）。 */
+  prepare(
+    list: RenderList,
+    world: ViewSetup,
+    viewmodel: ViewSetup,
+    lighting: LightingSetup,
+    reflections?: ReadonlyArray<ViewSetup | null>,
+  ): void;
+  encodeShadow(
+    pass: GPURenderPassEncoder,
+    cascade: 0 | 1,
+    filter?: 'all' | 'static' | 'dynamic',
+  ): void;
+  /** 检查指定级联的静态阴影缓存是否仍有效（lvp 与可见静态投影体均未变化）。 */
+  shadowStaticMatches(cascade: 0 | 1, lvp: Float32Array): boolean;
+  /** 标记指定级联的静态阴影已烘焙完成，记录当前 lvp 与静态投影体签名。 */
+  markShadowStaticBaked(cascade: 0 | 1, lvp: Float32Array): void;
+  /** 当前帧指定级联是否存在可见的动态投影体（skinned / instanced）。 */
+  hasDynamicShadow(cascade: 0 | 1): boolean;
+  /** 主动使两级静态阴影缓存失效（例如拍完室内探针覆盖阴影图后）。 */
+  invalidateShadowCache(): void;
+  /** 捕获立方体图时置 true（左手系视图，正面绕向反转）。 */
+  setMirrored(on: boolean): void;
+  /** 之后 encode 的目标采样数（管线按它取）。 */
+  setSampleCount(n: number): void;
+  /** 天空环境图 / 室内探针（预过滤立方体图，ENV_LEVELS 级）。 */
+  setEnvironment(env: GPUTextureView | null, interior: GPUTextureView | null): void;
+  /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform。 */
+  encodeWorld(pass: GPURenderPassEncoder, only?: ReadonlySet<ResourceId>, slot?: number): void;
+  encodeViewmodel(pass: GPURenderPassEncoder): void;
+  stats(): {
+    draws: number;
+    /** 含阴影 pass 的全部绘制、全部 set* / draw* 命令、实际切换管线的次数（本帧到目前为止）。 */
+    allDraws: number;
+    commands: number;
+    pipelineChanges: number;
+    tris: number;
+    items: number;
+    lights: number;
+    geometryBytes: number;
+    skipped: Record<string, number>;
+    /** 自定义材质：每种画了几份（实例数）。 */
+    custom: Record<string, number>;
+    /** 本帧是否命中静态不透明世界 RenderBundle 缓存，及 bundle 内包含的绘制数。 */
+    bundleHit: boolean;
+    bundleDraws: number;
+    /** 本帧两级阴影（cascade 0/1）是否命中静态阴影缓存。 */
+    shadowCacheHits: [boolean, boolean];
+  };
+  dispose(): void;
+};
+
+export const createSceneDraw = (
+  device: GPUDevice,
+  opts: { hdrFormat: GPUTextureFormat; shadowView: GPUTextureView; textures: TextureStore },
+): SceneDraw => {
+  const textures = opts.textures;
+  const geometries = createGeometryCache(device);
+  const drawModule = device.createShaderModule({ code: SCENE_DRAW_SHADER });
+  const shadowModule = device.createShaderModule({ code: SCENE_SHADOW_SHADER });
+
+  const frameLayout = device.createBindGroupLayout({
+    entries: [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'uniform' },
+      },
+      {
+        binding: 1,
+        // 顶点阶段也读：粒子在顶点里按阴影图算一团烟受到多少太阳光（gpu/wgsl/custom/particle.wgsl）
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        texture: { sampleType: 'depth', viewDimension: '2d-array' },
+      },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'comparison' } },
+      {
+        binding: 3,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: { sampleType: 'float', viewDimension: 'cube' },
+      },
+      { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+      {
+        binding: 5,
+        visibility: GPUShaderStage.FRAGMENT,
+        texture: { sampleType: 'float', viewDimension: 'cube' },
+      },
+    ],
+  });
+  const shadowFrameLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }],
+  });
+  const objectStorageLayout = device.createBindGroupLayout({
+    entries: [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'read-only-storage' },
+      },
+    ],
+  });
+  const objectDynamicLayout = device.createBindGroupLayout({
+    entries: [
+      {
+        binding: 0,
+        visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+        buffer: { type: 'read-only-storage', hasDynamicOffset: true, minBindingSize: OBJECT_BYTES },
+      },
+    ],
+  });
+  const skinLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+    ],
+  });
+  const materialLayout = device.createBindGroupLayout({
+    entries: [
+      { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+    ],
+  });
+  // 阴影蒙皮管线的第 2 组占位（bind group 编号必须连续，蒙皮在第 3 组）
+  const emptyLayout = device.createBindGroupLayout({ entries: [] });
+  const emptyGroup = device.createBindGroup({ layout: emptyLayout, entries: [] });
+
+  const baseVertex: GPUVertexBufferLayout = {
+    arrayStride: VERTEX_FLOATS * 4,
+    attributes: [
+      { shaderLocation: 0, offset: 0, format: 'float32x3' },
+      { shaderLocation: 1, offset: 12, format: 'float32x3' },
+      { shaderLocation: 2, offset: 24, format: 'float32x2' },
+      { shaderLocation: 3, offset: 32, format: 'float32x3' },
+    ],
+  };
+  const vertexBuffers = (variant: DrawVariant): GPUVertexBufferLayout[] => {
+    if (variant === 'instanced') {
+      return [
+        baseVertex,
+        {
+          arrayStride: 64,
+          stepMode: 'instance',
+          attributes: [0, 1, 2, 3].map((i) => ({
+            shaderLocation: 4 + i,
+            offset: i * 16,
+            format: 'float32x4' as const,
+          })),
+        },
+        {
+          arrayStride: 12,
+          stepMode: 'instance',
+          attributes: [{ shaderLocation: 8, offset: 0, format: 'float32x3' }],
+        },
+      ];
+    }
+    if (variant === 'skinned') {
+      return [
+        baseVertex,
+        {
+          arrayStride: SKIN_FLOATS * 4,
+          attributes: [
+            { shaderLocation: 4, offset: 0, format: 'float32x4' },
+            { shaderLocation: 5, offset: 16, format: 'float32x4' },
+          ],
+        },
+      ];
+    }
+    return [baseVertex];
+  };
+  const layoutFor = (
+    variant: DrawVariant,
+    frame: GPUBindGroupLayout,
+    shadow: boolean,
+    cutout = false,
+  ): GPUPipelineLayout => {
+    const objLayout = variant === 'instanced' ? objectDynamicLayout : objectStorageLayout;
+    if (shadow && cutout)
+      return device.createPipelineLayout({
+        bindGroupLayouts: [frame, objLayout, materialLayout],
+      });
+    const third = shadow ? emptyLayout : materialLayout;
+    const groups =
+      variant === 'skinned'
+        ? [frame, objLayout, third, skinLayout]
+        : shadow
+          ? [frame, objLayout]
+          : [frame, objLayout, third];
+    return device.createPipelineLayout({ bindGroupLayouts: groups });
+  };
+
+  let mirrored = false;
+  /** 当前目标的采样数（主画面 4× MSAA，反射 / 探针 1）。 */
+  let samples = 1;
+  const pipelines = new Map<string, GPURenderPipeline>();
+  const pipelineFor = (item: RenderDraw, variant: DrawVariant): GPURenderPipeline => {
+    // 镂空材质（铁丝网之类）在多重采样的目标上用 alpha-to-coverage：网眼按覆盖率平滑过渡，而不是逐像素抖动
+    const coverage =
+      samples > 1 && item.blend === 'opaque' && ((item.surface.decal[11] ?? 0) & SL_ACUT_BIT) !== 0;
+    const key = `${variant}|${item.shading}|${item.blend}|${item.cull}|${item.depthWrite}|${item.depthBias}|${item.depthBiasSlope}|${mirrored}|${samples}|${coverage}`;
+    let p = pipelines.get(key);
+    if (p) return p;
+    const blend: GPUBlendState | undefined =
+      item.blend === 'additive'
+        ? {
+            color: { srcFactor: 'src-alpha', dstFactor: 'one' },
+            alpha: { srcFactor: 'one', dstFactor: 'one' },
+          }
+        : item.blend === 'alpha'
+          ? {
+              color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+              alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+            }
+          : undefined;
+    p = device.createRenderPipeline({
+      layout: layoutFor(variant, frameLayout, false),
+      vertex: { module: drawModule, entryPoint: `vs_${variant}`, buffers: vertexBuffers(variant) },
+      fragment: {
+        module: drawModule,
+        entryPoint: item.shading === 'telegraph' ? 'fs_telegraph' : 'fs_pbr',
+        targets: [{ format: opts.hdrFormat, ...(blend ? { blend } : {}) }],
+        ...(coverage && item.shading !== 'telegraph' ? { constants: { ALPHA_COVERAGE: 1 } } : {}),
+      },
+      // 立方体图的面是左手系：镜像渲染时正面绕向反过来
+      primitive: {
+        topology: 'triangle-list',
+        cullMode: item.cull,
+        frontFace: mirrored ? 'cw' : 'ccw',
+      },
+      depthStencil: {
+        format: 'depth24plus',
+        depthWriteEnabled: item.depthWrite,
+        depthCompare: 'less',
+        depthBias: item.depthBias,
+        depthBiasSlopeScale: item.depthBiasSlope,
+      },
+      multisample: { count: samples, alphaToCoverageEnabled: coverage },
+    });
+    pipelines.set(key, p);
+    return p;
+  };
+  const shadowPipelines = new Map<string, GPURenderPipeline>();
+  const shadowPipelineFor = (variant: DrawVariant, cutout: boolean): GPURenderPipeline => {
+    const key = `${variant}|${cutout}`;
+    let p = shadowPipelines.get(key);
+    if (p) return p;
+    p = device.createRenderPipeline({
+      layout: layoutFor(variant, shadowFrameLayout, true, cutout),
+      vertex: {
+        module: shadowModule,
+        entryPoint: cutout ? `vs_${variant}_cut` : `vs_${variant}`,
+        buffers: vertexBuffers(variant),
+      },
+      ...(cutout ? { fragment: { module: shadowModule, entryPoint: 'fs_cut', targets: [] } } : {}),
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: {
+        format: 'depth32float',
+        depthWriteEnabled: true,
+        depthCompare: 'less',
+        depthBias: 2,
+        depthBiasSlopeScale: 2,
+      },
+    });
+    shadowPipelines.set(key, p);
+    return p;
+  };
+
+  const uniform = (size: number): GPUBuffer =>
+    device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const shadowCompare = device.createSampler({
+    compare: 'less',
+    magFilter: 'linear',
+    minFilter: 'linear',
+  });
+  const worldFrame = uniform(FRAME_BYTES);
+  const viewFrame = uniform(FRAME_BYTES);
+  const reflFrames = Array.from({ length: MAX_REFLECTIONS }, () => uniform(FRAME_BYTES));
+  const envSampler = device.createSampler({
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+  });
+  // 环境图就绪前的黑立方体（envAux.x = 0 时也不读）
+  const blackCubeTex = device.createTexture({
+    size: [1, 1, 6],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.TEXTURE_BINDING,
+  });
+  const blackCube = blackCubeTex.createView({ dimension: 'cube' });
+  let envView: GPUTextureView | null = null;
+  let interiorView: GPUTextureView | null = null;
+  const frameGroup = (buf: GPUBuffer): GPUBindGroup =>
+    device.createBindGroup({
+      layout: frameLayout,
+      entries: [
+        { binding: 0, resource: { buffer: buf } },
+        { binding: 1, resource: opts.shadowView },
+        { binding: 2, resource: shadowCompare },
+        { binding: 3, resource: envView ?? blackCube },
+        { binding: 4, resource: envSampler },
+        { binding: 5, resource: interiorView ?? blackCube },
+      ],
+    });
+  let worldGroup = frameGroup(worldFrame);
+  let viewGroup = frameGroup(viewFrame);
+  let reflGroups = reflFrames.map(frameGroup);
+  const shadowFrames = [uniform(64), uniform(64)] as const;
+  const shadowGroups = shadowFrames.map((b) =>
+    device.createBindGroup({
+      layout: shadowFrameLayout,
+      entries: [{ binding: 0, resource: { buffer: b } }],
+    }),
+  );
+
+  let objectCapacity = 0;
+  let objectBuffer: GPUBuffer | null = null;
+  let objectStorageGroup: GPUBindGroup | null = null;
+  let objectDynamicGroup: GPUBindGroup | null = null;
+  let objectData = new Float32Array(0);
+  const ensureObjects = (n: number): void => {
+    if (n <= objectCapacity && objectBuffer) return;
+    objectCapacity = Math.max(64, 2 ** Math.ceil(Math.log2(Math.max(1, n))));
+    objectBuffer?.destroy();
+    objectBuffer = device.createBuffer({
+      size: objectCapacity * OBJECT_STRIDE,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    objectStorageGroup = device.createBindGroup({
+      layout: objectStorageLayout,
+      entries: [{ binding: 0, resource: { buffer: objectBuffer } }],
+    });
+    objectDynamicGroup = device.createBindGroup({
+      layout: objectDynamicLayout,
+      entries: [{ binding: 0, resource: { buffer: objectBuffer, size: OBJECT_BYTES } }],
+    });
+    objectData = new Float32Array((objectCapacity * OBJECT_STRIDE) / 4);
+    invalidateBundle();
+  };
+
+  let nextObjId = 1;
+  const objIds = new WeakMap<object, number>();
+  const idOf = (obj: object): number => {
+    let id = objIds.get(obj);
+    if (id === undefined) {
+      id = nextObjId;
+      nextObjId += 1;
+      objIds.set(obj, id);
+    }
+    return id;
+  };
+
+  type BundleEntry = {
+    slot: number;
+    pipeline: GPURenderPipeline;
+    material: GPUBindGroup;
+    vertex: GPUBuffer;
+    index: GPUBuffer | null;
+    start: number;
+    count: number;
+    instanceCount: number;
+  };
+  type CachedBundle = {
+    bundle: GPURenderBundle;
+    frameGroup: GPUBindGroup;
+    objectGroup: GPUBindGroup;
+    samples: number;
+    mirrored: boolean;
+    entries: BundleEntry[];
+    draws: number;
+    tris: number;
+  };
+  let worldBundle: CachedBundle | null = null;
+  let bundleHit = false;
+  let bundleDraws = 0;
+  let resourceEpoch = 1;
+  const invalidateBundle = (): void => {
+    worldBundle = null;
+  };
+
+  const f32Bits = new Float32Array(1);
+  const u32Bits = new Uint32Array(f32Bits.buffer);
+  const hashFloat = (h: number, v: number): number => {
+    f32Bits[0] = v;
+    h ^= u32Bits[0]!;
+    return Math.imul(h, 16_777_619);
+  };
+  const hashInt = (h: number, v: number): number => {
+    h ^= v | 0;
+    return Math.imul(h, 16_777_619);
+  };
+
+  type ShadowCacheSlot = {
+    valid: boolean;
+    epoch: number;
+    hash: number;
+    count: number;
+    lvp: Float32Array;
+  };
+  const shadowCache: [ShadowCacheSlot, ShadowCacheSlot] = [
+    { valid: false, epoch: 0, hash: 0, count: 0, lvp: new Float32Array(16) },
+    { valid: false, epoch: 0, hash: 0, count: 0, lvp: new Float32Array(16) },
+  ];
+  const shadowCacheHits: [boolean, boolean] = [false, false];
+
+  const computeStaticShadowSig = (cascade: 0 | 1): { hash: number; count: number } => {
+    const cull = planes.shadow[cascade] ?? null;
+    let h = 2_166_136_261;
+    let count = 0;
+    for (let i = 0; i < prepared.length; i += 1) {
+      const p = prepared[i]!;
+      if (!p.item.castShadow || p.item.viewmodel || p.variant !== 'static' || !visible(p, cull)) {
+        continue;
+      }
+      count += 1;
+      h = hashInt(h, p.item.geometry);
+      h = hashInt(h, p.item.start);
+      h = hashInt(h, p.item.count);
+      if (p.item.shadowCutout) {
+        h = hashInt(h, idOf(p.material));
+      }
+      const w = p.item.world;
+      for (let j = 0; j < 16; j += 1) {
+        h = hashFloat(h, w[j] as number);
+      }
+    }
+    return { hash: h >>> 0, count };
+  };
+
+  const lvpEqual = (a: Float32Array, b: Float32Array): boolean => {
+    for (let i = 0; i < 16; i += 1) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  };
+
+  const invalidateShadowCache = (): void => {
+    shadowCache[0].valid = false;
+    shadowCache[1].valid = false;
+  };
+
+  // 每个材质一个贴图 bind group；视图变化（贴图重新上传）时重建
+  type MatGroup = {
+    group: GPUBindGroup;
+    views: [GPUTextureView, GPUTextureView, GPUTextureView];
+    sampler: GPUSampler;
+  };
+  const materialGroups = new Map<ResourceId, MatGroup>();
+  const fallbackSampler = device.createSampler({
+    addressModeU: 'repeat',
+    addressModeV: 'repeat',
+    magFilter: 'linear',
+    minFilter: 'linear',
+    mipmapFilter: 'linear',
+  });
+  const materialGroup = (t: SurfaceTextures): GPUBindGroup => {
+    const tex = (v: ResourceId | null, fallback: GPUTextureView): GPUTextureView =>
+      v !== null ? (textures.view(v) ?? fallback) : fallback;
+    const views: MatGroup['views'] = [
+      tex(t.map, textures.white),
+      tex(t.normal, textures.flatNormal),
+      tex(t.orm, textures.white),
+    ];
+    const sampler = t.sampler ? textures.sampler(t.sampler) : fallbackSampler;
+    const cached = materialGroups.get(t.key);
+    if (cached && cached.sampler === sampler && cached.views.every((v, i) => v === views[i]))
+      return cached.group;
+    const group = device.createBindGroup({
+      layout: materialLayout,
+      entries: [
+        { binding: 0, resource: views[0] },
+        { binding: 1, resource: views[1] },
+        { binding: 2, resource: views[2] },
+        { binding: 3, resource: sampler },
+      ],
+    });
+    materialGroups.set(t.key, { group, views, sampler });
+    return group;
+  };
+
+  type Skin = { buffer: GPUBuffer; group: GPUBindGroup; data: Float32Array };
+  const skins = new Map<ResourceId, Skin>();
+  /** colored：颜色缓冲里现在是 instanceColor（false 时是白色）。新建时为 true，第一次没有颜色就写白。 */
+  type Instances = { matrix: GPUBuffer; color: GPUBuffer; capacity: number; colored: boolean };
+  const instances = new Map<ResourceId, Instances>();
+
+  type Prepared = {
+    item: RenderDraw;
+    geo: GeometryGpu;
+    slot: number;
+    variant: DrawVariant;
+    instanceCount: number;
+    depth: number;
+    depthBucket: number;
+    material: GPUBindGroup;
+    custom: GPUBindGroup | null;
+    /** 世界包围球；null 表示不剔除（frustumCulled = false、蒙皮、实例化）。 */
+    sphere: [number, number, number, number] | null;
+  };
+  // ---- 自定义材质（custom.ts）：每种一个着色器模块，每个材质一份 uniform 与 bind group ----
+  const customModules = new Map<string, GPUShaderModule>();
+  const customLayouts = new Map<string, GPUBindGroupLayout>();
+  const customLayout = (spec: CustomSpec): GPUBindGroupLayout => {
+    let l = customLayouts.get(spec.key);
+    if (!l) {
+      l = device.createBindGroupLayout({
+        entries: [
+          {
+            binding: 0,
+            visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+            buffer: { type: 'uniform' },
+          },
+          ...spec.textures.flatMap((_, i) => [
+            {
+              binding: 1 + i * 2,
+              visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+              texture: { sampleType: 'float' as const },
+            },
+            {
+              binding: 2 + i * 2,
+              visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT,
+              sampler: { type: 'filtering' as const },
+            },
+          ]),
+        ],
+      });
+      customLayouts.set(spec.key, l);
+    }
+    return l;
+  };
+  const customModule = (spec: CustomSpec): GPUShaderModule => {
+    let m = customModules.get(spec.key);
+    if (!m) {
+      m = device.createShaderModule({
+        label: `custom-${spec.key}`,
+        code: customShaderSource(spec, SCENE_LIGHTING_WGSL),
+      });
+      customModules.set(spec.key, m);
+    }
+    return m;
+  };
+  type CustomRes = {
+    /** 建这份资源时的规格：材质换了规格（uniform 大小、贴图数不同）就整份重建。 */
+    spec: CustomDraw['spec'];
+    buffer: GPUBuffer;
+    data: Float32Array;
+    group: GPUBindGroup | null;
+    views: GPUTextureView[];
+    samplers: GPUSampler[];
+  };
+  const customRes = new Map<ResourceId, CustomRes>();
+  const customGroup = (c: CustomDraw): GPUBindGroup => {
+    const spec = c.spec;
+    let r = customRes.get(c.key);
+    if (r && r.spec !== spec) {
+      r.buffer.destroy();
+      r = undefined;
+    }
+    if (!r) {
+      const size = uniformLayout(spec.uniforms).size;
+      r = {
+        spec,
+        buffer: uniform(size),
+        data: new Float32Array(size / 4),
+        group: null,
+        views: [],
+        samplers: [],
+      };
+      customRes.set(c.key, r);
+    }
+    r.data.set(c.uniformData);
+    device.queue.writeBuffer(r.buffer, 0, r.data as unknown as GPUAllowSharedBufferSource);
+    // 没有贴图（或还没画出来，如首帧的平面反射）时给黑色：旧版 uRefl 的默认值就是黑贴图
+    const texs = c.textures;
+    const views = texs.map((t) => (t !== null ? textures.view(t) : null) ?? textures.black);
+    // 每张贴图按它自己的 wrap / 各向异性取采样器（反射图、遮罩是 clamp）
+    const samplers = c.samplers.map((d) => textures.sampler(d));
+    if (
+      !r.group ||
+      views.some((v, i) => v !== r!.views[i]) ||
+      samplers.some((x, i) => x !== r!.samplers[i])
+    ) {
+      r.group = device.createBindGroup({
+        layout: customLayout(spec),
+        entries: [
+          { binding: 0, resource: { buffer: r.buffer } },
+          ...views.flatMap((v, i) => [
+            { binding: 1 + i * 2, resource: v },
+            { binding: 2 + i * 2, resource: samplers[i]! },
+          ]),
+        ],
+      });
+      r.views = views;
+      r.samplers = samplers;
+    }
+    return r.group;
+  };
+  const customPipelines = new Map<string, GPURenderPipeline>();
+  const customPipelineFor = (item: RenderDraw, geo: GeometryGpu): GPURenderPipeline => {
+    const spec = item.custom!.spec;
+    const blend = item.custom!.blend;
+    let steps = '';
+    for (const [n] of spec.attributes) steps += geo.extra.get(n)?.instanced ? 'i' : 'v';
+    const blendKey = blend
+      ? `${blend.color.srcFactor},${blend.color.dstFactor},${blend.color.operation ?? ''},${blend.alpha.srcFactor},${blend.alpha.dstFactor},${blend.alpha.operation ?? ''}`
+      : '-';
+    const key = `${spec.key}|${blendKey}|${item.cull}|${item.depthWrite}|${steps}|${mirrored}|${samples}`;
+    let p = customPipelines.get(key);
+    if (p) return p;
+    const module = customModule(spec);
+    p = device.createRenderPipeline({
+      label: `custom-${spec.key}`,
+      layout: device.createPipelineLayout({
+        bindGroupLayouts: [frameLayout, objectDynamicLayout, customLayout(spec)],
+      }),
+      vertex: {
+        module,
+        entryPoint: 'vs_main',
+        buffers: [
+          baseVertex,
+          ...spec.attributes.map(([name, format], i) => {
+            const e = geo.extra.get(name)!;
+            return {
+              arrayStride: e.itemSize * 4,
+              stepMode: e.instanced ? ('instance' as const) : ('vertex' as const),
+              attributes: [{ shaderLocation: 4 + i, offset: 0, format }],
+            };
+          }),
+        ],
+      },
+      fragment: {
+        module,
+        entryPoint: 'fs_main',
+        targets: [{ format: opts.hdrFormat, ...(blend ? { blend } : {}) }],
+      },
+      primitive: {
+        topology: 'triangle-list',
+        cullMode: item.cull,
+        frontFace: mirrored ? 'cw' : 'ccw',
+      },
+      depthStencil: {
+        format: 'depth24plus',
+        depthWriteEnabled: item.depthWrite,
+        depthCompare: 'less',
+      },
+      multisample: { count: samples },
+    });
+    customPipelines.set(key, p);
+    return p;
+  };
+  /** 逐实例属性决定实例数：InstancedBufferGeometry.instanceCount 与各实例属性长度取最小。 */
+  const customInstances = (item: RenderDraw, geo: GeometryGpu): number => {
+    let n = Infinity;
+    for (const [name] of item.custom!.spec.attributes) {
+      const e = geo.extra.get(name);
+      if (e?.instanced) n = Math.min(n, e.count);
+    }
+    const ic = item.geometryInstances;
+    if (typeof ic === 'number') n = Math.min(n, ic);
+    return Number.isFinite(n) ? Math.max(0, n) : 1;
+  };
+
+  /** 裁剪矩阵（WebGPU：z ∈ [0, w]）的 6 个平面，已归一化写入 out[0..23]：每 4 个数 (nx, ny, nz, d)。 */
+  const writePlane = (
+    out: Float32Array,
+    offset: number,
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+  ): void => {
+    const inv = 1 / (Math.hypot(a, b, c) || 1);
+    out[offset] = a * inv;
+    out[offset + 1] = b * inv;
+    out[offset + 2] = c * inv;
+    out[offset + 3] = d * inv;
+  };
+  const planesOf = (out: Float32Array, m: ArrayLike<number>): Float32Array => {
+    const m0 = m[0] as number;
+    const m1 = m[1] as number;
+    const m2 = m[2] as number;
+    const m3 = m[3] as number;
+    const m4 = m[4] as number;
+    const m5 = m[5] as number;
+    const m6 = m[6] as number;
+    const m7 = m[7] as number;
+    const m8 = m[8] as number;
+    const m9 = m[9] as number;
+    const m10 = m[10] as number;
+    const m11 = m[11] as number;
+    const m12 = m[12] as number;
+    const m13 = m[13] as number;
+    const m14 = m[14] as number;
+    const m15 = m[15] as number;
+    writePlane(out, 0, m3 + m0, m7 + m4, m11 + m8, m15 + m12);
+    writePlane(out, 4, m3 - m0, m7 - m4, m11 - m8, m15 - m12);
+    writePlane(out, 8, m3 + m1, m7 + m5, m11 + m9, m15 + m13);
+    writePlane(out, 12, m3 - m1, m7 - m5, m11 - m9, m15 - m13);
+    writePlane(out, 16, m2, m6, m10, m14);
+    writePlane(out, 20, m3 - m2, m7 - m6, m11 - m10, m15 - m14);
+    return out;
+  };
+  const visible = (p: Prepared, pArr: Float32Array | null): boolean => {
+    const s = p.sphere;
+    if (!s || !pArr) return true;
+    const sx = s[0];
+    const sy = s[1];
+    const sz = s[2];
+    const sr = -s[3];
+    for (let i = 0; i < 24; i += 4) {
+      if (pArr[i]! * sx + pArr[i + 1]! * sy + pArr[i + 2]! * sz + pArr[i + 3]! < sr) return false;
+    }
+    return true;
+  };
+  const vpScratch = new Float32Array(16);
+  const worldPlanesBuf = new Float32Array(24);
+  const reflPlanesBufs = Array.from({ length: MAX_REFLECTIONS }, () => new Float32Array(24));
+  const shadowPlanesBufs = [new Float32Array(24), new Float32Array(24)] as const;
+  const planes = {
+    world: null as Float32Array | null,
+    refl: Array.from({ length: MAX_REFLECTIONS }, () => null as Float32Array | null),
+    shadow: [null, null] as (Float32Array | null)[],
+  };
+  let prepared: Prepared[] = [];
+  let customCounts: Record<string, number> = {};
+  let skipped: Record<string, number> = {};
+  let lightCount = 0;
+  let draws = 0;
+  /** 本帧所有 pass 的命令数（set* 与 draw*）、绘制数（含阴影）与实际切换管线的次数。 */
+  let commands = 0;
+  let allDraws = 0;
+  let pipelineChanges = 0;
+  let tris = 0;
+
+  type EncoderState = {
+    pipeline: GPURenderPipeline | null;
+    group1Mode: 'none' | 'storage' | 'dynamic';
+    group2: GPUBindGroup | null;
+    vertex0: GPUBuffer | null;
+    index: GPUBuffer | null;
+    indexFormat: GPUIndexFormat | null;
+  };
+  const passState: EncoderState = {
+    pipeline: null,
+    group1Mode: 'none',
+    group2: null,
+    vertex0: null,
+    index: null,
+    indexFormat: null,
+  };
+  const resetState = (st: EncoderState): void => {
+    st.pipeline = null;
+    st.group1Mode = 'none';
+    st.group2 = null;
+    st.vertex0 = null;
+    st.index = null;
+    st.indexFormat = null;
+  };
+
+  type SortItem = { p: Prepared; pipe: GPURenderPipeline; pipeId: number; matId: number };
+  const staticOpaqueBuf: SortItem[] = [];
+  const otherOpaqueBuf: SortItem[] = [];
+  const blendedBuf: SortItem[] = [];
+  const shadowBuf: SortItem[] = [];
+  const cmpOpaque = (a: SortItem, b: SortItem): number =>
+    a.p.item.renderOrder - b.p.item.renderOrder ||
+    a.pipeId - b.pipeId ||
+    a.p.depthBucket - b.p.depthBucket ||
+    a.matId - b.matId ||
+    a.p.item.geometry - b.p.item.geometry;
+  const cmpBlended = (a: SortItem, b: SortItem): number =>
+    a.p.item.renderOrder - b.p.item.renderOrder || b.p.depth - a.p.depth;
+  const cmpShadow = (a: SortItem, b: SortItem): number =>
+    a.pipeId - b.pipeId || a.matId - b.matId || a.p.item.geometry - b.p.item.geometry;
+
+  const uploadSkin = (sk: SkinData): Skin => {
+    const floats = 32 + sk.boneMatrices.length;
+    let s = skins.get(sk.key);
+    if (!s || s.data.length !== floats) {
+      s?.buffer.destroy();
+      const buffer = device.createBuffer({
+        size: floats * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      });
+      s = {
+        buffer,
+        group: device.createBindGroup({
+          layout: skinLayout,
+          entries: [{ binding: 0, resource: { buffer } }],
+        }),
+        data: new Float32Array(floats),
+      };
+      skins.set(sk.key, s);
+    }
+    s.data.set(sk.bindMatrix, 0);
+    s.data.set(sk.bindMatrixInverse, 16);
+    s.data.set(sk.boneMatrices, 32);
+    device.queue.writeBuffer(s.buffer, 0, s.data as unknown as GPUAllowSharedBufferSource);
+    return s;
+  };
+
+  const uploadInstances = (d: InstanceData): Instances | null => {
+    const m = d.matrices;
+    const count = d.count;
+    if (count <= 0) return null;
+    let inst = instances.get(d.key);
+    if (!inst || inst.capacity < count) {
+      inst?.matrix.destroy();
+      inst?.color.destroy();
+      const vb = (bytes: number): GPUBuffer =>
+        device.createBuffer({
+          size: bytes,
+          usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+        });
+      // 按 InstancedMesh 的总容量（矩阵数组长度）分配：count 在容量内变化时不用重建
+      const capacity = Math.max(count, Math.floor(m.length / 16));
+      inst = { matrix: vb(capacity * 64), color: vb(capacity * 12), capacity, colored: true };
+      instances.set(d.key, inst);
+    }
+    device.queue.writeBuffer(
+      inst.matrix,
+      0,
+      m as unknown as GPUAllowSharedBufferSource,
+      0,
+      count * 16,
+    );
+    const colors = d.colors;
+    if (colors) {
+      device.queue.writeBuffer(
+        inst.color,
+        0,
+        colors as unknown as GPUAllowSharedBufferSource,
+        0,
+        count * 3,
+      );
+      inst.colored = true;
+    } else if (inst.colored) {
+      // 没有 instanceColor 时颜色缓冲是白的；之前有过颜色就重写一次白色
+      device.queue.writeBuffer(
+        inst.color,
+        0,
+        new Float32Array(inst.capacity * 3).fill(1) as unknown as GPUAllowSharedBufferSource,
+      );
+      inst.colored = false;
+    }
+    return inst;
+  };
+
+  // 帧 uniform 每帧写 2–3 次：共用一块暂存，写完 writeBuffer 就复制走了
+  const frameScratch = new Float32Array(FRAME_BYTES / 4);
+  const put4 = (d: Float32Array, at: number, a: number, b: number, c: number, e: number): void => {
+    d[at] = a;
+    d[at + 1] = b;
+    d[at + 2] = c;
+    d[at + 3] = e;
+  };
+  const writeFrame = (
+    buf: GPUBuffer,
+    v: ViewSetup,
+    l: LightingSetup,
+    shadowOn: boolean,
+    lights: RenderList['lights'],
+    env: { intensity: number; interior: boolean; capturing?: boolean },
+  ): void => {
+    const d = frameScratch;
+    d.fill(0);
+    mul4(d.subarray(0, 16), v.proj, v.view);
+    put4(d, 16, v.camPos[0], v.camPos[1], v.camPos[2], 1);
+    put4(d, 20, l.sunDir[0], l.sunDir[1], l.sunDir[2], l.sunIntensity);
+    put4(d, 24, l.sunColor[0], l.sunColor[1], l.sunColor[2], 1);
+    put4(
+      d,
+      28,
+      env.intensity,
+      ENV_INTENSITY_INDOORS,
+      env.interior && interiorView ? 1 : 0,
+      ENV_LEVELS - 1,
+    );
+    put4(d, 32, envView ? 1 : 0, interiorView ? 1 : 0, env.capturing ? 1 : 0, mirrored ? -1 : 1);
+    d.set(l.lvp0, 36);
+    d.set(l.lvp1, 52);
+    const n = Math.min(lights.length, MAX_POINT_LIGHTS);
+    put4(d, 68, l.cascadeSplit, shadowOn ? 1 : 0, l.time, n);
+    put4(d, 72, l.shadowExtent[0], l.shadowExtent[1], l.shadowExtent[2], 0);
+    for (let i = 0; i < n; i += 1) {
+      const p = lights[i]!;
+      const at = FRAME_POINTS_FLOAT + i * 8;
+      put4(d, at, p.x, p.y, p.z, p.range);
+      put4(d, at + 4, p.r, p.g, p.b, p.decay);
+    }
+    d.set(v.view, FRAME_VIEW_FLOAT);
+    put4(d, FRAME_VIEW_FLOAT + 16, v.height, v.proj[5] as number, 0, 0);
+    device.queue.writeBuffer(buf, 0, d as unknown as GPUAllowSharedBufferSource);
+  };
+
+  const bundleMatches = (
+    cached: CachedBundle,
+    items: readonly SortItem[],
+    frame: GPUBindGroup,
+  ): boolean => {
+    if (
+      cached.frameGroup !== frame ||
+      cached.objectGroup !== objectStorageGroup ||
+      cached.samples !== samples ||
+      cached.mirrored !== mirrored ||
+      cached.entries.length !== items.length
+    ) {
+      return false;
+    }
+    for (let i = 0; i < items.length; i += 1) {
+      const cur = items[i]!;
+      const prev = cached.entries[i]!;
+      const { geo, item } = cur.p;
+      const start = Math.max(0, item.start);
+      const count = Math.min(item.count, geo.count - start);
+      if (
+        prev.slot !== cur.p.slot ||
+        prev.pipeline !== cur.pipe ||
+        prev.material !== cur.p.material ||
+        prev.vertex !== geo.vertex ||
+        prev.index !== geo.index ||
+        prev.start !== start ||
+        prev.count !== count ||
+        prev.instanceCount !== cur.p.instanceCount
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const recordStaticBundle = (items: readonly SortItem[], frame: GPUBindGroup): CachedBundle => {
+    const enc = device.createRenderBundleEncoder({
+      colorFormats: [opts.hdrFormat],
+      depthStencilFormat: 'depth24plus',
+      sampleCount: samples,
+    });
+    enc.setBindGroup(0, frame);
+    enc.setBindGroup(1, objectStorageGroup!);
+    const st: EncoderState = {
+      pipeline: null,
+      group1Mode: 'storage',
+      group2: null,
+      vertex0: null,
+      index: null,
+      indexFormat: null,
+    };
+    const entries: BundleEntry[] = [];
+    let bDraws = 0;
+    let bTris = 0;
+    for (let i = 0; i < items.length; i += 1) {
+      const { p, pipe } = items[i]!;
+      const { geo, item } = p;
+      const start = Math.max(0, item.start);
+      const count = Math.min(item.count, geo.count - start);
+      entries.push({
+        slot: p.slot,
+        pipeline: pipe,
+        material: p.material,
+        vertex: geo.vertex,
+        index: geo.index,
+        start,
+        count,
+        instanceCount: p.instanceCount,
+      });
+      if (count <= 0) continue;
+      if (pipe !== st.pipeline) {
+        enc.setPipeline(pipe);
+        st.pipeline = pipe;
+      }
+      if (p.material !== st.group2) {
+        enc.setBindGroup(2, p.material);
+        st.group2 = p.material;
+      }
+      if (geo.vertex !== st.vertex0) {
+        enc.setVertexBuffer(0, geo.vertex);
+        st.vertex0 = geo.vertex;
+      }
+      if (geo.index) {
+        if (geo.index !== st.index || geo.indexFormat !== st.indexFormat) {
+          enc.setIndexBuffer(geo.index, geo.indexFormat);
+          st.index = geo.index;
+          st.indexFormat = geo.indexFormat;
+        }
+        enc.drawIndexed(count, p.instanceCount, start, 0, p.slot);
+      } else {
+        enc.draw(count, p.instanceCount, start, p.slot);
+      }
+      bDraws += 1;
+      bTris += Math.floor(count / 3) * p.instanceCount;
+    }
+    return {
+      bundle: enc.finish(),
+      frameGroup: frame,
+      objectGroup: objectStorageGroup!,
+      samples,
+      mirrored,
+      entries,
+      draws: bDraws,
+      tris: bTris,
+    };
+  };
+
+  const encode = (
+    pass: GPURenderPassEncoder,
+    group: GPUBindGroup,
+    viewmodel: boolean,
+    only?: ReadonlySet<ResourceId>,
+    cull: Float32Array | null = null,
+  ): void => {
+    if (!objectStorageGroup || !objectDynamicGroup) return;
+    staticOpaqueBuf.length = 0;
+    otherOpaqueBuf.length = 0;
+    blendedBuf.length = 0;
+    const canBundle =
+      !viewmodel &&
+      !only &&
+      typeof device.createRenderBundleEncoder === 'function' &&
+      typeof pass.executeBundles === 'function';
+
+    for (let i = 0; i < prepared.length; i += 1) {
+      const p = prepared[i]!;
+      if (
+        p.item.viewmodel !== viewmodel ||
+        (only && !only.has(p.item.owner)) ||
+        !visible(p, cull)
+      ) {
+        continue;
+      }
+      const pipe = p.custom ? customPipelineFor(p.item, p.geo) : pipelineFor(p.item, p.variant);
+      const entry: SortItem = {
+        p,
+        pipe,
+        pipeId: idOf(pipe),
+        matId: idOf(p.custom ?? p.material),
+      };
+      if (p.item.blend === 'opaque') {
+        if (canBundle && p.item.renderOrder === 0 && !p.custom && p.variant === 'static') {
+          staticOpaqueBuf.push(entry);
+        } else {
+          otherOpaqueBuf.push(entry);
+        }
+      } else {
+        blendedBuf.push(entry);
+      }
+    }
+
+    staticOpaqueBuf.sort(cmpOpaque);
+    otherOpaqueBuf.sort(cmpOpaque);
+    blendedBuf.sort(cmpBlended);
+
+    if (canBundle && staticOpaqueBuf.length > 0) {
+      let cached = worldBundle;
+      if (cached && bundleMatches(cached, staticOpaqueBuf, group)) {
+        bundleHit = true;
+      } else {
+        cached = recordStaticBundle(staticOpaqueBuf, group);
+        worldBundle = cached;
+        bundleHit = false;
+      }
+      bundleDraws = cached.draws;
+      pass.executeBundles([cached.bundle]);
+      commands += 1;
+      allDraws += cached.draws;
+      draws += cached.draws;
+      tris += cached.tris;
+    }
+
+    if (otherOpaqueBuf.length > 0 || blendedBuf.length > 0 || !canBundle) {
+      pass.setBindGroup(0, group);
+      commands += 1;
+      resetState(passState);
+      for (let i = 0; i < otherOpaqueBuf.length; i += 1) {
+        const e = otherOpaqueBuf[i]!;
+        drawOne(pass, e.p, e.pipe, true, passState);
+      }
+      for (let i = 0; i < blendedBuf.length; i += 1) {
+        const e = blendedBuf[i]!;
+        drawOne(pass, e.p, e.pipe, true, passState);
+      }
+    }
+  };
+
+  const drawOne = (
+    pass: GPURenderPassEncoder,
+    p: Prepared,
+    pipeline: GPURenderPipeline,
+    counted = true,
+    st: EncoderState = passState,
+  ): void => {
+    const { geo, item } = p;
+    const start = Math.max(0, item.start);
+    const count = Math.min(item.count, geo.count - start);
+    if (count <= 0) return;
+    if (pipeline !== st.pipeline) {
+      pass.setPipeline(pipeline);
+      st.pipeline = pipeline;
+      pipelineChanges += 1;
+      commands += 1;
+    }
+    const isCustom = counted && p.custom !== null;
+    const useDynamic = isCustom || p.variant === 'instanced';
+    if (useDynamic) {
+      if (st.group1Mode !== 'dynamic') st.group2 = null;
+      pass.setBindGroup(1, objectDynamicGroup!, [p.slot * OBJECT_STRIDE]);
+      st.group1Mode = 'dynamic';
+      commands += 1;
+    } else if (st.group1Mode !== 'storage') {
+      st.group2 = null;
+      pass.setBindGroup(1, objectStorageGroup!);
+      st.group1Mode = 'storage';
+      commands += 1;
+    }
+    if (isCustom) {
+      if (p.custom !== st.group2) {
+        pass.setBindGroup(2, p.custom!);
+        st.group2 = p.custom;
+        commands += 1;
+      }
+      const attrs = item.custom!.spec.attributes;
+      for (let i = 0; i < attrs.length; i += 1) {
+        pass.setVertexBuffer(1 + i, geo.extra.get(attrs[i]![0])!.buffer);
+        commands += 1;
+      }
+    } else if (counted || (p.item.shadowCutout && p.variant !== 'skinned')) {
+      if (p.material !== st.group2) {
+        pass.setBindGroup(2, p.material);
+        st.group2 = p.material;
+        commands += 1;
+      }
+    } else if (p.variant === 'skinned') {
+      if (emptyGroup !== st.group2) {
+        pass.setBindGroup(2, emptyGroup);
+        st.group2 = emptyGroup;
+        commands += 1;
+      }
+    }
+    if (geo.vertex !== st.vertex0) {
+      pass.setVertexBuffer(0, geo.vertex);
+      st.vertex0 = geo.vertex;
+      commands += 1;
+    }
+    if (p.variant === 'skinned') {
+      const s = skins.get(item.skin!.key)!;
+      pass.setBindGroup(3, s.group);
+      pass.setVertexBuffer(1, geo.skin!);
+      commands += 2;
+    } else if (p.variant === 'instanced') {
+      const inst = instances.get(item.instances!.key)!;
+      pass.setVertexBuffer(1, inst.matrix);
+      pass.setVertexBuffer(2, inst.color);
+      commands += 2;
+    }
+    const firstInstance = useDynamic ? 0 : p.slot;
+    if (geo.index) {
+      if (geo.index !== st.index || geo.indexFormat !== st.indexFormat) {
+        pass.setIndexBuffer(geo.index, geo.indexFormat);
+        st.index = geo.index;
+        st.indexFormat = geo.indexFormat;
+        commands += 1;
+      }
+      pass.drawIndexed(count, p.instanceCount, start, 0, firstInstance);
+    } else {
+      pass.draw(count, p.instanceCount, start, firstInstance);
+    }
+    commands += 1;
+    allDraws += 1;
+    if (counted) {
+      draws += 1;
+      tris += Math.floor(count / 3) * p.instanceCount;
+    }
+  };
+
+  return {
+    applyUpdates(u) {
+      // 一份内容上传失败（如跨域图片）只丢它自己，同一批的其余内容和释放照常处理
+      const each = <T extends { id: ResourceId }>(
+        items: readonly T[],
+        apply: (item: T) => void,
+      ): void => {
+        for (const item of items) {
+          try {
+            apply(item);
+          } catch (err: unknown) {
+            console.warn(
+              `[gpu] resource ${item.id} upload failed: ${err instanceof Error ? err.message : String(err)}`,
+            );
+          }
+        }
+      };
+      if (u.geometries.length > 0 || u.textures.length > 0 || u.released.length > 0) {
+        resourceEpoch += 1;
+        invalidateBundle();
+        invalidateShadowCache();
+      }
+      each(u.geometries, (g) => geometries.update(g));
+      each(u.textures, (t) => textures.update(t));
+      for (const id of u.released) {
+        geometries.drop(id);
+        textures.drop(id);
+        materialGroups.delete(id);
+        skins.get(id)?.buffer.destroy();
+        skins.delete(id);
+        const inst = instances.get(id);
+        inst?.matrix.destroy();
+        inst?.color.destroy();
+        instances.delete(id);
+        customRes.get(id)?.buffer.destroy();
+        customRes.delete(id);
+      }
+    },
+    prepare(list, world, viewmodel, lighting, reflections = []) {
+      skipped = { ...list.skipped };
+      customCounts = {};
+      lightCount = list.lights.length;
+      prepared = [];
+      draws = 0;
+      commands = 0;
+      allDraws = 0;
+      pipelineChanges = 0;
+      tris = 0;
+      bundleHit = false;
+      bundleDraws = 0;
+      shadowCacheHits[0] = false;
+      shadowCacheHits[1] = false;
+      ensureObjects(list.draws.length);
+      const camFor = (vm: boolean): readonly [number, number, number] =>
+        vm ? viewmodel.camPos : world.camPos;
+      list.draws.forEach((item) => {
+        let geo = geometries.get(item.geometry);
+        if (!geo) return;
+        let variant = item.variant;
+        let instanceCount = 1;
+        if (variant === 'skinned') {
+          if (geo.skin && item.skin) uploadSkin(item.skin);
+          else variant = 'static';
+        }
+        let custom: GPUBindGroup | null = null;
+        if (item.custom) {
+          // 缺少着色器要的属性就不画（几何体还没建好）
+          if (item.custom.spec.attributes.some(([n]) => !geo!.extra.has(n))) return;
+          instanceCount = customInstances(item, geo);
+          if (instanceCount <= 0) return;
+          variant = 'static';
+          custom = customGroup(item.custom);
+          const key = item.custom.spec.key;
+          customCounts[key] = (customCounts[key] ?? 0) + instanceCount;
+        }
+        if (variant === 'instanced') {
+          const inst = item.instances ? uploadInstances(item.instances) : null;
+          if (!inst) return;
+          instanceCount = item.instances!.count;
+        }
+        const e = item.world;
+        let sphere: Prepared['sphere'] = null;
+        if (variant === 'static' && item.frustumCulled && !(item.custom && instanceCount > 1)) {
+          const [lx, ly, lz, lr] = geo.sphere;
+          const k = Math.sqrt(
+            Math.max(
+              (e[0] as number) ** 2 + (e[1] as number) ** 2 + (e[2] as number) ** 2,
+              (e[4] as number) ** 2 + (e[5] as number) ** 2 + (e[6] as number) ** 2,
+              (e[8] as number) ** 2 + (e[9] as number) ** 2 + (e[10] as number) ** 2,
+            ),
+          );
+          sphere = [
+            (e[0] as number) * lx +
+              (e[4] as number) * ly +
+              (e[8] as number) * lz +
+              (e[12] as number),
+            (e[1] as number) * lx +
+              (e[5] as number) * ly +
+              (e[9] as number) * lz +
+              (e[13] as number),
+            (e[2] as number) * lx +
+              (e[6] as number) * ly +
+              (e[10] as number) * lz +
+              (e[14] as number),
+            lr * k,
+          ];
+        }
+        const c = camFor(item.viewmodel);
+        // 合并后的 24 m 静态区块世界矩阵平移为 0，用包围球中心算到相机的真实距离，供不透明近→远 Early-Z 排序与离散 LOD
+        const px = sphere ? sphere[0] : (e[12] as number);
+        const py = sphere ? sphere[1] : (e[13] as number);
+        const pz = sphere ? sphere[2] : (e[14] as number);
+        const depth = Math.hypot(px - c[0], py - c[1], pz - c[2]);
+        if (item.lod && depth >= item.lod.distance) {
+          if (item.lod.geometry === null) return;
+          const lodGeo = geometries.get(item.lod.geometry);
+          if (lodGeo) geo = lodGeo;
+        }
+        const depthBucket = Math.floor(depth / 16);
+        const slot = prepared.length;
+        const o = (slot * OBJECT_STRIDE) / 4;
+        const sf = item.surface;
+        objectData.set(e, o);
+        writeNormalMatrix(objectData, o + 16, e);
+        objectData.set(sf.color, o + 28);
+        // n0.w：室内材质的探针强度；n1.w / n2.w：rifle 细节的种类与雨量
+        objectData[o + 19] = sf.envIntensity;
+        if (sf.rifleKind || sf.rifleRain) {
+          objectData[o + 23] = sf.rifleKind;
+          objectData[o + 27] = sf.rifleRain;
+        }
+        objectData.set(sf.emissive, o + 32);
+        objectData[o + 35] = sf.aoIntensity;
+        objectData[o + 36] = sf.roughness;
+        objectData[o + 37] = sf.metalness;
+        objectData[o + 38] = sf.flags;
+        objectData[o + 39] = sf.alphaTest;
+        const uv = sf.uv;
+        const ns = sf.normalScale;
+        objectData[o + 40] = uv[0] ?? 0;
+        objectData[o + 41] = uv[1] ?? 0;
+        objectData[o + 42] = uv[2] ?? 0;
+        objectData[o + 43] = ns[0] ?? 1;
+        objectData[o + 44] = uv[3] ?? 0;
+        objectData[o + 45] = uv[4] ?? 0;
+        objectData[o + 46] = uv[5] ?? 0;
+        objectData[o + 47] = ns[1] ?? 1;
+        objectData.set(sf.decal, o + 48);
+        prepared.push({
+          item,
+          geo,
+          slot,
+          variant,
+          instanceCount,
+          depth,
+          depthBucket,
+          material: materialGroup(item.textures),
+          custom,
+          sphere,
+        });
+      });
+      if (objectBuffer && prepared.length > 0) {
+        device.queue.writeBuffer(
+          objectBuffer,
+          0,
+          objectData as unknown as GPUAllowSharedBufferSource,
+          0,
+          (prepared.length * OBJECT_STRIDE) / 4,
+        );
+      }
+      writeFrame(worldFrame, world, lighting, true, list.lights, {
+        intensity: lighting.envIntensity,
+        interior: false,
+        capturing: lighting.capturingInterior === true,
+      });
+      writeFrame(viewFrame, viewmodel, lighting, false, list.lights, {
+        intensity: lighting.viewmodelEnvIntensity,
+        interior: lighting.viewmodelInterior,
+      });
+      reflections.forEach((reflection, i) => {
+        if (reflection && reflFrames[i])
+          writeFrame(reflFrames[i], reflection, lighting, true, list.lights, {
+            intensity: lighting.envIntensity,
+            interior: false,
+          });
+      });
+      planes.world = planesOf(worldPlanesBuf, mul4(vpScratch, world.proj, world.view));
+      for (let i = 0; i < MAX_REFLECTIONS; i += 1) {
+        const reflection = reflections[i];
+        planes.refl[i] = reflection
+          ? planesOf(reflPlanesBufs[i]!, mul4(vpScratch, reflection.proj, reflection.view))
+          : null;
+      }
+      planes.shadow[0] = planesOf(shadowPlanesBufs[0], lighting.lvp0);
+      planes.shadow[1] = planesOf(shadowPlanesBufs[1], lighting.lvp1);
+      device.queue.writeBuffer(
+        shadowFrames[0],
+        0,
+        lighting.lvp0 as unknown as GPUAllowSharedBufferSource,
+      );
+      device.queue.writeBuffer(
+        shadowFrames[1],
+        0,
+        lighting.lvp1 as unknown as GPUAllowSharedBufferSource,
+      );
+    },
+    encodeShadow(pass, cascade, filter = 'all') {
+      if (!objectStorageGroup || !objectDynamicGroup) return;
+      pass.setBindGroup(0, shadowGroups[cascade]!);
+      commands += 1;
+      resetState(passState);
+      const cull = planes.shadow[cascade] ?? null;
+      shadowBuf.length = 0;
+      for (let i = 0; i < prepared.length; i += 1) {
+        const p = prepared[i]!;
+        if (!p.item.castShadow || p.item.viewmodel || !visible(p, cull)) continue;
+        const isStatic = p.variant === 'static';
+        if (filter === 'static' && !isStatic) continue;
+        if (filter === 'dynamic' && isStatic) continue;
+        const cutout = p.item.shadowCutout && p.variant !== 'skinned';
+        const pipe = shadowPipelineFor(p.variant, cutout);
+        shadowBuf.push({
+          p,
+          pipe,
+          pipeId: idOf(pipe),
+          matId: cutout ? idOf(p.material) : 0,
+        });
+      }
+      shadowBuf.sort(cmpShadow);
+      for (let i = 0; i < shadowBuf.length; i += 1) {
+        const e = shadowBuf[i]!;
+        drawOne(pass, e.p, e.pipe, false, passState);
+      }
+    },
+    shadowStaticMatches(cascade, lvp) {
+      const slot = shadowCache[cascade];
+      if (!slot.valid || slot.epoch !== resourceEpoch || !lvpEqual(slot.lvp, lvp)) {
+        shadowCacheHits[cascade] = false;
+        return false;
+      }
+      const sig = computeStaticShadowSig(cascade);
+      const hit = sig.count === slot.count && sig.hash === slot.hash;
+      shadowCacheHits[cascade] = hit;
+      return hit;
+    },
+    markShadowStaticBaked(cascade, lvp) {
+      const slot = shadowCache[cascade];
+      const sig = computeStaticShadowSig(cascade);
+      slot.valid = true;
+      slot.epoch = resourceEpoch;
+      slot.hash = sig.hash;
+      slot.count = sig.count;
+      slot.lvp.set(lvp);
+    },
+    hasDynamicShadow(cascade) {
+      const cull = planes.shadow[cascade] ?? null;
+      for (let i = 0; i < prepared.length; i += 1) {
+        const p = prepared[i]!;
+        if (p.item.castShadow && !p.item.viewmodel && p.variant !== 'static' && visible(p, cull)) {
+          return true;
+        }
+      }
+      return false;
+    },
+    invalidateShadowCache,
+    setMirrored(on) {
+      mirrored = on;
+    },
+    setSampleCount(n) {
+      samples = n;
+    },
+    setEnvironment(env, interior) {
+      envView = env;
+      interiorView = interior;
+      worldGroup = frameGroup(worldFrame);
+      viewGroup = frameGroup(viewFrame);
+      reflGroups = reflFrames.map(frameGroup);
+      invalidateBundle();
+    },
+    encodeWorld(pass, only, slot = 0) {
+      encode(
+        pass,
+        only ? reflGroups[slot]! : worldGroup,
+        false,
+        only,
+        only ? (planes.refl[slot] ?? null) : planes.world,
+      );
+    },
+    encodeViewmodel(pass) {
+      encode(pass, viewGroup, true);
+    },
+    stats: () => ({
+      draws,
+      allDraws,
+      commands,
+      pipelineChanges,
+      tris,
+      items: prepared.length,
+      lights: lightCount,
+      geometryBytes: geometries.bytes(),
+      skipped,
+      custom: customCounts,
+      bundleHit,
+      bundleDraws,
+      shadowCacheHits: [shadowCacheHits[0], shadowCacheHits[1]] as [boolean, boolean],
+    }),
+    dispose() {
+      invalidateBundle();
+      invalidateShadowCache();
+      objectBuffer?.destroy();
+      worldFrame.destroy();
+      viewFrame.destroy();
+      reflFrames.forEach((b) => b.destroy());
+      shadowFrames.forEach((b) => b.destroy());
+      blackCubeTex.destroy();
+    },
+  };
+};

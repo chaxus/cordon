@@ -1,0 +1,16 @@
+# Cloudflare Pages 缓存头：带内容哈希的构建产物永久缓存；入口与 Service Worker 每次向服务器确认
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+# 全站安全头：只加载本站资源，不许被别的站点用 iframe 嵌入，只走 HTTPS；内联样式是外壳注入的样式表（去掉 'unsafe-inline' 会被拦）。用 Playwright 注入同一条策略试玩过，没有违规
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
