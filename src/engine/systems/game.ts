@@ -21,6 +21,7 @@ import {
 import { onLocaleChange, translate } from '../../i18n';
 import {
   hudStrings,
+  hudRadioCopy,
   hudRadioLines,
   hudCompassPoints,
   mTitleMain,
@@ -113,7 +114,11 @@ interface GameHud {
   message(text: string, seconds: number): void;
   setPrompt?: (text: string | null, progress?: number) => void;
   warn?: (text: string, seconds: number) => void;
-  radio?: (line: string | undefined, seconds: number) => void;
+  radio?: (
+    line: string | undefined,
+    seconds: number,
+    opts?: { ifIdle?: boolean; fallbackText?: string },
+  ) => void;
   clearRadio?: () => void;
 }
 interface GameInput {
@@ -342,6 +347,12 @@ function createGame(raw: GameContext) {
   };
   const missionFlow = (): typeof hudStrings =>
     mergeMissionFlow(hudStrings, level.mission) as typeof hudStrings;
+  const sayRadio = (
+    line: { text: string; fallbackText: string },
+    secs: number,
+  ): void => {
+    hud.radio?.(line.text, secs, { fallbackText: line.fallbackText });
+  };
   const mastMarkerPos = level.mast ? level.mast.pos.clone().setY(7) : null;
   const mastFight = level.mast
     ? createMastFight(level.mast, {
@@ -360,7 +371,7 @@ function createGame(raw: GameContext) {
           player.addShake(0.22);
           hud.setRelays?.(total - left, total, 'ui.hudCores');
           if (left > 0) {
-            hud.radio?.(translate(left === 1 ? 'ui.radioCore1' : 'ui.radioCore0'), 3);
+            sayRadio(hudRadioCopy(left === 1 ? 'ui.radioCore1' : 'ui.radioCore0'), 3);
             queueWave(run.cut - 1 + (total - left));
             hud.setObjective(objectiveText());
           }
@@ -1587,7 +1598,7 @@ function createGame(raw: GameContext) {
     if (game.state === 'playing' && !run.contactSaid) {
       run.contactSaid = true;
       if (hud.radio) {
-        hud.radio(hudRadioLines().contact, 3.2);
+        sayRadio(hudRadioLines().contact, 3.2);
       }
     }
   });
@@ -1733,7 +1744,7 @@ function createGame(raw: GameContext) {
             if (!run.boardSaid) {
               run.boardSaid = true;
               if (hud.radio) {
-                hud.radio(translate(levelKey('ui.radioBoard')), 3.2);
+                sayRadio(hudRadioCopy(levelKey('ui.radioBoard')), 3.2);
               }
             }
             run.intensity = 1;
@@ -1792,13 +1803,13 @@ function createGame(raw: GameContext) {
       startHold(level.hold);
     } else if (run.cut >= total && mastFight) {
       mastFight.start();
-      hud.radio?.(translate('ui.radioMast'), 4.5);
+      sayRadio(hudRadioCopy('ui.radioMast'), 4.5);
       hud.setRelays?.(0, level.mast?.cores.length ?? 3, 'ui.hudCores');
     } else if (run.cut >= total) {
       finishObjectives();
     } else {
       if (hud.radio) {
-        hud.radio(hudRadioLines().cut[Math.min(run.cut - 1, hudRadioLines().cut.length - 1)], 3.6);
+        (() => { const lines = hudRadioLines(); sayRadio(lines.cut[Math.min(run.cut - 1, lines.cut.length - 1)]!, 3.6); })();
       }
     }
     hud.setObjective(objectiveText());
@@ -1811,7 +1822,7 @@ function createGame(raw: GameContext) {
     run.pursuitT = 12;
     ctx.events.emit(GameEvents.ObjectiveAll, {});
     if (hud.radio) {
-      hud.radio(hudRadioLines().all, 4.5);
+      sayRadio(hudRadioLines().all, 4.5);
     }
   }
   function startHold(hold: NonNullable<GameLevel['hold']>): void {
@@ -1820,7 +1831,7 @@ function createGame(raw: GameContext) {
     run.holdWaves = 0;
     hold.gate.userData.setState?.('charging');
     if (hud.radio) {
-      hud.radio(hudRadioLines().hold, 4.5);
+      sayRadio(hudRadioLines().hold, 4.5);
     }
   }
   /**
@@ -1903,7 +1914,7 @@ function createGame(raw: GameContext) {
       hud.clearRadio();
     }
     if (hud.radio) {
-      hud.radio(hudRadioLines().done, 2.2);
+      sayRadio(hudRadioLines().done, 2.2);
     }
     const stats = (ctx.combat && ctx.combat.stats) ?? {
         shots: 0,
@@ -1977,7 +1988,7 @@ function createGame(raw: GameContext) {
             ((locationCardShown = true), menus.locationCard(true)),
           !introRadioSaid &&
             stateTime > 1.3 &&
-            ((introRadioSaid = true), hud.radio && hud.radio(hudRadioLines().intro, 4.2)),
+            ((introRadioSaid = true), sayRadio(hudRadioLines().intro, 4.2), true),
           stateTime > introDuration - 0.6 &&
             !hud.root?.classList.contains('on') &&
             (hud.show(true), hud.setObjective(objectiveText())),
@@ -2046,7 +2057,7 @@ function createGame(raw: GameContext) {
             player.alive &&
             // 30% of the ceiling: when the glass cannon drops to 60, 30 is half.
             player.health < player.maxHealth * 0.3 &&
-            ((run.lowSaid = true), hud.radio && hud.radio(hudRadioLines().low, 3)),
+            ((run.lowSaid = true), sayRadio(hudRadioLines().low, 3), true),
           true
         );
       }

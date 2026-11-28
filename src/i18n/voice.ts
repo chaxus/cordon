@@ -5,12 +5,20 @@
  * Spoken lines should either:
  * 1. Use this helper with translate() text + locale voice, or
  * 2. Swap pre-recorded clips keyed by locale (`voice/en/...`, `voice/zh-CN/...`).
+ *
+ * When the OS has no voice pack for the active locale, TTS falls back to
+ * English (`en-US` / `en*`) and optional `fallbackText` (English copy).
  */
 import { STORAGE_KEY, type AppLocale, isAppLocale, localeDef, readPersistedLocale } from './locale';
 
 interface SpeakOptions {
   /** Override locale; defaults to current app locale. */
   locale?: AppLocale;
+  /**
+   * English (or other) copy used when the preferred locale has no voice pack.
+   * Subtitles keep the localized `text`; only the spoken line switches.
+   */
+  fallbackText?: string;
   /** Pitch 0–2. Default 1. */
   pitch?: number;
   /** Rate 0.1–10. Default 1. */
@@ -33,23 +41,31 @@ const DEFAULT_PITCH = 1,
   DEFAULT_RATE = 1,
   DEFAULT_VOLUME = 1,
   EMPTY_LENGTH = 0,
+  ENGLISH_VOICE = 'en-US',
   readStoredLocale = (): AppLocale => readPersistedLocale() ?? 'en',
-  pickVoice = (locale: AppLocale): SpeechSynthesisVoice | null => {
-    if (typeof speechSynthesis === 'undefined') {
-      return null;
-    }
-    const wanted = localeDef(locale).voice,
-      voices = speechSynthesis.getVoices(),
-      exact = voices.find((voice) => voice.lang === wanted);
+  matchVoice = (voices: SpeechSynthesisVoice[], wanted: string): SpeechSynthesisVoice | null => {
+    const exact = voices.find((voice) => voice.lang === wanted);
     if (exact !== undefined) {
       return exact;
     }
     const prefix = wanted.slice(EMPTY_LENGTH, 2).toLowerCase(),
       loose = voices.find((voice) => voice.lang.toLowerCase().startsWith(prefix));
-    if (loose !== undefined) {
-      return loose;
+    return loose ?? null;
+  },
+  /** Preferred locale voice, else English. Never a random third language. */
+  pickVoice = (locale: AppLocale): { voice: SpeechSynthesisVoice | null; usedFallback: boolean } => {
+    if (typeof speechSynthesis === 'undefined') {
+      return { voice: null, usedFallback: false };
     }
-    return null;
+    const voices = speechSynthesis.getVoices(),
+      preferred = matchVoice(voices, localeDef(locale).voice);
+    if (preferred !== null) {
+      return { voice: preferred, usedFallback: false };
+    }
+    if (locale === 'en') {
+      return { voice: null, usedFallback: false };
+    }
+    return { voice: matchVoice(voices, ENGLISH_VOICE), usedFallback: true };
   },
   /** Keep a reference until end: Chrome GC's local-only utterances and drops end events. */
   speaking = new Set<SpeechSynthesisUtterance>(),
@@ -65,14 +81,20 @@ const DEFAULT_PITCH = 1,
           return;
         }
         const locale = options.locale ?? readStoredLocale(),
-          utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = localeDef(locale).voice;
+          { voice, usedFallback } = pickVoice(locale),
+          spoken =
+            usedFallback && options.fallbackText && options.fallbackText.length > EMPTY_LENGTH
+              ? options.fallbackText
+              : text,
+          utterance = new SpeechSynthesisUtterance(spoken);
+        utterance.lang = usedFallback ? ENGLISH_VOICE : localeDef(locale).voice;
         utterance.pitch = options.pitch ?? DEFAULT_PITCH;
         utterance.rate = options.rate ?? DEFAULT_RATE;
         utterance.volume = options.volume ?? DEFAULT_VOLUME;
-        const voice = pickVoice(locale);
         if (voice !== null) {
           utterance.voice = voice;
+          // Prefer the engine's reported BCP-47 when we have a concrete voice.
+          utterance.lang = voice.lang || utterance.lang;
         }
         speaking.add(utterance);
         let ended = false;

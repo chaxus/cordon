@@ -1,8 +1,6 @@
 /** English UI copy — source of truth for keys. */
 const en = {
   'chrome.lang': 'Language',
-  'chrome.langEn': 'EN',
-  'chrome.langZh': '中文',
   'ui.wordmark': 'CORDON',
   'ui.accuracy': 'Accuracy',
   'ui.aim': 'Aim',

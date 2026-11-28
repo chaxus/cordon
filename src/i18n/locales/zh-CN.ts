@@ -3,8 +3,6 @@ import type { MessageKey } from './en';
 
 const zhCN: Record<MessageKey, string> = {
   'chrome.lang': '语言',
-  'chrome.langEn': 'EN',
-  'chrome.langZh': '中文',
   'ui.wordmark': '封锁线',
   'ui.accuracy': '命中',
   'ui.aim': '瞄准',
