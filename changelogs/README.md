@@ -24,4 +24,5 @@ Facts and judgments at the time only; mark speculation explicitly. State measure
 
 | Date       | File                                                                           | One-liner                                                                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-28 | [2026-11-28-ran-locale-sync.md](2026-11-28-ran-locale-sync.md)                   | Eight locales aligned with ran.chaxus.com plus shared `ran-locale` cookie across *.chaxus.com                                                                      |
 | 2026-11-28 | [2026-11-28-audit-and-optimizations.md](2026-11-28-audit-and-optimizations.md) | Full-project audit and 3-batch optimizations: audio/player/boot bug fixes, layer boundaries & GPU disposal, bundle/SW slimming, and GPU/CPU hot-path optimizations |

@@ -1,19 +1,23 @@
 /**
  * App i18n on top of ranuts/i18n.
- * Shared persist key so locale persists across visits.
+ * Shared `ran-locale` key + `.chaxus.com` cookie so locale syncs with atlas / ran.
  */
-import { type MessageKey, en, zh } from './messages';
-import { APP_LOCALES, STORAGE_KEY, type AppLocale } from './locale';
+import { type MessageKey, catalogs, en, type MessageCatalog } from './messages';
+import {
+  APP_LOCALES,
+  LOCALES,
+  STORAGE_KEY,
+  type AppLocale,
+  isAppLocale,
+  localeDef,
+  persistLocale,
+  readPersistedLocale,
+} from './locale';
 import { type I18nCore, type TranslateParams, createI18n, useI18n } from 'ranuts/i18n';
 
-type MessageCatalog = Record<MessageKey, string>;
-
 interface InitI18nOptions {
-  /** Extra en/zh keys merged after the shared catalog. */
-  messages?: {
-    en?: Partial<MessageCatalog> & Record<string, string>;
-    zh?: Partial<MessageCatalog> & Record<string, string>;
-  };
+  /** Extra keys merged after the shared catalog, per locale. */
+  messages?: Partial<Record<AppLocale, Partial<MessageCatalog> & Record<string, string>>>;
 }
 
 interface MessageCatalogWriter {
@@ -37,24 +41,32 @@ const freshRecord = (): MessageCatalog => {
     }
     return out;
   },
-  htmlLangForLocale = (locale: string): string => {
-    if (locale === 'zh') {
-      return 'zh-CN';
-    }
-    return 'en';
-  },
   syncDocumentLang = (locale: string): void => {
-    document.documentElement.lang = htmlLangForLocale(locale);
+    if (typeof document === 'undefined') {
+      return;
+    }
+    const code = isAppLocale(locale) ? locale : 'en';
+    const def = localeDef(code);
+    document.documentElement.lang = def.code;
+    document.documentElement.dir = def.rtl ? 'rtl' : 'ltr';
   },
   applyExtraMessages = (core: MessageCatalogWriter, opts: InitI18nOptions): void => {
-    const extraEn = opts.messages?.en,
-      extraZh = opts.messages?.zh;
-    if (extraEn !== undefined) {
-      core.addMessages('en', extraEn);
+    if (opts.messages === undefined) {
+      return;
     }
-    if (extraZh !== undefined) {
-      core.addMessages('zh', extraZh);
+    for (const code of APP_LOCALES) {
+      const extra = opts.messages[code];
+      if (extra !== undefined) {
+        core.addMessages(code, extra);
+      }
     }
+  },
+  buildMessages = (opts: InitI18nOptions): Record<AppLocale, MessageCatalog> => {
+    const out = {} as Record<AppLocale, MessageCatalog>;
+    for (const code of APP_LOCALES) {
+      out[code] = copyMessageMap(catalogs[code], opts.messages?.[code]);
+    }
+    return out;
   },
   initAppI18n = (opts: InitI18nOptions = {}): I18nCore<MessageCatalog> => {
     if (started) {
@@ -64,19 +76,26 @@ const freshRecord = (): MessageCatalog => {
         return existing;
       }
     }
+    const preferred = readPersistedLocale();
     const instance = createI18n<MessageCatalog>({
-      detectNavigator: true,
+      detectNavigator: preferred === null,
       fallbackLocale: 'en',
-      messages: {
-        en: copyMessageMap(en, opts.messages?.en),
-        zh: copyMessageMap(zh, opts.messages?.zh),
-      },
+      ...(preferred !== null ? { locale: preferred } : {}),
+      messages: buildMessages(opts),
       persist: true,
       storageKey: STORAGE_KEY,
     });
     started = true;
-    syncDocumentLang(instance.getLocale());
-    instance.onChange(syncDocumentLang);
+    const resolved = instance.getLocale();
+    const active: AppLocale = isAppLocale(resolved) ? resolved : 'en';
+    persistLocale(active);
+    syncDocumentLang(active);
+    instance.onChange((next) => {
+      if (isAppLocale(next)) {
+        persistLocale(next);
+      }
+      syncDocumentLang(next);
+    });
     return instance;
   },
   getI18n = (): I18nCore<MessageCatalog> | null => useI18n<MessageCatalog>(),
@@ -88,14 +107,12 @@ const freshRecord = (): MessageCatalog => {
     return en[key];
   },
   getLocale = (): AppLocale => {
-    const loc = getI18n()?.getLocale() ?? 'en';
-    if (loc === 'zh') {
-      return 'zh';
-    }
-    return 'en';
+    const loc = getI18n()?.getLocale() ?? readPersistedLocale() ?? 'en';
+    return isAppLocale(loc) ? loc : 'en';
   },
   setLocale = (locale: AppLocale): void => {
     getI18n()?.setLocale(locale);
+    persistLocale(locale);
   },
   silentUnsubscribe = (): void => {
     /* No-op unsubscribe */
@@ -111,15 +128,18 @@ const freshRecord = (): MessageCatalog => {
 export type { AppLocale, MessageKey, MessageCatalog, InitI18nOptions };
 export {
   APP_LOCALES,
+  LOCALES,
   STORAGE_KEY,
+  catalogs,
   en,
   getI18n,
   getLocale,
   initAppI18n,
+  isAppLocale,
+  localeDef,
   onLocaleChange,
   setLocale,
   translate,
-  zh,
 };
 export { createAppVoice } from './voice';
 export type { AppVoice, SpeakOptions } from './voice';

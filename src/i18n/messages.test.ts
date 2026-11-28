@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { en, zh, type MessageKey } from './messages';
+import { catalogs, en, type MessageKey } from './messages';
+import { APP_LOCALES, LOCALES } from './locale';
 
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 
@@ -17,32 +18,39 @@ const placeholders = (text: string): string[] => {
 
 describe('i18n catalog', () => {
   const enKeys = Object.keys(en) as MessageKey[];
-  const zhKeys = Object.keys(zh) as Array<keyof typeof zh>;
 
-  it('keeps en and zh key sets identical', () => {
-    expect([...zhKeys].map(String).sort()).toEqual([...enKeys].map(String).sort());
+  it('registers the same eight locales as ran.chaxus.com', () => {
+    expect([...APP_LOCALES].sort()).toEqual(
+      ['de', 'en', 'es', 'fa', 'ja', 'ko', 'pt', 'zh-CN'].sort(),
+    );
+    expect(LOCALES.map((l) => l.code)).toEqual(APP_LOCALES);
+    expect(Object.keys(catalogs).sort()).toEqual([...APP_LOCALES].sort());
   });
 
-  it('has non-empty values in both locales', () => {
-    for (const key of enKeys) {
-      expect(en[key].trim().length, `en.${key}`).toBeGreaterThan(0);
-      const zhValue = zh[key as keyof typeof zh];
-      if (typeof zhValue !== 'string') {
-        expect.fail(`zh.${key} missing`);
-        continue;
-      }
-      expect(zhValue.trim().length, `zh.${key}`).toBeGreaterThan(0);
+  it('keeps every locale key set identical to English', () => {
+    for (const code of APP_LOCALES) {
+      expect(Object.keys(catalogs[code]).sort(), code).toEqual([...enKeys].map(String).sort());
     }
   });
 
-  it('keeps interpolation placeholders in parity', () => {
-    for (const key of enKeys) {
-      const zhValue = zh[key as keyof typeof zh];
-      if (typeof zhValue !== 'string') {
-        expect.fail(`zh.${key} missing`);
+  it('has non-empty values in every locale', () => {
+    for (const code of APP_LOCALES) {
+      for (const key of enKeys) {
+        expect(catalogs[code][key].trim().length, `${code}.${key}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('keeps interpolation placeholders in parity with English', () => {
+    for (const code of APP_LOCALES) {
+      if (code === 'en') {
         continue;
       }
-      expect(placeholders(zhValue), `zh.${key}`).toEqual(placeholders(en[key]));
+      for (const key of enKeys) {
+        expect(placeholders(catalogs[code][key]), `${code}.${key}`).toEqual(
+          placeholders(en[key]),
+        );
+      }
     }
   });
 
