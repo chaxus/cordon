@@ -1,0 +1,178 @@
+@group(0) @binding(0) var<uniform> frame: Frame;
+@group(0) @binding(1) var shadowMap: texture_depth_2d_array;
+@group(0) @binding(2) var shadowSamp: sampler_comparison;
+@group(0) @binding(3) var envCube: texture_cube<f32>;
+@group(0) @binding(4) var envSamp: sampler;
+@group(0) @binding(5) var interiorCube: texture_cube<f32>;
+
+// ---- three r180 physical BRDF ----
+fn F_Schlick(f0: vec3f, dotVH: f32) -> vec3f {
+  let fresnel = exp2((-5.55473 * dotVH - 6.98316) * dotVH);
+  return f0 * (1.0 - fresnel) + vec3f(fresnel);
+}
+fn V_GGX(alpha: f32, dotNL: f32, dotNV: f32) -> f32 {
+  let a2 = alpha * alpha;
+  let gv = dotNL * sqrt(a2 + (1.0 - a2) * dotNV * dotNV);
+  let gl = dotNV * sqrt(a2 + (1.0 - a2) * dotNL * dotNL);
+  return 0.5 / max(gv + gl, 1e-6);
+}
+fn D_GGX(alpha: f32, dotNH: f32) -> f32 {
+  let a2 = alpha * alpha;
+  let d = dotNH * dotNH * (a2 - 1.0) + 1.0;
+  return a2 / (PI * d * d);
+}
+// 直射光的能量项：每个像素算一次，所有灯共用（只和视线、粗糙度、f0 有关）
+struct DirectK { spec: vec3f, diff: f32 };
+// spec：单次散射 GGX 漏掉的多次散射，按 Turquin 2019 式 16 补回（1 + f0 (1 − E) / E，E 是 f0 = 1 时的方向反照率）；
+// 粗糙金属不再偏暗。diff：高光朝视线方向拿走的能量，漫反射相应减掉（Kulla & Conty 2017，只取视线一侧）。
+// 两项都用 dfgApprox 的 split-sum 近似，和下面 IBL 的多次散射是同一套数，直射和环境光的能量记账因此一致。
+fn directKFromFab(fab: vec2f, spec: vec3f) -> DirectK {
+  let e = max(fab.x + fab.y, 1e-4);
+  var k: DirectK;
+  k.spec = 1.0 + spec * (1.0 - e) / e;
+  let total = (spec * fab.x + vec3f(fab.y)) * k.spec;
+  k.diff = clamp(1.0 - max(max(total.r, total.g), total.b), 0.0, 1.0);
+  return k;
+}
+fn directK(rough: f32, dotNV: f32, spec: vec3f) -> DirectK {
+  return directKFromFab(dfgApprox(rough, dotNV), spec);
+}
+fn directLight(L: vec3f, radiance: vec3f, N: vec3f, V: vec3f, diffuse: vec3f, spec: vec3f, rough: f32, k: DirectK) -> vec3f {
+  let dotNL = dot(N, L);
+  if (dotNL <= 0.0) { return vec3f(0.0); }
+  let H = normalize(L + V);
+  let dotNV = clamp(dot(N, V), 0.0, 1.0);
+  let dotNH = clamp(dot(N, H), 0.0, 1.0);
+  let dotVH = clamp(dot(V, H), 0.0, 1.0);
+  let alpha = rough * rough;
+  let specular = F_Schlick(spec, dotVH) * (V_GGX(alpha, dotNL, dotNV) * D_GGX(alpha, dotNH)) * k.spec;
+  return radiance * dotNL * (diffuse * (k.diff / PI) + specular);
+}
+// three 的 DFGApprox（EnvironmentBRDF）
+fn dfgApprox(rough: f32, dotNV: f32) -> vec2f {
+  let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
+  let c1 = vec4f(1.0, 0.0425, 1.04, -0.04);
+  let r = rough * c0 + c1;
+  let a004 = min(r.x * r.x, exp2(-9.28 * dotNV)) * r.x + r.y;
+  return vec2f(-1.04, 1.04) * a004 + r.zw;
+}
+// three computeSpecularOcclusion
+fn specOcclusion(dotNV: f32, ao: f32, rough: f32) -> f32 {
+  return clamp(pow(dotNV + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+}
+// three envmap_physical_pars：textureCubeUV(envMap, dir, roughness)；预过滤第 i 级 roughness = i / 最大 lod
+fn envSample(dir: vec3f, rough: f32, interior: bool) -> vec3f {
+  let lod = rough * frame.env.w;
+  if (interior) {
+    return textureSampleLevel(interiorCube, envSamp, dir, lod).rgb;
+  }
+  return textureSampleLevel(envCube, envSamp, dir, lod).rgb;
+}
+
+// PCSS soft shadows (Vogel disk, IGN rotation, receiver-plane bias).
+// Two CSM cascades in metres. Ortho shadow matrix outputs 0..1 depth;
+// SHADOW_EXTENT = (near width, far width, depth span metres).
+const SHADOW_TAPS = 16;
+const SHADOW_SEARCH = 8;
+const SHADOW_RADIUS = 1.0;
+const SHADOW_BIAS_M = -0.008;
+const SHADOW_NORMAL_BIAS = 0.035;
+const VOGEL_8 = array<vec2f, 8>(
+  vec2f(0.250000, 0.000000), vec2f(-0.319290, 0.292496), vec2f(0.048872, -0.556877), vec2f(0.402444, 0.524918),
+  vec2f(-0.738535, -0.130636), vec2f(0.699605, -0.445031), vec2f(-0.234004, 0.870484), vec2f(-0.446271, -0.859268),
+);
+const VOGEL_16 = array<vec2f, 16>(
+  vec2f(-0.022777, 0.175303), vec2f(-0.176012, -0.250539), vec2f(0.386036, 0.085005), vec2f(-0.404744, 0.234376),
+  vec2f(0.158890, -0.505968), vec2f(0.248323, 0.531117), vec2f(-0.589075, -0.243394), vec2f(0.643188, -0.234646),
+  vec2f(-0.336159, 0.646721), vec2f(-0.199788, -0.744201), vec2f(0.683374, 0.435029), vec2f(-0.834881, 0.147389),
+  vec2f(0.538025, -0.701270), vec2f(0.079998, 0.915069), vec2f(-0.701738, -0.643284), vec2f(0.984251, 0.000331),
+);
+fn slIGN(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
+fn rot2(v: vec2f, cs: vec2f) -> vec2f {
+  return vec2f(v.x * cs.x - v.y * cs.y, v.x * cs.y + v.y * cs.x);
+}
+fn shadowUvz(p: vec4f) -> vec3f {
+  let ndc = p.xyz / max(p.w, 1e-4);
+  return vec3f(ndc.xy * vec2f(0.5, -0.5) + vec2f(0.5), ndc.z);
+}
+fn shadowDepthAt(uv: vec2f, layer: i32) -> f32 {
+  let size = vec2f(textureDimensions(shadowMap));
+  let c = clamp(vec2i(uv * size), vec2i(0), vec2i(size) - 1);
+  return textureLoad(shadowMap, c, layer, 0);
+}
+fn shadowDepthAtFast(uv: vec2f, layer: i32, size: vec2f, maxCoord: vec2i) -> f32 {
+  let c = clamp(vec2i(uv * size), vec2i(0), maxCoord);
+  return textureLoad(shadowMap, c, layer, 0);
+}
+// sc：阴影图 uv + 深度；dx / dy：屏幕导数（顶层先算好，分支里不能取导数）
+fn pcss(sc: vec3f, dx: vec3f, dy: vec3f, layer: i32, frustumM: f32, depthM: f32, fragXY: vec2f) -> f32 {
+  let dim = textureDimensions(shadowMap);
+  let size = vec2f(dim);
+  let maxCoord = vec2i(dim) - 1;
+  let texel = 1.0 / size;
+  let det = dx.x * dy.y - dx.y * dy.x;
+  var dz = vec2f(0.0);
+  if (abs(det) > 1e-12) { dz = vec2f(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det; }
+  let maxSlope = 0.0030 / max(texel.x, texel.y);
+  dz = clamp(dz, vec2f(-maxSlope), vec2f(maxSlope));
+  let zr = sc.z + SHADOW_BIAS_M / depthM - (abs(dz.x) * texel.x + abs(dz.y) * texel.y) * 0.35;
+  let phi = slIGN(fragXY) * 6.2831853;
+  let cs = vec2f(cos(phi), sin(phi));
+  let searchR = (0.55 * SHADOW_RADIUS) / frustumM;
+  var blk = 0.0;
+  var nb = 0.0;
+  for (var i = 0; i < SHADOW_SEARCH; i++) {
+    let o = rot2(VOGEL_8[i], cs) * searchR;
+    let d = shadowDepthAtFast(sc.xy + o, layer, size, maxCoord);
+    if (d < zr + dot(o, dz)) { blk += d; nb += 1.0; }
+  }
+  if (nb < 0.5) { return 1.0; }
+  let avg = blk / nb;
+  let distM = max(zr - avg, 0.0) * depthM;
+  let penM = clamp(distM * 0.022 * SHADOW_RADIUS, 0.012 * SHADOW_RADIUS, 0.60 * SHADOW_RADIUS);
+  let filtR = max(vec2f(penM / frustumM), texel * 1.25);
+  var lit = 0.0;
+  for (var i = 0; i < SHADOW_TAPS; i++) {
+    let o = rot2(VOGEL_16[i], cs) * filtR;
+    lit += step(zr + dot(o, dz), shadowDepthAtFast(sc.xy + o, layer, size, maxCoord));
+  }
+  return lit / f32(SHADOW_TAPS);
+}
+fn inMap(sc: vec3f) -> bool {
+  return all(sc.xy >= vec2f(0.0)) && all(sc.xy <= vec2f(1.0)) && sc.z <= 1.0;
+}
+// 近级只在其范围内参与，避免近级方框之外、分界距离之内出现无阴影的环带；远级边缘渐变成亮（旧版 smoothstep(0, 0.02)）
+fn sunShadowEval(
+  wposIn: vec3f,
+  scN: vec3f, dxN: vec3f, dyN: vec3f,
+  scF: vec3f, dxF: vec3f, dyF: vec3f,
+  fragXY: vec2f,
+) -> f32 {
+  let dist = length(wposIn - frame.camPos.xyz);
+  let split = max(frame.misc.x, 1.0);
+  let eN = min(scN.xy, 1.0 - scN.xy);
+  let nearIn = inMap(scN) && min(eN.x, eN.y) > 0.02;
+  let nearW = select(0.0, 1.0 - smoothstep(split * 0.85, split * 1.15, dist), nearIn);
+  var s = 1.0;
+  if (nearW > 0.0) {
+    s = pcss(scN, dxN, dyN, 0, frame.shadowExtent.x, frame.shadowExtent.z, fragXY);
+  }
+  if (nearW < 1.0) {
+    var f = 1.0;
+    if (inMap(scF)) {
+      let eF = min(scF.xy, 1.0 - scF.xy);
+      f = mix(1.0, pcss(scF, dxF, dyF, 1, frame.shadowExtent.y, frame.shadowExtent.z, fragXY), smoothstep(0.0, 0.02, min(eF.x, eF.y)));
+    }
+    s = mix(f, s, nearW);
+  }
+  return s;
+}
+fn sunShadow(wposIn: vec3f, nrm: vec3f, fragXY: vec2f) -> f32 {
+  let w = vec4f(wposIn + nrm * SHADOW_NORMAL_BIAS, 1.0);
+  let scN = shadowUvz(frame.lvp0 * w);
+  let scF = shadowUvz(frame.lvp1 * w);
+  let dxN = dpdx(scN); let dyN = dpdy(scN);
+  let dxF = dpdx(scF); let dyF = dpdy(scF);
+  return sunShadowEval(wposIn, scN, dxN, dyN, scF, dxF, dyF, fragXY);
+}
+

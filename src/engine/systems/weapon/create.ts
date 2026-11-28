@@ -1,0 +1,1382 @@
+/**
+ * Player viewmodel weapon factory (createWeapon).
+ */
+import {
+  BufferAttribute,
+  Color,
+  Euler,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from '../../three/binds';
+import {
+  clamp,
+  damp,
+  lerp,
+  makeBoxGeometry,
+  qualityScale,
+  saturate,
+  smoothstep,
+} from '../../core/prelude';
+import {
+  canStartReload,
+  type FireMode,
+  fireSpreadOffset,
+  nextFireMode,
+  semiShotQueued,
+  shouldResetIdleInspect,
+  wantAds,
+  wantFire,
+  wantSprintPose,
+} from './intent';
+import {
+  rifleDetail,
+  viewmodelAimPose,
+  viewmodelEulerToQuat,
+  viewmodelIdlePose,
+  viewmodelRainAmountUniform,
+  viewmodelSightPose,
+  viewmodelSmootherstep,
+  viewmodelSplitSegment,
+  viewmodelSpring,
+  ViewmodelTmpQuat,
+  ViewmodelTmpVecB,
+  viewmodelTriangleCount,
+} from './viewmodel';
+import type { GameContext } from '../../context';
+import type { BufferGeometry, EulerOrder, Material, Object3D } from 'three';
+import { buildRifleModel, MAG, RIFLE, RIFLE_MARKINGS } from './rifle-model';
+import {
+  buildHand,
+  SUPPORT_HAND,
+  SUPPORT_MAG_HAND,
+  TRIGGER_HAND,
+  TRIGGER_INDEX,
+} from './hand-model';
+import { buildMarkings } from './markings';
+import { buildMuzzleFlash } from './muzzle-flash';
+import { buildReflexLens } from './reflex-lens';
+import {
+  buildReloadPlans,
+  fromRotationVector,
+  magStateAt,
+  sampleKeys,
+  type HandPose,
+} from './reload-anim';
+import {
+  burstPitchScale,
+  firePitchImpulse,
+  fireRecoilScale,
+  fireYawImpulse,
+  handfeel,
+  shotIntervalSec,
+  targetSpreadCone,
+} from '../handfeel';
+import { log } from '../../core/log';
+import { readDefined, type ReloadAnim, type WeaponDebug, type WeaponWorld } from './types';
+import { GameEvents } from '../../core/events';
+
+/** 快慢机拨杆的转轴（机匣局部的 y、z）和指向各刻字的角度（绕 x 轴，0 指向正上方）。 */
+const SELECTOR_PIVOT = [-0.04, -0.047] as const;
+const SELECTOR_ANGLE: Record<'auto' | 'semi', number> = {
+  auto: Math.atan2(-0.0335 - SELECTOR_PIVOT[1], -0.027 - SELECTOR_PIVOT[0]),
+  semi: Math.atan2(-0.049 - SELECTOR_PIVOT[1], -0.0262 - SELECTOR_PIVOT[0]),
+};
+/** 半自动排队的一发最多等多久（秒），超过就作废，免得冲刺很久后松手才响一枪。 */
+const SEMI_QUEUE_SEC = 0.25;
+/** 射击模式存在 localStorage 里，下次打开还是上次选的。 */
+const FIRE_MODE_KEY = 'cordon.fireMode';
+const readFireMode = (): FireMode => {
+  try {
+    return localStorage.getItem(FIRE_MODE_KEY) === 'semi' ? 'semi' : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+/** 近战出手判定的时刻和整套动作的时长，秒。 */
+const MELEE_CONTACT_SEC = 0.1,
+  MELEE_TOTAL_SEC = 0.42;
+const recoilSprings = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
+
+const geomAttr = function geomAttr(geo: BufferGeometry, name: string): BufferAttribute {
+  const attr = geo.attributes[name];
+  if (!(attr instanceof BufferAttribute)) {
+    throw new Error(`missing ${name}`);
+  }
+  return attr;
+};
+
+/** 换弹时托弹匣 / 拉机柄那只手的前臂在相机里的方向：往下、稍偏左、稍朝外（不对着镜头）。 */
+const FOREARM_HANG = new Vector3(-0.3, -0.95, -0.1);
+/** 握着握把时手腕还能往上扬的角度（约 20°，弧度）。 */
+const WRIST_LIFT = 0.35;
+/** 换弹反冲用的质量（千克）：装满的弹匣、手、整枪、枪机组。 */
+const MASS = { mag: 0.48, hand: 0.4, rifle: 3.4, carrier: 0.32 } as const;
+/** 换弹各动作的速度变化（米 / 秒，已按枪的质量折算）→ 反冲弹簧速度的增益。这是换弹里唯一按画面手感定的系数。 */
+const RECOIL_FEEL = 6;
+/** 冲击（拍底、枪机撞回）传到枪上的比例，其余被握持的手和肩吸收。 */
+const HOLD_TRANSFER = 0.3;
+/** 拉机柄的复进簧：固有角频率（弧度 / 秒）和阻尼比。 */
+const RACK_SPRING = { omega: 90, zeta: 0.35 } as const;
+
+export async function createWeapon(raw: GameContext) {
+  const ctx = raw as unknown as WeaponWorld;
+  const root = new Group();
+  root.name = 'viewmodel-rifle';
+  const skinColors = buildRifleModel(),
+    matScale: Record<string, number> = {
+      anodized_black: 2,
+      gunmetal: 2,
+      brass: 4,
+      glove_fabric: 3,
+      rubber: 4,
+    },
+    getMat = (materialName: string) =>
+      ctx.mats.get(materialName, {
+        triplanar: true,
+        vertexColors: true,
+        scale: matScale[materialName] ?? 1,
+      }),
+    makeMesh = (geometry: BufferGeometry, material: Material) => {
+      const mesh = new Mesh(geometry, material);
+      return (
+        (mesh.castShadow = false), (mesh.receiveShadow = true), (mesh.frustumCulled = false), mesh
+      );
+    },
+    matAnodised = new MeshStandardMaterial({
+      color: new Color(0.045, 0.048, 0.055),
+      roughness: 0.4,
+      metalness: 0.45,
+      vertexColors: true,
+    });
+  matAnodised.name = 'rifle_anodised';
+  rifleDetail(matAnodised, 0);
+  const matMatte = new MeshStandardMaterial({
+    color: 16_777_215,
+    roughness: 0.92,
+    metalness: 0,
+    vertexColors: true,
+  });
+  matMatte.name = 'rifle_matte';
+  const matPhosphate = new MeshStandardMaterial({
+    color: new Color(0.055, 0.055, 0.058),
+    roughness: 0.5,
+    metalness: 0.7,
+    vertexColors: true,
+  });
+  matPhosphate.name = 'rifle_phosphate';
+  rifleDetail(matPhosphate, 1);
+  const matPolymer = new MeshStandardMaterial({
+    color: new Color(0.04, 0.041, 0.043),
+    roughness: 0.62,
+    metalness: 0,
+    vertexColors: true,
+  });
+  matPolymer.name = 'rifle_polymer';
+  rifleDetail(matPolymer, 2);
+  const matPolymerTan = new MeshStandardMaterial({
+    color: new Color(0.105, 0.08, 0.05),
+    roughness: 0.62,
+    metalness: 0,
+    vertexColors: true,
+  });
+  matPolymerTan.name = 'rifle_polymer_tan';
+  rifleDetail(matPolymerTan, 2);
+  root.add(
+    makeMesh(skinColors.ano, matAnodised),
+    makeMesh(skinColors.gun, matPhosphate),
+    makeMesh(skinColors.poly, matPolymer),
+    makeMesh(skinColors.plain, matMatte),
+  );
+  const boltMesh = makeMesh(skinColors.bolt, matPhosphate);
+  root.add(boltMesh);
+  const handleMesh = makeMesh(skinColors.handle, matPhosphate);
+  root.add(handleMesh);
+  const magGroup = new Group(),
+    magPos = new ViewmodelTmpVecB().fromArray(RIFLE.magPos);
+  magGroup.position.copy(magPos);
+  const roundMesh = makeMesh(skinColors.round, getMat('brass'));
+  magGroup.add(makeMesh(skinColors.mag, matPolymerTan), roundMesh);
+  root.add(magGroup);
+  // 快慢机：机匣左侧 S / 1 / A 刻字围成的弧的中心，拨杆指向当前模式（刻字位置见下面的 'safe' / 'semi' / 'auto'）
+  const selectorMat = new MeshStandardMaterial({
+      // 比机匣亮一档：拨杆边缘磨亮了，第一人称下才看得出它指在哪
+      color: new Color(0.16, 0.16, 0.15),
+      roughness: 0.32,
+      metalness: 0.8,
+    }),
+    selectorLever = Object.assign(new Group(), { name: 'selector' }),
+    selectorArm = makeMesh(makeBoxGeometry(0.0026, 0.011, 0.0042), selectorMat),
+    selectorHub = makeMesh(makeBoxGeometry(0.0024, 0.0068, 0.0068), selectorMat);
+  selectorLever.position.set(-0.0182, SELECTOR_PIVOT[0], SELECTOR_PIVOT[1]);
+  selectorArm.position.set(0, 0.0055, 0);
+  selectorLever.add(selectorHub, selectorArm);
+  root.add(selectorLever);
+  let handLeft: Mesh | null = null;
+  try {
+    handLeft = buildMarkings(RIFLE_MARKINGS);
+    handLeft.castShadow = false;
+    handLeft.receiveShadow = true;
+    handLeft.frustumCulled = false;
+    root.add(handLeft);
+  } catch (error: unknown) {
+    log.warn(`[weapon] markings skipped: ${String(error)}`);
+  }
+  const lens = buildReflexLens(viewmodelRainAmountUniform);
+  root.add(lens);
+  const handsRoot = buildMuzzleFlash();
+  handsRoot.position.fromArray(RIFLE.muzzle);
+  handsRoot.visible = false;
+  root.add(handsRoot);
+  const triggerHandQuat = viewmodelEulerToQuat(-0.24, 0, 0).multiply(
+      viewmodelEulerToQuat(0, 0, -Math.PI / 2),
+    ),
+    triggerPalm = buildHand(TRIGGER_HAND, TRIGGER_INDEX),
+    triggerHandGroup = new Group();
+  triggerHandGroup.quaternion.copy(triggerHandQuat);
+  triggerHandGroup.position
+    .fromArray(RIFLE.grip)
+    .sub(new ViewmodelTmpVecB(0.006, -0.031, -0.085).applyQuaternion(triggerHandQuat));
+  const gloveMaterial = getMat('glove_fabric');
+  const armorMaterial = getMat('rubber');
+  triggerHandGroup.add(
+    makeMesh(triggerPalm.fabric, gloveMaterial),
+    makeMesh(triggerPalm.armor, armorMaterial),
+  );
+  const triggerIndex = triggerPalm.index;
+  const indexOpen = triggerIndex?.[0];
+  const indexCurl = triggerIndex?.[1];
+  if (!indexOpen || !indexCurl) {
+    throw new Error('trigger finger');
+  }
+  const triggerFingerMesh = makeMesh(indexOpen.clone(), gloveMaterial);
+  triggerHandGroup.add(triggerFingerMesh);
+  root.add(triggerHandGroup);
+  const Epos = geomAttr(indexOpen, 'position'),
+    Ecurl = geomAttr(indexCurl, 'position'),
+    Npos = geomAttr(indexOpen, 'normal'),
+    Ncurl = geomAttr(indexCurl, 'normal');
+  let lastFingerAmount = -1;
+  const setTriggerFinger = function setTriggerFinger(amount: number): void {
+    if (Math.abs(amount - lastFingerAmount) < 0.004) {
+      return;
+    }
+    lastFingerAmount = amount;
+    const positions = geomAttr(triggerFingerMesh.geometry, 'position'),
+      normals = geomAttr(triggerFingerMesh.geometry, 'normal'),
+      openPositions = Epos.array,
+      curlPositions = Ecurl.array,
+      openNormals = Npos.array,
+      curlNormals = Ncurl.array;
+    for (let index = 0; index < openPositions.length; index += 1) {
+      const openPos = openPositions[index] ?? 0;
+      const curlPos = curlPositions[index] ?? 0;
+      const openNrm = openNormals[index] ?? 0;
+      const curlNrm = curlNormals[index] ?? 0;
+      positions.array[index] = openPos + (curlPos - openPos) * amount;
+      normals.array[index] = openNrm + (curlNrm - openNrm) * amount;
+    }
+    positions.needsUpdate = true;
+    normals.needsUpdate = true;
+  };
+  // 托护木左手：由僵硬的 90° 竖直改为内倾约 22° 的 Thumb-Break 战术握持，拇指贴靠护木左上侧；
+  // 与 SUPPORT_MAG_HAND 拓扑一致，换弹抓握弹匣时做平滑顶点插值（Morph）而非硬切换
+  const supportHandQuat = viewmodelEulerToQuat(0, 0, Math.PI / 2 - 0.36).multiply(
+      viewmodelEulerToQuat(0.1, -0.08, 0),
+    ),
+    supportPalm = buildHand(SUPPORT_HAND),
+    supportMagPalm = buildHand(SUPPORT_MAG_HAND),
+    supportFabricMesh = makeMesh(supportPalm.fabric.clone(), gloveMaterial),
+    supportArmorMesh = makeMesh(supportPalm.armor.clone(), armorMaterial),
+    supportHandGroup = new Group();
+  supportHandGroup.add(supportFabricMesh, supportArmorMesh);
+  root.add(supportHandGroup);
+  const sFabOpenP = geomAttr(supportPalm.fabric, 'position'),
+    sFabMagP = geomAttr(supportMagPalm.fabric, 'position'),
+    sFabOpenN = geomAttr(supportPalm.fabric, 'normal'),
+    sFabMagN = geomAttr(supportMagPalm.fabric, 'normal'),
+    sArmOpenP = geomAttr(supportPalm.armor, 'position'),
+    sArmMagP = geomAttr(supportMagPalm.armor, 'position'),
+    sArmOpenN = geomAttr(supportPalm.armor, 'normal'),
+    sArmMagN = geomAttr(supportMagPalm.armor, 'normal'),
+    canMorphSupport =
+      sFabOpenP.array.length === sFabMagP.array.length &&
+      sArmOpenP.array.length === sArmMagP.array.length;
+  let lastSupportMorph = -1;
+  const setSupportHandMorph = function setSupportHandMorph(amount: number): void {
+    const clamped = saturate(amount);
+    if (!canMorphSupport || Math.abs(clamped - lastSupportMorph) < 0.004) {
+      return;
+    }
+    lastSupportMorph = clamped;
+    const lerpAttr = (
+      dstGeo: BufferGeometry,
+      openP: BufferAttribute,
+      magP: BufferAttribute,
+      openN: BufferAttribute,
+      magN: BufferAttribute,
+    ): void => {
+      const pos = geomAttr(dstGeo, 'position'),
+        nrm = geomAttr(dstGeo, 'normal');
+      for (let i = 0; i < openP.array.length; i += 1) {
+        const op = openP.array[i] ?? 0,
+          mp = magP.array[i] ?? 0,
+          on = openN.array[i] ?? 0,
+          mn = magN.array[i] ?? 0;
+        pos.array[i] = op + (mp - op) * clamped;
+        nrm.array[i] = on + (mn - on) * clamped;
+      }
+      pos.needsUpdate = true;
+      nrm.needsUpdate = true;
+    };
+    lerpAttr(supportFabricMesh.geometry, sFabOpenP, sFabMagP, sFabOpenN, sFabMagN);
+    lerpAttr(supportArmorMesh.geometry, sArmOpenP, sArmMagP, sArmOpenN, sArmMagN);
+  };
+  let prevAdsLin = 0;
+  /** 托前握把那只手的前臂方向（手的局部坐标；左手由右手镜像，x 取反）。 */
+  const supportForearm = new ViewmodelTmpVecB(
+    -(SUPPORT_HAND.forearm?.[0] ?? 0),
+    SUPPORT_HAND.forearm?.[1] ?? 0,
+    SUPPORT_HAND.forearm?.[2] ?? 1,
+  );
+  const halfFov = (ctx.viewCamera.fov * Math.PI) / 360;
+  /**
+   * 换弹时枪身的展示姿势。右手握着握把不放，所以枪以握把上的手腕为支点转，不整体平移：
+   * 先绕枪管轴翻滚，把枪上的某根轴（例如弹匣井的开口方向）翻到和视线成 facing 角（从侧面能看清开口）；
+   * 再把手要干活的那一点（focus）抬到画面中线下方 below 的高度（按半个视场算）：手腕先扬（二分法求角度，
+   * 最多 WRIST_LIFT），扬到头还不够的由手臂把整支枪往上抬。
+   * 返回 rifle 轨道要的 6 个偏移，以及在这个姿势下相机坐标 → 枪坐标的换算。
+   */
+  const present = (axis: Vector3, facing: number, focus: Vector3, below: number) => {
+    const p0 = new ViewmodelTmpVecB().fromArray(viewmodelIdlePose.p),
+      e0 = new Euler(...(viewmodelIdlePose.r as [number, number, number]), 'YXZ' as EulerOrder),
+      q0 = new ViewmodelTmpQuat().setFromEuler(e0),
+      wrist = new ViewmodelTmpVecB().fromArray(RIFLE.grip),
+      pivot = wrist.clone().applyQuaternion(q0).add(p0),
+      barrel = new ViewmodelTmpVecB(0, 0, -1).applyQuaternion(q0),
+      flat = (v: Vector3): Vector3 => v.clone().addScaledVector(barrel, -v.dot(barrel)).normalize(),
+      axisCam = flat(axis.clone().applyQuaternion(q0)),
+      toEye = flat(focus.clone().applyQuaternion(q0).add(p0).negate()),
+      full = Math.atan2(axisCam.clone().cross(toEye).dot(barrel), axisCam.dot(toEye)),
+      roll = Math.sign(full) * Math.max(Math.abs(full) - facing, 0),
+      qRoll = new ViewmodelTmpQuat().setFromAxisAngle(barrel, roll).multiply(q0),
+      side = new ViewmodelTmpVecB(1, 0, 0),
+      posed = (lift: number) => {
+        const q = new ViewmodelTmpQuat().setFromAxisAngle(side, lift).multiply(qRoll),
+          p = pivot.clone().sub(wrist.clone().applyQuaternion(q));
+        return { q, p, at: focus.clone().applyQuaternion(q).add(p) };
+      },
+      want = -below * Math.tan(halfFov);
+    // 抬得越高 focus 在画面里越靠上：二分到 focus 的 y / 深度 = want
+    let lo = 0,
+      hi = WRIST_LIFT;
+    for (let k = 0; k < 30; k += 1) {
+      const mid = (lo + hi) / 2,
+        { at } = posed(mid);
+      if (at.y / -at.z < want) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    // 手腕抬到头还不够高时，剩下的由手臂把整支枪往上抬
+    const { q: q1, p: p1, at: atFinal } = posed(lo);
+    if (atFinal.y / -atFinal.z < want) {
+      p1.y += want * -atFinal.z - atFinal.y;
+    }
+    const e1 = new Euler().setFromQuaternion(q1, 'YXZ'),
+      inv = q1.clone().invert(),
+      wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+    return {
+      offset: [
+        p1.x - p0.x,
+        p1.y - p0.y,
+        p1.z - p0.z,
+        wrap(e1.x - e0.x),
+        wrap(e1.y - e0.y),
+        wrap(e1.z - e0.z),
+      ],
+      toRifle: (cam: Vector3): Vector3 => cam.clone().sub(p1).applyQuaternion(inv),
+      toRifleDir: (cam: Vector3): Vector3 => cam.clone().applyQuaternion(inv),
+      /**
+       * 手离眼睛近时前臂朝后会挡住画面：把手转一下，让前臂（手的局部方向 forearm）在相机里朝 hang（下偏左），
+       * 返回这个手在枪坐标里的朝向。
+       */
+      hang: (q: Quaternion, forearm: Vector3, hang: Vector3): Quaternion => {
+        const cam = q1.clone().multiply(q),
+          now = forearm.clone().applyQuaternion(cam).normalize();
+        return inv
+          .clone()
+          .multiply(new ViewmodelTmpQuat().setFromUnitVectors(now, hang.clone().normalize()))
+          .multiply(cam);
+      },
+    };
+  };
+  // 换弹匣：弹匣井开口翻到和视线垂直（90°），从侧面看清井口和整只弹匣；弹匣中点抬到画面中线下方 25%。
+  // 拉机柄：枪的左侧翻到和视线成 60°（拉柄的侧面朝外，从斜前方看得到它往后走）；拉柄抬到中线下方 25%
+  const showWell = present(
+      new ViewmodelTmpVecB(0, -1, 0),
+      Math.PI / 2,
+      new ViewmodelTmpVecB(magPos.x, magPos.y - MAG.len / 2, magPos.z),
+      0.25,
+    ),
+    showLeft = present(
+      new ViewmodelTmpVecB(-1, 0, 0),
+      Math.PI / 3,
+      new ViewmodelTmpVecB().fromArray(RIFLE.handlePos),
+      0.25,
+    );
+  /** 画面外的挂包位置（相机坐标）：在离眼睛 0.25 m 的深度上，比画面下沿再低 20 cm（连前臂一起出画面），偏左一点。 */
+  const pouchInView = (): Vector3 => {
+    const depth = 0.25;
+    return new ViewmodelTmpVecB(-0.08, -(Math.tan(halfFov) * depth + 0.2), -depth);
+  };
+  const palmGripOffset = new ViewmodelTmpVecB(0, -0.015, -0.055),
+    /** 手的姿势：朝向 q，手上的 offset 点（默认掌心）落在枪的 at 点上。 */
+    handPoseAt = (
+      q: Quaternion,
+      at: readonly number[],
+      offset: Vector3 = palmGripOffset,
+    ): HandPose => ({
+      q: q.clone(),
+      p: new ViewmodelTmpVecB().fromArray(at).sub(offset.clone().applyQuaternion(q)),
+    }),
+    supportRestPose = handPoseAt(supportHandQuat, [-0.017, -0.055, -0.238]),
+    // Beer-Can Grip：掌心贴紧弹匣下段外露中部的左侧壁，四指沿弹匣倾角（MAG.rake）紧包前脊与右侧面，
+    // 拇指顺着弹匣纵轴向上贴压，彻底避开弹匣井口与右手扳机指
+    magGripPose = ((): HandPose => {
+      const lowerOffset = 0.082,
+        magCenterY = magPos.y - MAG.upper - lowerOffset * Math.cos(MAG.rake),
+        magCenterZ = magPos.z - lowerOffset * Math.sin(MAG.rake),
+        q = viewmodelEulerToQuat(MAG.rake, 0, 0)
+          .multiply(viewmodelEulerToQuat(0, 0, Math.PI / 2))
+          .multiply(viewmodelEulerToQuat(0.16, -0.1, -0.14));
+      return handPoseAt(q, [-MAG.half - 0.005, magCenterY, magCenterZ + 0.008]);
+    })(),
+    // 勾拉机柄：从左下方伸上来（前臂往下垂，不对着镜头），弯着的四指勾住拉柄外侧
+    handlePose = handPoseAt(
+      showLeft.hang(
+        supportHandQuat.clone().multiply(viewmodelEulerToQuat(0.45, 0, 0)),
+        supportForearm,
+        FOREARM_HANG,
+      ),
+      [
+        (RIFLE.handlePos[0] ?? 0) - 0.013,
+        (RIFLE.handlePos[1] ?? 0) - 0.006,
+        (RIFLE.handlePos[2] ?? 0) + 0.008,
+      ],
+    ),
+    // 拉机柄带着枪机组走满行程
+    rackTravel = RIFLE.boltTravel,
+    reloadPlans = buildReloadPlans({
+      rest: supportRestPose,
+      grip: magGripPose,
+      handle: handlePose,
+      well: magPos.clone(),
+      magAxis: new ViewmodelTmpVecB(0, -1, 0),
+      magPull: MAG.upper + 0.01,
+      magRake: MAG.rake,
+      left: new ViewmodelTmpVecB(-1, 0, 0),
+      pouch: showWell.toRifle(pouchInView()),
+      rackTravel,
+      showWell: showWell.offset,
+      showLeft: showLeft.offset,
+      down: showWell.toRifleDir(new ViewmodelTmpVecB(0, -1, 0)),
+    }),
+    // 弹匣在手里时相对手的位置：握住在位弹匣那一刻的相对关系
+    magInHandQuat = magGripPose.q.clone().invert(),
+    magInHandPos = magPos.clone().sub(magGripPose.p).applyQuaternion(magInHandQuat),
+    handSample: number[] = [0, 0, 0, 0, 0, 0],
+    handTurn: number[] = [0, 0, 0],
+    rifleOffset: number[] = [0, 0, 0, 0, 0, 0],
+    sampledQuat = new ViewmodelTmpQuat(),
+    dropAxis = new ViewmodelTmpVecB();
+  supportHandGroup.position.copy(supportRestPose.p);
+  supportHandGroup.quaternion.copy(supportRestPose.q);
+  root.traverse((object: Object3D): void => {
+    object.layers.set(qualityScale);
+  });
+  ctx.camera.add(root);
+  const triangleCount =
+    Object.values(skinColors).reduce((sum, geo): number => sum + viewmodelTriangleCount(geo), 0) +
+    viewmodelTriangleCount(triggerPalm.fabric) +
+    viewmodelTriangleCount(indexOpen) +
+    viewmodelTriangleCount(supportPalm.fabric) +
+    (handLeft ? viewmodelTriangleCount(handLeft.geometry) : 0) +
+    2;
+  let meshCount = 0;
+  root.traverse((object: Object3D): void => {
+    if (object instanceof Mesh) {
+      meshCount += 1;
+    }
+  });
+  log.info(
+    `[weapon] ${RIFLE.name}: ${Math.round(triangleCount)} tris, ${meshCount} meshes (flash only while firing)`,
+  );
+  const random = (() => {
+      if (ctx.rng && ctx.rng.fork) {
+        return ctx.rng.fork();
+      }
+      return Math.random;
+    })(),
+    weaponState = {
+      t: 0,
+      cooldown: 0,
+      prevFire: false,
+      dryDone: false,
+      autoReload: -1,
+      reload: null as ReloadAnim | null,
+      burst: 0,
+      lastShot: -9,
+      bloom: 0,
+      heat: 0,
+      smoke: 0,
+      smokeTick: 0,
+      adsLin: 0,
+      adsE: 0,
+      sprintT: 0,
+      bobPhase: 0,
+      bobAmt: 0,
+      finger: 0,
+      boltT: 9,
+      boltLocked: false,
+      flashT: 0,
+      flashDur: handfeel.weapon.muzzleLightDuration,
+      recPhase: 0,
+      wasGround: true,
+      lastVy: 0,
+      spreadS: handfeel.weapon.spreadHip,
+      idleT: 0,
+      inspect: -1,
+      meleeT: -1,
+      meleeHit: false,
+      meleeCd: 0,
+      meleeW: 0,
+      semiQueued: false,
+      semiQueuedAt: 0,
+      kZ: viewmodelSpring(520, 30),
+      kP: viewmodelSpring(380, 26),
+      kY: viewmodelSpring(300, 22),
+      kR: viewmodelSpring(300, 20),
+      swY: viewmodelSpring(110, 15),
+      swP: viewmodelSpring(110, 15),
+      jY: viewmodelSpring(140, 13),
+      jP: viewmodelSpring(140, 13),
+      bump: viewmodelSpring(600, 30),
+    },
+    debug: WeaponDebug = {
+      freeze: false,
+      reloadT: null,
+      empty: false,
+      flash: false,
+      noFire: false,
+    },
+    weapon = {
+      name: RIFLE.name,
+      fireMode: readFireMode(),
+      ammo: handfeel.weapon.magSize,
+      magSize: handfeel.weapon.magSize,
+      reserve: handfeel.weapon.reserve,
+      state: 'idle',
+      ads: 0,
+      spread: handfeel.weapon.spreadHip,
+      damage: handfeel.weapon.damage,
+      rpm: handfeel.weapon.rpm,
+      root: root,
+      debug: debug,
+      info: { tris: Math.round(triangleCount), meshes: meshCount },
+      update: updateWeapon,
+      reset: resetWeapon,
+      setVisible(visible: boolean): void {
+        root.visible = visible;
+      },
+      muzzleWorld: muzzleWorldFn,
+      reloadNow: startReload,
+      addAmmo(amount: number): void {
+        weapon.reserve += amount;
+      },
+      setWetness(wetness: number): void {
+        viewmodelRainAmountUniform.value = Math.max(0, Math.min(1, wetness || 0));
+      },
+      snap(): void {
+        weaponState.adsLin = ctx.input.ads ? 1 : 0;
+        for (const springKey of recoilSprings) {
+          weaponState[springKey].x = 0;
+          weaponState[springKey].v = 0;
+        }
+        weaponState.sprintT = ctx.player.sprinting ? 1 : 0;
+      },
+    };
+  function resetWeapon(): void {
+    weapon.ammo = handfeel.weapon.magSize;
+    weapon.reserve = handfeel.weapon.reserve;
+    weapon.state = 'idle';
+    weapon.ads = 0;
+    Object.assign(weaponState, {
+      cooldown: 0,
+      prevFire: false,
+      dryDone: false,
+      autoReload: -1,
+      reload: null,
+      burst: 0,
+      lastShot: -9,
+      bloom: 0,
+      heat: 0,
+      smoke: 0,
+      adsLin: 0,
+      adsE: 0,
+      sprintT: 0,
+      boltT: 9,
+      boltLocked: false,
+      flashT: 0,
+      idleT: 0,
+      inspect: -1,
+      meleeT: -1,
+      meleeHit: false,
+      meleeCd: 0,
+      meleeW: 0,
+      semiQueued: false,
+    });
+    for (const springKey of recoilSprings) {
+      weaponState[springKey].x = 0;
+      weaponState[springKey].v = 0;
+    }
+    roundMesh.visible = true;
+    magGroup.visible = true;
+    magGroup.position.copy(magPos);
+    magGroup.quaternion.identity();
+    supportHandGroup.position.copy(supportRestPose.p);
+    supportHandGroup.quaternion.copy(supportRestPose.q);
+    setSupportHandMorph(0);
+    prevAdsLin = 0;
+  }
+  const localToWorld = function localToWorld(localPos: readonly number[], out: Vector3): Vector3 {
+    root.updateMatrix();
+    out.fromArray(localPos).applyMatrix4(root.matrix);
+    const camera = ctx.camera,
+      fovScale =
+        Math.tan((camera.fov * Math.PI) / 360) / Math.tan((ctx.viewCamera.fov * Math.PI) / 360);
+    return (
+      (out.x *= fovScale),
+      (out.y *= fovScale),
+      out.applyQuaternion(camera.quaternion).add(camera.position)
+    );
+  };
+  function muzzleWorldFn(out: Vector3 = new ViewmodelTmpVecB()): Vector3 {
+    return localToWorld(RIFLE.muzzle, out);
+  }
+  function startReload(): boolean {
+    // 近战动作没做完不能换弹（反过来换弹时也不能近战，见 updateMelee）
+    if (weaponState.meleeT >= 0) {
+      return false;
+    }
+    if (
+      !canStartReload({
+        reloading: Boolean(weaponState.reload),
+        ammo: weapon.ammo,
+        magSize: weapon.magSize,
+        reserve: weapon.reserve,
+      })
+    ) {
+      return false;
+    }
+    const magEmpty = weapon.ammo <= 0;
+    return (
+      (weaponState.reload = {
+        t: 0,
+        T: magEmpty ? reloadPlans.empty.T : reloadPlans.tactical.T,
+        empty: magEmpty,
+        f: {},
+      }),
+      (weaponState.autoReload = -1),
+      ctx.events.emit(GameEvents.WeaponReload, { phase: 'start', empty: magEmpty }),
+      true
+    );
+  }
+  /** 弹匣里每 4 发装一发曳光弹（常见的 4:1 装法）；其余几发只留水汽线。 */
+  const TRACER_EVERY = 4;
+  const shotDirection = new ViewmodelTmpVecB(),
+    muzzlePosition = new ViewmodelTmpVecB(),
+    hitPosition = new ViewmodelTmpVecB(),
+    ejectDir = new ViewmodelTmpVecB(),
+    shellVelocity = new ViewmodelTmpVecB(),
+    shotOrigin = new ViewmodelTmpVecB();
+  const fireShot = function fireShot(): void {
+    const player = ctx.player,
+      camera = ctx.camera,
+      feel = handfeel.weapon;
+    weapon.ammo -= 1;
+    weaponState.burst += 1;
+    weaponState.lastShot = weaponState.t;
+    weaponState.heat = Math.min(feel.heatCap, weaponState.heat + feel.heatPerShot);
+    const spreadAngle = weapon.spread,
+      spreadPhase = random() * Math.PI * 2;
+    const spreadOffset = fireSpreadOffset(spreadPhase, Math.tan(spreadAngle), random());
+    shotDirection
+      .set(spreadOffset.x, spreadOffset.y, -1)
+      .normalize()
+      .applyQuaternion(camera.quaternion);
+    shotOrigin.copy(player.eye ?? camera.position);
+    let hit = null;
+    try {
+      hit = ctx.combat.playerShot(shotOrigin, shotDirection, {
+        damage: feel.damage,
+        range: feel.range,
+      });
+    } catch {}
+    if (hit && hit.point) {
+      hitPosition.copy(hit.point);
+    } else {
+      hitPosition.copy(shotOrigin).addScaledVector(shotDirection, feel.range);
+    }
+    muzzleWorldFn(muzzlePosition);
+    const fx = ctx.fx;
+    if (fx) {
+      if (fx.tracer) {
+        fx.tracer(muzzlePosition, hitPosition, { tracer: weapon.ammo % TRACER_EVERY === 0 });
+      }
+      if (fx.shell) {
+        localToWorld(RIFLE.eject, ejectDir);
+        shellVelocity
+          .set(2 + random() * 1.2, 1.2 + random() * 0.8, 0.5 - random() * 0.6)
+          .applyQuaternion(camera.quaternion);
+        if (player.vel) {
+          shellVelocity.add(player.vel);
+        }
+        fx.shell(ejectDir, shellVelocity);
+      }
+    }
+    if (ctx.render && ctx.render.lightPool) {
+      ctx.render.lightPool.flash(
+        muzzlePosition,
+        feel.muzzleLightColor,
+        feel.muzzleLightIntensity,
+        feel.muzzleLightDistance,
+        feel.muzzleLightDuration,
+      );
+    }
+    ctx.events.emit(GameEvents.WeaponFire, {
+      suppressed: Boolean((ctx as { loadout?: { suppressor?: boolean } }).loadout?.suppressor),
+      origin: shotOrigin,
+      dir: shotDirection,
+      muzzle: muzzlePosition,
+      ads: weaponState.adsE,
+    });
+    const recoilScale = fireRecoilScale(weaponState.adsE, Boolean(player.crouching)),
+      burstCount = weaponState.burst,
+      pitchScale = burstPitchScale(burstCount),
+      yawImpulse = fireYawImpulse(burstCount, recoilScale, random(), weaponState.recPhase);
+    if (player.addRecoil) {
+      player.addRecoil(firePitchImpulse(recoilScale, pitchScale, random()), yawImpulse);
+    }
+    if (player.addShake) {
+      player.addShake(feel.shakePerShot * recoilScale);
+    }
+    weaponState.kZ.v += feel.springKickZ * lerp(1, 0.6, weaponState.adsE);
+    weaponState.kP.v += feel.springKickP * recoilScale;
+    weaponState.kY.v += (random() - 0.5) * feel.springKickY * recoilScale;
+    weaponState.kR.v += (random() - 0.5) * feel.springKickRoll * recoilScale;
+    weaponState.bloom = Math.min(feel.bloomCap, weaponState.bloom + feel.bloomPerShot);
+    weaponState.flashT = weaponState.flashDur = feel.flashBase + random() * feel.flashJitter;
+    const flashUniforms = handsRoot.material.uniforms;
+    const uSeed = flashUniforms['uSeed'];
+    const uJet = flashUniforms['uJet'];
+    if (uSeed) {
+      uSeed.value = random() * 100;
+    }
+    if (uJet) {
+      uJet.value = 0.6 + random() * 0.6;
+    }
+    handsRoot.rotation.z = (random() - 0.5) * 0.4;
+    const flashScale = (0.8 + random() * 0.5) * lerp(1, 0.62, weaponState.adsE);
+    handsRoot.scale.set(flashScale, flashScale, flashScale * (0.8 + random() * 0.5));
+    weaponState.boltT = 0;
+    if (weapon.ammo <= 0) {
+      weaponState.boltLocked = true;
+      roundMesh.visible = false;
+    }
+  };
+  /** 切射击模式：记住选择，扳机排队清空，枪身轻轻一顿。 */
+  function setFireMode(mode: FireMode): void {
+    weapon.fireMode = mode;
+    weaponState.semiQueued = false;
+    weaponState.kR.v += 0.35;
+    weaponState.bump.v -= 0.04;
+    try {
+      localStorage.setItem(FIRE_MODE_KEY, mode);
+    } catch {
+      // 存不了就只在这一页里有效
+    }
+    ctx.events.emit(GameEvents.WeaponFireMode, { mode });
+  }
+  const meleeEye = new ViewmodelTmpVecB(),
+    meleeForward = new ViewmodelTmpVecB();
+  /** 近战：按下后 0.1 s 出手判定，整套动作 0.42 s；冲刺、换弹时不能近战，近战时不能开枪、不能换弹。 */
+  function updateMelee(dt: number): void {
+    const input = ctx.input,
+      player = ctx.player,
+      tune = handfeel.combat;
+    weaponState.meleeCd -= dt;
+    if (
+      input.pressed &&
+      input.pressed('melee') &&
+      weaponState.meleeCd <= 0 &&
+      !weaponState.reload &&
+      weaponState.sprintT < 0.45 &&
+      root.visible &&
+      !debug.noFire
+    ) {
+      weaponState.meleeT = 0;
+      weaponState.idleT = 0;
+      weaponState.meleeHit = false;
+      weaponState.meleeCd = tune.meleeCooldown;
+      weaponState.inspect = -1;
+      ctx.events.emit(GameEvents.WeaponMelee, {});
+    }
+    if (weaponState.meleeT < 0) {
+      weaponState.meleeW = 0;
+      return;
+    }
+    const t = (weaponState.meleeT += dt);
+    if (!weaponState.meleeHit && t >= MELEE_CONTACT_SEC) {
+      weaponState.meleeHit = true;
+      meleeEye.copy(player.eye ?? ctx.camera.position);
+      meleeForward.set(0, 0, -1).applyQuaternion(ctx.camera.quaternion);
+      const point = ctx.combat.playerMelee?.(meleeEye, meleeForward);
+      if (point) {
+        player.addShake?.(0.35);
+        weaponState.kZ.v += 0.6;
+      }
+    }
+    weaponState.meleeW =
+      t < MELEE_CONTACT_SEC
+        ? viewmodelSmootherstep(t / MELEE_CONTACT_SEC)
+        : 1 - viewmodelSmootherstep((t - MELEE_CONTACT_SEC - 0.06) / 0.26);
+    if (t >= MELEE_TOTAL_SEC) {
+      weaponState.meleeT = -1;
+      weaponState.meleeW = 0;
+    }
+  }
+  function updateWeapon(dt: number): void {
+    const player = ctx.player,
+      input = ctx.input;
+    if (!player || !input || !player.alive) {
+      weaponState.prevFire = false;
+      weaponState.semiQueued = false;
+      if (handsRoot) {
+        handsRoot.visible = false;
+      }
+      return;
+    }
+    weaponState.t += dt;
+    const controlSample = {
+      fire: Boolean(input.fire),
+      ads: Boolean(input.ads),
+      sprinting: Boolean(player.sprinting),
+      reloading: Boolean(weaponState.reload),
+      visible: root.visible,
+      noFire: Boolean(debug.noFire),
+      sprintBlend: weaponState.sprintT,
+    };
+    const wantsFire = wantFire(controlSample);
+    if (semiShotQueued(weapon.fireMode, wantsFire, weaponState.prevFire)) {
+      weaponState.semiQueued = true;
+      weaponState.semiQueuedAt = weaponState.t;
+    }
+    weaponState.prevFire = wantsFire;
+    if (input.pressed && input.pressed('firemode') && !weaponState.reload) {
+      setFireMode(nextFireMode(weapon.fireMode));
+    }
+    if (!wantsFire) {
+      weaponState.dryDone = false;
+    }
+    const sprintPose = wantSprintPose(controlSample, wantsFire);
+    weaponState.sprintT = damp(weaponState.sprintT, sprintPose ? 1 : 0, 9, dt);
+    if (input.pressed && input.pressed('reload')) {
+      startReload();
+    }
+    updateMelee(dt);
+    // 拨杆拨到位是离散动作，用很快的缓动
+    selectorLever.rotation.x = damp(
+      selectorLever.rotation.x,
+      SELECTOR_ANGLE[weapon.fireMode],
+      30,
+      dt,
+    );
+    if (weaponState.autoReload >= 0 && weaponState.meleeT < 0) {
+      weaponState.autoReload -= dt;
+      if (weaponState.autoReload < 0) {
+        startReload();
+      }
+    }
+    let rackPull = 0;
+    if (debug.reloadT !== null && !weaponState.reload) {
+      weaponState.reload = {
+        t: 0,
+        T: debug.empty ? reloadPlans.empty.T : reloadPlans.tactical.T,
+        empty: debug.empty,
+        f: {},
+      };
+    }
+    rifleOffset.fill(0);
+    if (weaponState.reload) {
+      const reload = weaponState.reload;
+      if (debug.reloadT !== null) {
+        reload.t = debug.reloadT;
+      } else {
+        reload.t += dt;
+      }
+      const plan = reload.empty ? reloadPlans.empty : reloadPlans.tactical,
+        t = reload.t,
+        cue = (phase: string, at: number): boolean => {
+          if (t < at || reload.f[phase]) {
+            return false;
+          }
+          reload.f[phase] = 1;
+          ctx.events.emit(GameEvents.WeaponReload, { phase, empty: reload.empty });
+          return true;
+        };
+      // 枪的反冲按动量折算：弹匣 / 手的质量 ÷ 枪的质量 × 速度，再乘一个手感系数（弹簧单位）；
+      // 同步叠加 3A 事件驱动微震与枪身横滚/俯仰惯性，让拔匣、入位、拍底与枪机闭锁具备清晰机械质感
+      const tactile = debug.reloadT === null;
+      if (cue('magout', plan.cues.magout)) {
+        weaponState.bump.v += RECOIL_FEEL * (MASS.mag / MASS.rifle) * plan.speeds.magout;
+        weaponState.kR.v -= 0.55;
+        if (tactile) player.addShake?.(0.035);
+      }
+      if (t >= plan.fresh && !reload.f.fresh) {
+        reload.f.fresh = 1;
+        roundMesh.visible = true;
+      }
+      if (cue('magin', plan.cues.magin)) {
+        weaponState.bump.v += RECOIL_FEEL * (MASS.mag / MASS.rifle) * plan.speeds.magin;
+        weaponState.kP.v += 0.45;
+        weaponState.kR.v += 0.65;
+        if (tactile) player.addShake?.(0.055);
+        const loaded = Math.min(weapon.magSize - weapon.ammo, weapon.reserve);
+        weapon.ammo += loaded;
+        weapon.reserve -= loaded;
+        if (!reload.empty) {
+          weaponState.boltLocked = false;
+        }
+      }
+      if (t >= plan.cues.tap && !reload.f.tap) {
+        reload.f.tap = 1;
+        // 拍底时手的动量大部分被手掌和弹匣底板吸收，只有一小部分传到枪上
+        weaponState.bump.v +=
+          RECOIL_FEEL * (MASS.hand / MASS.rifle) * plan.speeds.tap * HOLD_TRANSFER;
+        weaponState.kP.v += 0.65;
+        weaponState.kR.v += 0.4;
+        if (tactile) player.addShake?.(0.075);
+      }
+      if (plan.rack) {
+        const rack = plan.rack;
+        if (t >= rack.grab && t < rack.release) {
+          // 拉柄跟着手：手在 z 上走了多少，拉柄就走多少
+          sampleKeys(plan.hand, t, handSample);
+          rackPull = saturate((handSample[2]! - rack.z0) / (rack.z1 - rack.z0));
+        } else if (t >= rack.release) {
+          // 松手：复进簧把拉柄弹回去（欠阻尼弹簧的前半个周期；撞到闭锁位就停住，不会再弹开）
+          const s = t - rack.release,
+            w = RACK_SPRING.omega,
+            z = RACK_SPRING.zeta,
+            wd = w * Math.sqrt(1 - z * z);
+          rackPull =
+            // 第一次回到 0（撞到闭锁位）的相位
+            wd * s >= Math.PI - Math.atan2(Math.sqrt(1 - z * z), z)
+              ? 0
+              : Math.max(
+                  0,
+                  Math.exp(-z * w * s) * (Math.cos(wd * s) + ((z * w) / wd) * Math.sin(wd * s)),
+                );
+        }
+        if (plan.cues.bolt !== undefined && cue('bolt', plan.cues.bolt)) {
+          weaponState.boltLocked = false;
+          // 枪机组撞回闭锁位置：动量沿枪管往前，大部分被握持的手吸收
+          const carrierSpeed = RACK_SPRING.omega * rackTravel;
+          weaponState.kZ.v -=
+            RECOIL_FEEL * (MASS.carrier / MASS.rifle) * carrierSpeed * HOLD_TRANSFER;
+          weaponState.kP.v -= 0.55;
+          weaponState.kR.v -= 0.7;
+          if (tactile) player.addShake?.(0.09);
+        }
+      }
+      // 手
+      sampleKeys(plan.hand, t, handSample);
+      supportHandGroup.position.set(handSample[0]!, handSample[1]!, handSample[2]!);
+      handTurn[0] = handSample[3]!;
+      handTurn[1] = handSample[4]!;
+      handTurn[2] = handSample[5]!;
+      fromRotationVector(supportRestPose.q, handTurn, sampledQuat);
+      supportHandGroup.quaternion.copy(sampledQuat);
+      // 弹匣：在枪里 / 跟着手 / 自己掉下去；左手手型平滑 Morph 过渡到弹匣抓握态
+      const magState = magStateAt(plan, t),
+        magHoldStart = reload.empty ? plan.fresh - 0.05 : Math.max(0, plan.cues.magout - 0.14),
+        magMorph =
+          magState === 'hand'
+            ? 1
+            : smoothstep(magHoldStart - 0.09, magHoldStart + 0.03, t) *
+              (1 - smoothstep(plan.cues.tap, plan.cues.tap + 0.09, t));
+      setSupportHandMorph(magMorph);
+      if (magState === 'hand') {
+        magGroup.quaternion.copy(sampledQuat).multiply(magInHandQuat);
+        magGroup.position
+          .copy(magInHandPos)
+          .applyQuaternion(sampledQuat)
+          .add(supportHandGroup.position);
+      } else if (magState === 'drop' && plan.drop) {
+        const { t: t0, v, g, spin } = plan.drop,
+          fall = t - t0;
+        magGroup.position.set(
+          magPos.x + v[0] * fall + 0.5 * g[0] * fall * fall,
+          magPos.y + v[1] * fall + 0.5 * g[1] * fall * fall,
+          magPos.z + v[2] * fall + 0.5 * g[2] * fall * fall,
+        );
+        dropAxis.fromArray(spin);
+        const rate = dropAxis.length();
+        magGroup.quaternion.setFromAxisAngle(dropAxis.divideScalar(rate), rate * fall);
+        // 掉的是空弹匣
+        roundMesh.visible = false;
+      } else {
+        magGroup.quaternion.identity();
+        magGroup.position.copy(magPos);
+      }
+      // 枪身
+      sampleKeys(plan.rifle, t, rifleOffset);
+      if (t >= reload.T && debug.reloadT === null) {
+        weaponState.reload = null;
+        rifleOffset.fill(0);
+        ctx.events.emit(GameEvents.WeaponReload, { phase: 'done' });
+        supportHandGroup.position.copy(supportRestPose.p);
+        supportHandGroup.quaternion.copy(supportRestPose.q);
+        setSupportHandMorph(0);
+        magGroup.quaternion.identity();
+        magGroup.position.copy(magPos);
+      }
+    }
+    weaponState.cooldown -= dt;
+    const canFire = !weaponState.reload && weaponState.sprintT < 0.45 && weaponState.meleeT < 0;
+    if (weapon.fireMode === 'semi') {
+      // 半自动：每扣一次扳机打一发；扣得比射速快时排队，冷却一到就打，不补发
+      if (weaponState.semiQueued && canFire && weapon.ammo > 0 && weaponState.cooldown <= 0) {
+        weaponState.semiQueued = false;
+        fireShot();
+        weaponState.cooldown =
+          Math.max(weaponState.cooldown, 0) + shotIntervalSec(handfeel.weapon.rpm);
+      } else if (
+        weaponState.reload ||
+        weapon.ammo <= 0 ||
+        weaponState.t - weaponState.semiQueuedAt > SEMI_QUEUE_SEC
+      ) {
+        // 冲刺收枪、近战没做完时先留着这一发（冲刺姿势约 90 ms 才退到能开火），等太久才作废
+        weaponState.semiQueued = false;
+      }
+    }
+    if (wantsFire && canFire) {
+      if (weapon.ammo > 0) {
+        let shotsThisFrame = 0;
+        for (
+          ;
+          weapon.fireMode === 'auto' &&
+          weaponState.cooldown <= 0 &&
+          weapon.ammo > 0 &&
+          shotsThisFrame < 3;
+        ) {
+          fireShot();
+          weaponState.cooldown += shotIntervalSec(handfeel.weapon.rpm);
+          shotsThisFrame += 1;
+        }
+      } else {
+        if (!weaponState.dryDone) {
+          weaponState.dryDone = true;
+          ctx.events.emit(GameEvents.WeaponDry, {});
+          weaponState.bump.v -= 0.08;
+          if (weapon.reserve > 0) {
+            weaponState.autoReload = 0.32;
+          }
+        }
+      }
+    }
+    if (weaponState.cooldown < 0) {
+      weaponState.cooldown = Math.max(weaponState.cooldown, -0.001);
+    }
+    if (weaponState.t - weaponState.lastShot > 0.24) {
+      if (weaponState.burst > 0) {
+        weaponState.recPhase = random() * 6.28;
+      }
+      weaponState.burst = 0;
+    }
+    weaponState.bloom = Math.max(0, weaponState.bloom - dt * handfeel.weapon.bloomDecay);
+    if (
+      weaponState.t - weaponState.lastShot > 0.11 &&
+      weaponState.t - weaponState.lastShot < 0.11 + dt * 1.5 &&
+      weaponState.heat > 0.4
+    ) {
+      weaponState.smoke = Math.min(1.6, weaponState.heat * 1.3);
+    }
+    if (weaponState.smoke > 0) {
+      weaponState.smoke -= dt;
+      weaponState.smokeTick -= dt;
+      if (weaponState.smokeTick <= 0 && ctx.fx && ctx.fx.smoke) {
+        weaponState.smokeTick = 0.085;
+        muzzleWorldFn(muzzlePosition);
+        ctx.fx.smoke(muzzlePosition, {
+          size: 0.1 + weaponState.smoke * 0.06,
+          life: 1.3,
+          rise: 0.5,
+          count: 1,
+          alpha: 0.22,
+        });
+      }
+    }
+    weaponState.heat = Math.max(0, weaponState.heat - dt * 0.2);
+    const wantsAds = wantAds({
+      ...controlSample,
+      reloading: Boolean(weaponState.reload),
+      sprintBlend: weaponState.sprintT,
+    });
+    weaponState.adsLin = clamp(
+      weaponState.adsLin + (wantsAds ? dt : -dt) / handfeel.weapon.adsBlendSec,
+      0,
+      1,
+    );
+    // 抵肩入镜与收镜的轻微惯性顿挫，提升开镜手感
+    if (prevAdsLin < 0.88 && weaponState.adsLin >= 0.88) {
+      weaponState.kZ.v += 0.045;
+      weaponState.kR.v += 0.14;
+    } else if (prevAdsLin > 0.25 && weaponState.adsLin <= 0.25) {
+      weaponState.kR.v -= 0.12;
+    }
+    prevAdsLin = weaponState.adsLin;
+    weaponState.adsE = viewmodelSmootherstep(weaponState.adsLin);
+    weapon.ads = weaponState.adsE;
+    const speed = player.speed || 0,
+      speedNorm = saturate(speed / 6),
+      targetSpread = targetSpreadCone({
+        adsE: weaponState.adsE,
+        speedNorm: speedNorm,
+        bloom: weaponState.bloom,
+        airborne: player.onGround === false,
+        crouching: Boolean(player.crouching),
+      });
+    weaponState.spreadS = damp(weaponState.spreadS, targetSpread, handfeel.weapon.spreadDamp, dt);
+    weapon.spread = weaponState.spreadS;
+    if (
+      shouldResetIdleInspect({
+        firing: wantsFire,
+        ads: Boolean(input.ads),
+        reloading: Boolean(weaponState.reload),
+        moveSpeed: speed,
+        lookDelta: input.look ? Math.abs(input.look.dx) + Math.abs(input.look.dy) : 0,
+        sprintBlend: weaponState.sprintT,
+      })
+    ) {
+      weaponState.idleT = 0;
+      if (weaponState.inspect >= 0) {
+        weaponState.inspect = Math.max(weaponState.inspect, 2.9);
+      }
+    } else {
+      weaponState.idleT += dt;
+    }
+    if (weaponState.inspect < 0 && weaponState.idleT > 24) {
+      weaponState.inspect = 0;
+    }
+    let inspectTilt = 0,
+      inspectTwist = 0,
+      inspectBlend = 0;
+    if (weaponState.inspect >= 0) {
+      const inspectTime = (weaponState.inspect += dt);
+      inspectTilt =
+        viewmodelSmootherstep(inspectTime / 0.5) * (1 - smoothstep((inspectTime - 1.4) / 0.5));
+      inspectTwist =
+        viewmodelSmootherstep((inspectTime - 1.5) / 0.5) *
+        (1 - viewmodelSmootherstep((inspectTime - 2.8) / 0.5));
+      inspectBlend =
+        viewmodelSmootherstep(inspectTime / 0.5) * (1 - smoothstep((inspectTime - 2.9) / 0.5));
+      if (inspectTime > 3.5) {
+        weaponState.inspect = -1;
+        weaponState.idleT = 0;
+      }
+    }
+    weapon.state = weaponState.reload
+      ? 'reloading'
+      : weaponState.inspect >= 0
+        ? 'inspect'
+        : weaponState.sprintT > 0.5
+          ? 'sprinting'
+          : weaponState.t - weaponState.lastShot < 0.14
+            ? 'firing'
+            : 'idle';
+    weaponState.boltT += dt;
+    const boltCycle = 0.072;
+    let boltOffset =
+      weaponState.boltT < boltCycle ? Math.sin((Math.PI * weaponState.boltT) / boltCycle) : 0;
+    if (weaponState.boltLocked && weaponState.boltT > boltCycle * 0.5) {
+      boltOffset = Math.max(boltOffset, 0.86);
+    }
+    boltMesh.position.z = RIFLE.boltTravel * Math.max(boltOffset * 0.95, rackPull);
+    // 拉机柄只在手拉它时动（开火时不跟着枪机往复）
+    handleMesh.position.z = rackTravel * rackPull;
+    weaponState.finger = damp(
+      weaponState.finger,
+      ((): 0 | 1 => {
+        if ((wantsFire && canFire) || debug.flash) {
+          return 1;
+        }
+        return 0;
+      })(),
+      30,
+      dt,
+    );
+    setTriggerFinger(weaponState.finger);
+    const flashUniforms = handsRoot.material.uniforms;
+    const flashSeed = flashUniforms['uSeed'];
+    const flashInt = flashUniforms['uInt'];
+    const flashHeat = flashUniforms['uHeat'];
+    if (debug.flash) {
+      weaponState.flashT = weaponState.flashDur = 0.05;
+      if (flashSeed) {
+        flashSeed.value = 3.7;
+      }
+    }
+    weaponState.flashT -= dt;
+    if (flashInt) {
+      flashInt.value =
+        weaponState.flashT > 0
+          ? 9.5 * Math.sqrt(Math.max(0, weaponState.flashT / weaponState.flashDur))
+          : 0;
+    }
+    if (flashHeat) {
+      // Heat only tints the flash while a shot is lit — never keeps the jet mesh on.
+      flashHeat.value =
+        typeof flashInt?.value === 'number' && flashInt.value > 0
+          ? saturate((weaponState.heat - 0.45) / 0.8) * 2.2
+          : 0;
+    }
+    // Flash quads must only show during the fire flash. Gating on heat alone
+    // left long additive beams stuck on the muzzle between shots.
+    handsRoot.visible = (typeof flashInt?.value === 'number' ? flashInt.value : 0) > 0;
+    if (debug.freeze) {
+      return;
+    }
+    const onGround = player.onGround !== false,
+      velocityY = player.vel ? player.vel.y : 0;
+    weaponState.bobAmt = damp(weaponState.bobAmt, onGround ? saturate(speed / 3.6) : 0, 8, dt);
+    weaponState.bobPhase += dt * (speed > 0.3 && onGround ? 5.2 + speed * 1.55 : 0);
+    const bobPhase = weaponState.bobPhase,
+      bobAmount =
+        weaponState.bobAmt * lerp(1, 0.12, weaponState.adsE) * (1 + weaponState.sprintT * 1.4),
+      bobX = Math.sin(bobPhase) * 0.006 * bobAmount,
+      bobY =
+        (Math.sin(2 * bobPhase) * 0.0042 -
+          (0.5 + 0.5 * Math.cos(2 * bobPhase + 0.6)) ** 4 * 0.0048) *
+        bobAmount,
+      idleSwayScale = lerp(1, 0.3, weaponState.adsE),
+      time = weaponState.t,
+      lookSwayScale = lerp(1, 0.4, weaponState.adsE);
+    weaponState.swY.v += clamp(input.look ? input.look.dx : 0, -0.2, 0.2) * 3.2 * lookSwayScale;
+    weaponState.swP.v += clamp(input.look ? input.look.dy : 0, -0.2, 0.2) * 2.6 * lookSwayScale;
+    viewmodelSplitSegment(weaponState.swY, 0, dt);
+    viewmodelSplitSegment(weaponState.swP, 0, dt);
+    weaponState.swY.x = clamp(weaponState.swY.x, -0.09, 0.09);
+    weaponState.swP.x = clamp(weaponState.swP.x, -0.07, 0.07);
+    if (weaponState.wasGround && !onGround && velocityY > 1) {
+      weaponState.jY.v -= 0.22;
+      weaponState.jP.v += 0.7;
+    }
+    if (!weaponState.wasGround && onGround) {
+      const landImpact = clamp(-weaponState.lastVy * 0.06, 0, 0.6);
+      weaponState.jY.v -= landImpact;
+      weaponState.jP.v -= landImpact * 3.2;
+      weaponState.kR.v += (random() - 0.5) * landImpact * 2;
+    }
+    weaponState.wasGround = onGround;
+    if (!onGround) {
+      weaponState.lastVy = velocityY;
+    }
+    viewmodelSplitSegment(
+      weaponState.jY,
+      onGround ? 0 : clamp(-velocityY * 0.0045, -0.02, 0.024),
+      dt,
+    );
+    viewmodelSplitSegment(weaponState.jP, onGround ? 0 : clamp(velocityY * 0.012, -0.06, 0.06), dt);
+    viewmodelSplitSegment(weaponState.kZ, 0, dt);
+    viewmodelSplitSegment(weaponState.kP, 0, dt);
+    viewmodelSplitSegment(weaponState.kY, 0, dt);
+    viewmodelSplitSegment(weaponState.kR, 0, dt);
+    viewmodelSplitSegment(weaponState.bump, 0, dt);
+    const moveX = input.move ? input.move.x : 0,
+      moveY = input.move ? input.move.y : 0,
+      hipWeight = 1 - weaponState.adsE,
+      adsWeight = weaponState.adsE,
+      sprintWeight = weaponState.sprintT,
+      positionX =
+        lerp(readDefined(viewmodelIdlePose.p[0]), readDefined(viewmodelSightPose.p[0]), adsWeight) +
+        readDefined(readDefined(viewmodelAimPose).p[0]) * sprintWeight +
+        rifleOffset[0]! +
+        bobX +
+        Math.sin(time * 0.85 + 1) * 0.0012 * idleSwayScale -
+        weaponState.swY.x * 0.06 -
+        moveX * 0.004 * hipWeight -
+        0.035 * inspectBlend,
+      positionY =
+        lerp(readDefined(viewmodelIdlePose.p[1]), readDefined(viewmodelSightPose.p[1]), adsWeight) +
+        readDefined(readDefined(viewmodelAimPose).p[1]) * sprintWeight +
+        rifleOffset[1]! +
+        bobY +
+        Math.sin(time * 1.7) * 0.0016 * idleSwayScale +
+        weaponState.swP.x * 0.05 +
+        weaponState.jY.x +
+        weaponState.bump.x * 0.6 +
+        0.03 * weaponState.meleeW +
+        0.045 * inspectBlend,
+      positionZ =
+        lerp(readDefined(viewmodelIdlePose.p[2]), readDefined(viewmodelSightPose.p[2]), adsWeight) +
+        readDefined(readDefined(viewmodelAimPose).p[2]) * sprintWeight +
+        rifleOffset[2]! +
+        weaponState.kZ.x * 0.55 -
+        0.17 * weaponState.meleeW +
+        moveY * 0.004 * hipWeight * (1 - sprintWeight),
+      rotX =
+        readDefined(readDefined(viewmodelIdlePose).r[0]) * hipWeight +
+        readDefined(readDefined(viewmodelAimPose).r[0]) * sprintWeight +
+        rifleOffset[3]! +
+        Math.sin(time * 1.7 + 0.8) * 0.0035 * idleSwayScale +
+        Math.sin(2 * bobPhase + 0.5) * 0.008 * bobAmount +
+        weaponState.swP.x +
+        weaponState.jP.x +
+        weaponState.kP.x +
+        weaponState.bump.x * 1.5 -
+        0.3 * weaponState.meleeW +
+        0.3 * inspectBlend,
+      rotY =
+        readDefined(readDefined(viewmodelIdlePose).r[1]) * hipWeight +
+        readDefined(readDefined(viewmodelAimPose).r[1]) * sprintWeight +
+        rifleOffset[4]! +
+        Math.sin(time * 0.6) * 0.002 * idleSwayScale +
+        Math.sin(bobPhase) * 0.01 * bobAmount +
+        weaponState.swY.x +
+        weaponState.kY.x +
+        0.18 * inspectBlend +
+        0.25 * inspectTwist,
+      rotZ =
+        readDefined(readDefined(viewmodelIdlePose).r[2]) * hipWeight +
+        readDefined(readDefined(viewmodelAimPose).r[2]) * sprintWeight +
+        rifleOffset[5]! +
+        Math.sin(bobPhase) * 0.014 * bobAmount +
+        weaponState.swY.x * 0.7 -
+        moveX * 0.035 * hipWeight +
+        weaponState.kR.x +
+        0.45 * weaponState.meleeW -
+        0.75 * inspectTilt +
+        0.55 * inspectTwist +
+        Math.sin(time * 0.5) * 0.004 * idleSwayScale;
+    root.position.set(positionX, positionY, positionZ);
+    root.rotation.set(rotX, rotY, rotZ, 'YXZ');
+  }
+  return (resetWeapon(), weapon);
+}
+
+export const weaponModule = {};
