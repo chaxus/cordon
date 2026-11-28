@@ -41,7 +41,7 @@ describe('decals', () => {
     expect(decals.count).toBe(500);
     decals.add({ x: 0.5, y: 0, z: 1 }, up, 'bullet_concrete', { rand });
     expect(decals.count).toBe(500);
-    // 最近的（最早贴的那个就在相机脚下）和最新的（最远的那个刚贴上）都还在
+    // The latest ones are still there.
     expect(centerX(0)).toBeCloseTo(0, 1);
     expect(centerX(499)).toBeCloseTo(4.99, 1);
   });
@@ -58,7 +58,7 @@ describe('decals', () => {
     decals.add({ x: 0, y: 1, z: 0 }, n, 'bullet_metal', { rand, dir: { x: -0.6, y: -0.8, z: 0 } });
     const a = corner(0),
       face = corner(1).sub(a).cross(corner(2).sub(a)).normalize();
-    // 第一个三角形逆时针看过去的正面朝墙外，方片离开墙面一点
+    // - What's the point in the face of the wall?
     expect(face.x).toBeGreaterThan(0.99);
     expect(a.x).toBeGreaterThan(0);
   });
@@ -104,7 +104,7 @@ describe('debris', () => {
     for (let i = 0; i < debris.count; i += 1) {
       const { q, s } = pose(debris.meshes[0]!, i),
         thin = s.x < s.z ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1);
-      // 薄的那一边差不多竖着（宽面朝下）
+      // The thin side is almost standing.
       expect(Math.abs(thin.applyQuaternion(q).y)).toBeGreaterThan(0.9);
     }
   });
@@ -162,7 +162,7 @@ describe('impacts on enemies', () => {
       if (arcs() > 0) frames += 1;
       glow.step(1 / 60, { x: 0, y: 0, z: 0 }, t);
     }
-    // 起弧不止一次：亮的帧数多于一次起弧（25 ms）的两帧
+    // Amendments: More than two frames of light than one arc (25 ms)
     expect(frames).toBeGreaterThan(3);
   });
 });

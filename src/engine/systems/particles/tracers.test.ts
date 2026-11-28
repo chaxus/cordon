@@ -3,7 +3,7 @@ import { ParticleStore } from './store';
 import { createTracers } from './tracers';
 
 const still = { x: 0, y: 0, z: 0 };
-/** 按游戏里的顺序推一帧：先放这一帧的线段，再让两层 step。 */
+/** One frame like in-game: emit segments, then step both layers. */
 const frame = (
   t: ReturnType<typeof createTracers>,
   glow: ParticleStore,
@@ -38,7 +38,7 @@ describe('tracers', () => {
     t.fire({ x: 0, y: 0, z: 0 }, { x: 200, y: 0, z: 0 }, { trail: false });
     for (let n = 0; n < 6; n += 1) {
       frame(t, glow, haze, 1 / 60);
-      // 每帧最亮的那段是这一帧扫过的
+      // Brightest segment each frame is what was swept this frame
       let best = 0;
       for (let i = 1; i < glow.count; i += 1)
         if (glow.f.r[i]! > glow.f.r[best]! && Math.abs(glow.f.nx[i]!) > 1) best = i;
@@ -55,7 +55,7 @@ describe('tracers', () => {
       t = createTracers(glow, haze);
     t.fire({ x: 0, y: 0, z: 0 }, { x: 100, y: 0, z: 0 });
     frame(t, glow, haze, 1 / 60);
-    // 900 m/s 飞了 1/60 s：15 m
+    // 900 m/s for 1/60 s → 15 m
     for (let i = 0; i < glow.count; i += 1) {
       const half = Math.abs(glow.f.nx[i]!) / 2;
       expect(glow.f.px[i]! + half).toBeLessThanOrEqual(15.01);

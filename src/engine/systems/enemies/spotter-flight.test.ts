@@ -85,7 +85,7 @@ const step = (f: ReturnType<typeof createSpotterFlight>, seconds: number) => {
 };
 
 describe('spotter flight', () => {
-  it('交战：飞到玩家周围的绕飞圆上，离玩家在射程里，高度在 alt 附近', () => {
+  it('engage: orbits player within range band near alt', () => {
     const s = spotter({ pos: new Vector3(0, 6, -30), home: new Vector3(0, 6, -30) }),
       { w } = world({ requestToken: () => false }),
       f = createSpotterFlight(s, w);
@@ -96,7 +96,7 @@ describe('spotter flight', () => {
     expect(Math.abs(s.pos.y - s.alt)).toBeLessThan(1.5);
   });
 
-  it('对准了：亮预警，再打一轮 burst 发，弹朝着玩家，打完还名额、进冷却', () => {
+  it('on aim: telegraph, burst toward player, releases token and enters cooldown', () => {
     const s = spotter({ yaw: Math.atan2(0, 15) }),
       { w, log } = world(),
       f = createSpotterFlight(s, w);
@@ -109,7 +109,7 @@ describe('spotter flight', () => {
     expect(log.released).toBe(1);
   });
 
-  it('预警时不交战了：收起，还名额，不开火', () => {
+  it('telegraph cancelled when not engaging: idle, release token, no shots', () => {
     const s = spotter({ yaw: Math.atan2(0, 15) }),
       { w, log } = world(),
       f = createSpotterFlight(s, w);
@@ -122,7 +122,7 @@ describe('spotter flight', () => {
     expect(log.shots).toHaveLength(0);
   });
 
-  it('看得见玩家时每 1.5 s 报一次点', () => {
+  it('reports player position about every 1.5 s while visible', () => {
     const s = spotter(),
       { w, log } = world({ requestToken: () => false }),
       f = createSpotterFlight(s, w);
@@ -131,7 +131,7 @@ describe('spotter flight', () => {
     expect(log.reports).toBeLessThanOrEqual(3);
   });
 
-  it('不会低于离地最低高度，也不会飞进头顶的天花板', () => {
+  it('stays above minimum ground clearance and below ceiling', () => {
     const s = spotter({ pos: new Vector3(0, 0.5, -15), alt: 0 }),
       { w } = world({
         requestToken: () => false,

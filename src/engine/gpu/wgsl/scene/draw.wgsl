@@ -9,9 +9,9 @@ struct VOut {
   @location(1) nrm: vec3f,
   @location(2) uv: vec2f,
   @location(3) col: vec3f,
-  @location(4) opos: vec3f,   // 原始顶点位置（三平面映射用，同 decals vSlPos = position）
-  @location(5) onrm: vec3f,   // 原始顶点法线（三平面权重）
-  @location(6) ax: vec3f,     // 物体 x / y 轴的世界方向（三平面法线贴图的基）
+  @location(4) opos: vec3f,   // Original vertex position (triplanar decals; same as decals vSlPos = position)
+  @location(5) onrm: vec3f,   // Original vertex normal (triplanar weights)
+  @location(6) ax: vec3f,     // Object x/y axes in world (triplanar normal map basis)
   @location(7) ay: vec3f,
   @interpolate(flat) @location(8) objIdx: u32,
 };
@@ -45,7 +45,7 @@ fn finish(obj: Obj, objIdx: u32, world: vec4f, n: vec3f, v: VIn, tint: vec3f, ax
 ) -> VOut {
   let obj = objs[0u];
   let im = mat4x4f(m0, m1, m2, m3);
-  // three 的实例法线：先除以各列长度平方（处理非均匀缩放），再乘实例矩阵
+  // three instanced normals: divide by column length squared (non-uniform scale), then multiply instance matrix
   let im3 = mat3x3f(m0.xyz, m1.xyz, m2.xyz);
   let scaled = v.nrm / vec3f(dot(m0.xyz, m0.xyz), dot(m1.xyz, m1.xyz), dot(m2.xyz, m2.xyz));
   let n = normalMatOf(obj) * (im3 * scaled);
@@ -64,7 +64,7 @@ fn finish(obj: Obj, objIdx: u32, world: vec4f, n: vec3f, v: VIn, tint: vec3f, ax
   return finish(obj, objIdx, obj.model * p, normalMatOf(obj) * n, v, vec3f(1.0), mat3x3f(sm[0].xyz, sm[1].xyz, sm[2].xyz));
 }
 
-// ---- systems/weapon/viewmodel.ts rifleDetail（viewmodelWeaponShader）：枪身划痕、拉丝、雨滴 ----
+// ---- systems/weapon/viewmodel.ts rifleDetail (viewmodelWeaponShader): scratches, brush marks, rain drops ----
 fn dh3(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(127.1, 311.7, 74.7))) * 43758.5453); }
 fn dn3(p: vec3f) -> f32 {
   let i = floor(p);
@@ -94,9 +94,9 @@ fn dDrops(uv: vec2f, cell: f32, seed: f32) -> vec2f {
   }
   return vec2f(best * cell, step(1e-6, best));
 }
-/** 这条管线开了 alpha-to-coverage（主画面多重采样、镂空材质），见 gpu/scene-draw.ts。 */
+/** This pipeline uses alpha-to-coverage (main MSAA, cutout materials); see gpu/scene-draw.ts. */
 override ALPHA_COVERAGE: bool = false;
-// 法线贴图按两倍的屏幕导数取样（早一级 mipmap）：细过像素的起伏不再闪成摩尔纹，丢掉的起伏由下面的法线长度项折进粗糙度
+// Normal map at 2× screen derivatives (one mip earlier): sub-pixel detail no longer moiré; lost detail folded into roughness via normal length below
 const NRM_LOD = 2.0;
 struct Pac { rough: f32, wet: f32, drop: f32, h: f32 };
 fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
@@ -123,7 +123,7 @@ fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
     dHt = st * 0.000075;
   }
   let dUp = smoothstep(0.30, 0.75, wN.y) * rain;
-  // 水珠只落在朝上的面：dUp 为 0 时结果本来就乘没了，跳过 18 次取格（dDrops 不取导数，非一致分支无妨）
+  // Droplets only on upward faces: dUp=0 zeros result anyway — skip 18 taps (dDrops no derivatives, non-uniform branch OK)
   var dD1 = vec2f(0.0);
   var dD2 = vec2f(0.0);
   if (dUp > 0.0) {
@@ -163,7 +163,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
 }
 
 @fragment fn fs_pbr(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  // ---- 导数一律在开头算（WGSL 要求一致控制流），分支内用 textureSampleGrad ----
+  // ---- All derivatives at top (WGSL uniform control flow); textureSampleGrad inside branches ----
   let obj = objs[in.objIdx];
   let f = flagsOf(obj);
   let sl = slBitsOf(obj);
@@ -174,8 +174,8 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let triQ = in.opos * obj.slMisc.x;
   let triDx = dpdx(triQ);
   let triDy = dpdy(triQ);
-  // GL 约定（y 向上）的导数，供 three 的切线空间推导使用
-  // 拍立方体图时视图是左手系（屏幕 x 镜像）：x 向导数反号还原，面法线与切线框才朝对
+  // GL convention (y up) derivatives for three tangent-space derivation
+  // Cubemap capture is left-handed (screen x mirrored): flip x derivative so face normals and TBN face correctly
   let mirrorX = select(1.0, -1.0, frame.envAux.w < 0.0);
   let posDx = dpdx(in.wpos) * mirrorX;
   let posDy = -dpdy(in.wpos);
@@ -185,7 +185,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let slPosWidth = length(fwidth(slPos));
   let mapUvWidth = fwidth(mapUv);
   let faceN = normalize(cross(posDx, posDy));
-  // rifle 细节：在条件内算高度，dpdx/dpdy 在顶层一致控制流里取
+  // Rifle detail: height inside branch; dpdx/dpdy taken at top-level uniform flow
   var pac = Pac(0.0, 0.0, 0.0, 0.0);
   let pacOn = (f & FLAG_RIFLE) != 0u;
   if (pacOn) {
@@ -195,7 +195,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
 
   let faceDir = select(-1.0, 1.0, front);
   let hasN = dot(in.nrm, in.nrm) > 1e-8;
-  // 顶点法线：双面材质背面翻转（three faceDirection），BackSide 恒翻转（FLIP_SIDED，只画背面时 faceDir 恒为 -1）
+  // Vertex normal: double-sided back-face flip (three faceDirection); BackSide always flips (FLIP_SIDED, faceDir −1 when only back drawn)
   let flipN = (f & (FLAG_DOUBLE_SIDED | FLAG_BACK_SIDE)) != 0u;
   let vertN = select(faceN, select(1.0, faceDir, flipN) * normalize(in.nrm), hasN);
   // 阴影坐标与屏幕导数在顶层一致控制流里算好；实际 PCSS 采样延迟到 alpha discard 之后、并跳过背对太阳的面
@@ -210,7 +210,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     dxF = dpdx(scF); dyF = dpdy(scF);
   }
 
-  // ---- 贴图采样 ----
+  // ---- Texture sampling ----
   var tri: Tri;
   if (triplanar) {
     let on = normalize(in.onrm);
@@ -237,7 +237,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     else { orm = textureSampleGrad(ormTex, mapSamp, mapUv, uvDx, uvDy); }
   }
 
-  // ---- decals SL_FX：宏观变化、污渍、湿润、水珠 ----
+  // ---- decals SL_FX: macro variation, grime, wetness, droplets ----
   var slWetK = 0.0;
   var slUp = 0.0;
   var slMac = 0.5;
@@ -278,7 +278,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     }
   }
 
-  // ---- 反照率：three map_fragment / decals SL_TINT，然后顶点色 ----
+  // ---- Albedo: three map_fragment / decals SL_TINT, then vertex color ----
   let diffuseU = obj.color.rgb;
   var diffuseColor = vec4f(diffuseU, obj.color.a);
   if ((sl & SL_ON) != 0u) {
@@ -300,9 +300,9 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     let slLum = dot(diffuseColor.rgb, vec3f(0.299, 0.587, 0.114));
     diffuseColor = vec4f(mix(vec3f(slLum), diffuseColor.rgb, 1.0 + 0.25 * slWetK * obj.slWetP.x * 2.0) * (1.0 - obj.slWetP.x * slWetK), diffuseColor.a);
   }
-  // three color_fragment（顶点 / 实例色）在 map_fragment 补丁（湿润饱和度）之后
+  // three color_fragment (vertex/instance color) after map_fragment patch (wet saturation)
   diffuseColor = vec4f(diffuseColor.rgb * in.col, diffuseColor.a);
-  // 镂空：SL_ACUT 远处抖动成稳定的约 1/3 覆盖；否则 three 的 alphaTest
+  // Cutout: SL_ACUT dithers to stable ~⅓ coverage far away; else three alphaTest
   if ((sl & SL_ACUT) != 0u) {
     let slFw = mapUvWidth * 512.0;
     let slLod = log2(max(max(slFw.x, slFw.y), 1e-4));
@@ -310,11 +310,11 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     let slIgn = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
     let slTh = mix(slThC, 0.05 + slIgn * 0.80, smoothstep(3.5, 5.5, slLod));
     if (ALPHA_COVERAGE) {
-      // 多重采样时由硬件把 alpha 换成采样覆盖：近处把镂空边缘锐化到一个像素宽，远处直接用 mipmap 平均出来的覆盖率，
-      // 网眼远看是均匀的半透明，不再是抖动出来的噪点和条纹。
+      // MSAA: hardware alpha-to-coverage — sharpen cutout edge to 1 px near, mip-averaged coverage far,
+      // mesh reads uniform translucent far, not dither noise/stripes.
       let edge = clamp((sampled.a - 0.5) / max(sampledAlphaFw, 1e-4) + 0.5, 0.0, 1.0);
       let far = smoothstep(1.5, 4.5, slLod);
-      // 远处的真实覆盖率只有一成多，网会看不见：放大一倍，夹在 0.3–0.6，和近处的网一样醒目
+      // Far true coverage ~10%+ or mesh vanishes: boost ×2, clamp 0.3–0.6 to match near visibility
       let farA = clamp(sampled.a * 2.0, 0.3, 0.6);
       diffuseColor = vec4f(diffuseColor.rgb * mix(1.0, 0.45, far), mix(edge, farA, far));
     } else {
@@ -325,7 +325,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
 
   let isUnlit = (f & FLAG_UNLIT) != 0u;
 
-  // ---- 法线：three normal_fragment_maps / decals 三平面版 ----
+  // ---- Normals: three normal_fragment_maps / decals triplanar ----
   var N = vertN;
   var rawNormalLen = 1.0;
   if (!isUnlit && (f & FLAG_NORMAL_MAP) != 0u) {
@@ -354,12 +354,12 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
       N = normalize(a * no.x + b * no.y + cross(a, b) * no.z);
       if ((f & FLAG_DOUBLE_SIDED) != 0u) { N *= faceDir; }
     } else {
-      // three getTangentFrame（由屏幕导数推切线空间）
+      // three getTangentFrame (tangent space from screen derivatives)
       let q1perp = cross(posDy, N);
       let q0perp = cross(N, posDx);
       let T = q1perp * stDx.x + q0perp * stDy.x;
       let B = q1perp * stDx.y + q0perp * stDy.y;
-      // three：DOUBLE_SIDED 时 tbn[0]、tbn[1] 乘 faceDirection
+      // three: DOUBLE_SIDED multiplies tbn[0], tbn[1] by faceDirection
       let tbnFlip = select(1.0, faceDir, (f & FLAG_DOUBLE_SIDED) != 0u);
       let det = max(dot(T, T), dot(B, B));
       let sc = select(0.0, inverseSqrt(det), det > 0.0);
@@ -371,7 +371,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     }
   }
 
-  // three dBump（viewmodelColorShader）：法线按细节高度起伏
+  // three dBump (viewmodelColorShader): normals from detail height
   if (!isUnlit && pacOn) {
     let r1 = cross(posDy, N);
     let r2 = cross(N, posDx);
@@ -379,14 +379,14 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     let g = sign(det) * (pacHd.x * r1 + pacHd.y * r2);
     N = normalize(abs(det) * N - g);
   }
-  // 几何高光抗锯齿导数需在一致控制流（isUnlit 提前返回之前）内计算
+  // Geometric specular AA derivatives before uniform-flow break (before isUnlit early out)
   let dNx = dpdx(N);
   let dNy = dpdy(N);
   if (isUnlit) {
     return vec4f(diffuseColor.rgb + obj.emissive.rgb, diffuseColor.a);
   }
 
-  // ---- 粗糙度 / 金属度（three + decals roughnessmap 补丁） ----
+  // ---- Roughness / metalness (three + decals roughnessmap patch) ----
   var rough = obj.params.x;
   if ((f & FLAG_ROUGH_MAP) != 0u) { rough *= orm.g; }
   if (pacOn) {
@@ -403,8 +403,8 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   if ((sl & SL_ON) != 0u && (f & FLAG_NORMAL_MAP) != 0u && !triplanar) {
     rough = sqrt(rough * rough + clamp(1.0 - rawNormalLen, 0.0, 1.0) * 0.6);
   }
-  // 几何高光抗锯齿：法线在一个像素里变化越大，粗糙度加得越多，细密的瓦楞、压纹远看不会出摩尔纹
-  // （Tokuyoshi & Kaplanyan 2019 的屏幕导数近似：方差 ≈ |dN/dx|² + |dN/dy|²，上限 0.18）
+  // Geometric specular AA: more normal variation per pixel → more roughness; fine corrugation won't moiré far away
+  // (Tokuyoshi & Kaplanyan 2019 screen-derivative variance ≈ |dN/dx|² + |dN/dy|², cap 0.18)
   let nVar = 0.25 * (dot(dNx, dNx) + dot(dNy, dNy));
   rough = sqrt(rough * rough + min(2.0 * nVar, 0.18));
   rough = clamp(rough, 0.0525, 1.0);
@@ -446,11 +446,11 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     }
     color += directLight(toL / max(d, 1e-4), pl.colorDecay.rgb * falloff, N, V, diffuse, spec, rough, dk);
   }
-  // three r180 IBL：getIBLIrradiance / getIBLRadiance + RE_IndirectSpecular_Physical（多次散射），aomap_fragment
+  // three r180 IBL: getIBLIrradiance / getIBLRadiance + RE_IndirectSpecular_Physical (multi-scatter), aomap_fragment
   let isInterior = (f & FLAG_INTERIOR) != 0u;
   let matInterior = isInterior && frame.envAux.y > 0.5;
   let interior = frame.env.z > 0.5 || matInterior;
-  // 拍探针时室内材质只受灯与太阳照亮（与旧版探针读回的暗暖色一致），不让室外天空光穿墙进来
+  // Interior probe capture: interior mats lit by lights/sun only (legacy dark warm probe), no outdoor sky through walls
   let envI = select(select(frame.env.x, obj.n0.w, matInterior), 0.0, isInterior && frame.envAux.z > 0.5) * frame.envAux.x;
   let irradiance = PI * envSample(N, 1.0, interior) * envI;
   let rvec = normalize(mix(reflect(-V, N), N, rough * rough));

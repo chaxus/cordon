@@ -1,8 +1,8 @@
 /**
- * 探照机的探照灯：离相机最近的一架探照机，把它云台下的灯照到地上（借一盏点光源放在光斑那里）。
- * 只有一盏：点光源一共只有几盏，离玩家最近的那架最要紧。
+ * Spotter's searchlight: The one next to the camera, the one below the cloud, is lit to the ground (with a light source placed there).
+ * There's only one: there's only a few light sources, the closest to the player Specifically.
  *
- * 跟随快慢、光斑退多少、照空放多远）都沿用既有数值，9c 重做探照机时带同机位对比图重定。
+ * Following the speed, how much light drops and how far the light is empty) all follow the current values, and 9c reset it with co-location contrasts when redoing spotters.
  */
 import { Vector3 } from '../../three/binds';
 
@@ -24,18 +24,18 @@ interface Spotter {
   gimbalPitch: number;
 }
 
-/** 灯：暖白；光斑照多大（m，点光源的范围）；照在东西上、照空时的亮度。 */
+/** Lights: warm white; how big the light is (m, range of light sources); brightness on objects and on space.*/
 const COLOR = [1, 0.9, 0.75] as const;
 const SPOT_REACH = 9;
 const BRIGHT = { onSurface: 26, intoAir: 7.8 } as const;
-/** 灯能照多远（m）；只管离相机多近的探照机（m）；多久重新找一次光斑（s）；光斑、亮度跟上去的快慢（/s）。 */
+/** How far can the light go (m); how close can the camera be to the spatter (m); how often can the light be retrieved (s); and how slow the light is to follow (/s).*/
 const BEAM_RANGE = 14;
 const NEAR_CAMERA = 60;
 const AIM_EVERY = 0.1;
 const FOLLOW = { spot: 12, brightness: 8 } as const;
-/** 光斑放在照到的东西前面一点（m），不贴着面（点光源贴着面会把那一小块照爆）。 */
+/** Light spots are placed a little (m) in front of the things that are sighted, with no face on their face (the source of light on its face will explode the small piece).*/
 const STANDOFF = 0.6;
-/** 照空时光斑放多远（m）。 */
+/** How far is it going to be?*/
 const AIR_SPOT = 8;
 
 export const createSearchlight = (deps: {
@@ -51,7 +51,7 @@ export const createSearchlight = (deps: {
   const spot = new Vector3(),
     dir = new Vector3();
 
-  /** 离相机最近的一架活着的探照机（太远的不管）。 */
+  /** The closest to the camera is the living Spotter.*/
   const nearest = () => {
     const cam = deps.camera();
     let best: Spotter | null = null,
@@ -71,7 +71,7 @@ export const createSearchlight = (deps: {
     update(dt: number) {
       if (!asked) {
         asked = true;
-        // 灯池可能借不到（返回 null）或是测试里的替身（没有 light、甚至会抛错）：那就不点灯
+        // Lights can't be borrowed (return to Null) or test double (no light, even Workshops): No light
         try {
           lamp = deps.borrow()?.light ?? null;
         } catch {
@@ -88,7 +88,7 @@ export const createSearchlight = (deps: {
       if (s) {
         if ((aimT -= dt) <= 0) {
           aimT = AIM_EVERY;
-          // 灯朝云台的方向：机身的偏航加云台的偏转，云台往下俯
+          // The Including Lights are heading towards the Cloud Plateau: the plane's wing is on the other side and the Cloud Plateau is down. Down!
           const yaw = s.yaw + s.gy,
             cp = Math.cos(s.gimbalPitch);
           dir.set(Math.sin(yaw) * cp, -Math.sin(s.gimbalPitch), Math.cos(yaw) * cp).normalize();

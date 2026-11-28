@@ -1,9 +1,9 @@
 /**
- * 探照机的战术（敌人 AI 9c）：给扑击机报点、被准星对着就闪一下、伤重时躲到看不见玩家的地方、往目标飞之前先看路上有没有墙。
+ * Spotter's tactics (enemy AI 9c): report to Lucer, flash to the star, hide where he can't see the player, and see if there's a wall on the road before flying to the target.
  * 。
  *
- * 只做决定，不改敌人的状态：weapon/actors.ts 的探照机每帧调这里拿主意。弹的伤害、射速、预警、开火名额都不在这里：
- * 9c 只改它飞到哪儿、什么时候躲，不加火力（难度用 scripts/ai-eval.mjs 按种子配对对比）。
+ * Just make decisions, don't change the enemy's state: weapon/actors.ts spotters make ideas here. The bullet's injuries, speed of firing, warning, firing range are not here:
+ * 9c Only change where it goes, when it hides, without fire ( 207 by seed pair for difficulty).
  */
 
 interface Point {
@@ -13,17 +13,17 @@ interface Point {
 }
 
 /**
- * 报点：交战中看得见玩家的探照机，每 interval 秒把玩家的位置报给 radius 米内在巡逻或搜的扑击机，让它们去查看。
- * 已经在查看的不重报（不续它们的时间），交战的本来就知道；同一台扑击机 again 秒内只报一次（查完回去巡逻不会马上又被叫走）。
- * radius 比发现时叫人的 18 m 大一点：探照机在高处，看得远。
+ * Point: Players can be seen in the fighting spotters, reporting the player ' s location to the radius Minnee on patrol or search urcher every inteval second to let them check.
+ * The non-renewals (renewal of their time) that have already been examined are known to the fighting; only once in the second is the same station urcher again (the patrol will not be called off immediately).
+ * Radius is 18 m bigger than when he was found: Spotter is higher, far away.
  */
 export const REPORT = { interval: 1.5, radius: 25, again: 20 } as const;
 
 /**
- * 躲准星：玩家的准星罩住探照机（视线方向和"眼睛到探照机"的夹角小于 cone）连续 after 秒，就把飞行目标往侧面挪 dist 米，
- * 挪 time 秒；两次闪至少隔 cooldown 秒。挪的是目标不是位置：转向的增益和加速度上限下，实际只横移约三分之一（推算，约 2 m）。
- * 预警亮了、点射中不闪，闪到一半开始预警就停：玩家看到了预警，就该挨这一轮。
- * cone 3°：15 m 外探照机的机身（约 0.6 m 宽）张角约 2.3°，再留一点手抖的余量。
+ * Avoiding the stars: the called stars of the player move the target to the side of the disqualifyer for Languages, and then move the target to the side for a second.
+ * Move time seconds; two flashes at least between coolown seconds. The move Program is not a location: the shift to the upper limit of gain and acceleration actually moves only about one third across (presumably about 2 m).
+ * The warning was bright, it wasn't flashing. It stopped at half the time: the player saw the warning, and it was the round.
+ * Cone 3°:15 m external spotter body (approximately 0.6 m width) Zhanging around 2.3°, leaving a little bit of handshake.
  */
 export const DODGE = {
   cone: (3 * Math.PI) / 180,
@@ -33,7 +33,7 @@ export const DODGE = {
   cooldown: 2.5,
 } as const;
 
-/** 玩家的准星有没有罩住 target：从 eye 沿 forward（单位向量）看过去，夹角小于 cone。 */
+/** Whether the player's acoustic star is covered by a target: from eye along forward (unit vector), the angle is smaller than cone.*/
 export const inCrosshair = (eye: Point, forward: Point, target: Point, cone: number): boolean => {
   const dx = target.x - eye.x,
     dy = target.y - eye.y,
@@ -44,7 +44,7 @@ export const inCrosshair = (eye: Point, forward: Point, target: Point, cone: num
   return cos > Math.cos(cone);
 };
 
-/** 往哪边闪：玩家到自己这条线的水平垂线方向（side 取 ±1），单位向量。 */
+/** Dodge lateral unit vector: perpendicular to player→self in XZ; side is ±1. */
 export const dodgeDir = (player: Point, self: Point, side: 1 | -1): { x: number; z: number } => {
   const dx = self.x - player.x,
     dz = self.z - player.z,
@@ -53,9 +53,9 @@ export const dodgeDir = (player: Point, self: Point, side: 1 | -1): { x: number;
 };
 
 /**
- * 伤重时躲开：血量不到一半（和原来"伤重乱晃"同一个门槛）、没在打、离下次能开火还有 leaveCool 秒以上，就在绕飞圆上找一个看不见玩家的
- * 角度飞过去，冷却快好了再飞出来打。每 recheck 秒找一次；候选是当前角度两边各偏 offsets 弧度。
- * 看不见玩家累计到 maxBlind 秒也出来：再久，感知（ENGAGE.loseSight 4 s）就会放弃交战转去"搜"。
+ * Stay away from Entities: less than half the blood mass (the same threshold as the original "scrambling"); no shooting, no firing, and no more than leave Cool, looking for an invisible player on the circle Treasury.
+ * The angles fly over, the cooling's almost over and the flying's out. Search every recheck sec; candidate is for the current angles with oxidities offsets radians.
+ * Can't see the player accumulates into maxBlind seconds: for as long as it takes, the perception (ENGAGE.loseSight 4 s) will give up fighting and go "search."
  */
 export const BREAK_LOS = {
   leaveCool: 0.4,
@@ -64,7 +64,7 @@ export const BREAK_LOS = {
   offsets: [0.6, 1.2, 1.8] as const,
 } as const;
 
-/** 在候选角度里挑离 current 最近、hidden(角度) 为真的；都不行返回 null。 */
+/** Quitting the current from the angle of the candidate, the recent, the hidden is true; can't go back to the Null.*/
 export const pickHideAngle = (
   current: number,
   hidden: (angle: number) => boolean,
@@ -79,7 +79,7 @@ export const pickHideAngle = (
 };
 
 /**
- * 看路：往目标点飞的那条水平线上 min–max 米内有墙，就按墙的法线推开（push 乘以离墙多近），再往上抬一点，
- * 在撞上之前绕开，而不是贴着墙走到跟前才被速度方向的触须推回来。
+ * Look at the way: the horizontal line that flies to the target point has a wall in the millimeter, pushes it by the wall's legal line (push times how close to the wall), lifts it up a little bit.
+ * (b) To bypass before Administering, rather than to be pushed back by the touch in the direction of speed, with the wall on top of it.
  */
 export const LOOKAHEAD = { min: 3, max: 10, push: 14, lift: 4 } as const;

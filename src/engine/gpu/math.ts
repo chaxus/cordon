@@ -117,7 +117,7 @@ export const mat4Ortho = (
   return out;
 };
 
-/** 4×4 求逆（列主序，gl-matrix mat4.invert 的展开）；奇异矩阵返回全 0。 */
+/** 4×4 inverse (column-major, expanded gl-matrix mat4.invert); singular matrix returns all zeros. */
 export const mat4Invert = (out: Mat4, m: ArrayLike<number>): Mat4 => {
   const a = Array.from(m, Number) as number[];
   const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = a as [

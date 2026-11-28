@@ -71,7 +71,7 @@ const enginePromise: Promise<unknown> = import('./engine').catch((error: unknown
   return undefined;
 });
 
-// 第二次进入走缓存（scripts/sw-template.js）；开发模式不注册，免得缓存住改动
+// Repeat visits hit the SW cache (scripts/sw-template.js); skip registration in dev so edits are not cached
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {

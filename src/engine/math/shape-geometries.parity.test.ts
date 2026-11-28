@@ -15,7 +15,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, tol = 1e-5, label
   }
 };
 
-/** 属性名与顺序、itemSize、数组、索引、分组都要和 three 一致。 */
+/** Attribute names/order, itemSize, arrays, index, and groups must match three. */
 const sameGeometry = (ours: any, ref: any): void => {
   expect(ours.type).toBe(ref.type);
   expect(Object.keys(ours.attributes)).toEqual(Object.keys(ref.attributes));
@@ -43,7 +43,7 @@ type Lib = {
 const OURS: Lib = { Shape, Path, Vector2, Vector3, CatmullRomCurve3, QuadraticBezierCurve3 };
 const REF: Lib = T as unknown as Lib;
 
-/** 圆角矩形外轮廓 + 圆洞 + 三角洞，覆盖直线、二次曲线、圆弧。 */
+/** Rounded-rect outline + circle hole + triangle hole—lines, quadratics, arcs. */
 const holedShape = (L: Lib): any => {
   const s = new L.Shape();
   s.moveTo(-2, -1.5);
@@ -60,7 +60,7 @@ const holedShape = (L: Lib): any => {
   );
   return s;
 };
-/** 逆时针星形，触发 reverse 分支。 */
+/** CCW star to hit reverse branch. */
 const starShape = (L: Lib): any =>
   new L.Shape(
     Array.from({ length: 10 }, (_, i) => {

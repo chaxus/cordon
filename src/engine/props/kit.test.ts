@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BufferGeometry } from '../three/binds';
 import { bevelBox, box, cyl, lathe, ring, rod, slab, tone } from './kit';
 
-/** 每个三角形按绕向算出的面法线，和它三个顶点法线方向一致（法线和绕向不打架）。 */
+/** The surface normal of each triangle calculated according to the winding direction is consistent with the direction of the normals of its three vertices (normals and winding directions do not conflict). */
 const windingMatchesNormals = (geo: BufferGeometry): number => {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (!g.getAttribute('normal')) {
@@ -96,12 +96,12 @@ describe('prop kit geometry', () => {
     expect(windingMatchesNormals(make())).toBe(0);
   });
 
-  // 凸的零件：每个三角形的面法线都背着中心（从外面看得见；渲染开了背面剔除）
+  // Convex parts: Each triangle's face normal points away from the center (visible from the outside; rendered with backface culling turned on)
   it.each([
     ['box', () => box(1.2, 0.5, 0.8)],
     ['bevelBox', () => bevelBox(0.6, 0.3, 0.4, 0.02)],
     ['cyl', () => cyl(0.3, 0.3, 0.9).translate(0, 0, 0)],
-    // 回转体的轮廓从下往上走时面朝外（护帽、管口端面都按这个方向写）
+    // The outline of the rotary body faces outward when going from bottom to top (the protective cap and the end face of the nozzle are written in this direction)
     [
       'lathe (profile going up)',
       () =>
@@ -135,7 +135,7 @@ describe('prop kit geometry', () => {
     let low = 0,
       high = 0;
     for (let i = 0; i < p.count; i += 1) {
-      // 道具原点在地面：把方块看作从 y = −0.5 到 0.5，只比较最低和最高的顶点
+      // The origin of the prop is on the ground: think of the block as going from y = −0.5 to 0.5, and only compare the lowest and highest vertices
       if (p.getY(i) < -0.49) {
         low = Math.max(low, c.getX(i));
       } else if (p.getY(i) > 0.49) {

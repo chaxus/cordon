@@ -1,14 +1,14 @@
 /**
- * 扑击机的决策（敌人 AI 9d-2）：每帧决定往哪走、多快、瞄哪看哪、蹲多低、要不要开火或扑。
- * 数值沿用既有数值（见 LURCHER），规则是 9b 定下的那一套（lurcher-tactics.ts）。
+ * Lurcher's decision (enemy AI 9d-2): Each frame determines where to go, how fast, where to look, how low, whether to fire or jump.
+ * Values follow existing values (see LURCHER 142) and the rule is the set set of 9b (lurcher-tactics.ts).
  *
- * 结构：
- * - 心思（mode，感知给的：patrol / investigate / search / engage）决定用哪一种走法；
- * - 交战时再分阶段（phase），每个阶段一个处理函数（PHASES），换阶段只走 enter()，计时都在那里设；
- * - 导航：goTo 设目标，walk 沿 A* 路径走，到了返回 true；
- * - 决策写进扑击机的状态（wantYaw、maxSpeed，和原来一样由运动层 lurcher-motion.ts 去追），
- *   瞄准、看、蹲、扑这几样交给调用方的放在返回的 Intent 里。
- * 开火（枪口、弹道、特效）在 weapon/actors.ts：它要读骨骼。这里只在该打的那一刻调 world.fire()。
+ * Structure:
+ * - Intensifying the approach of the mind (mode, sensed: patropol/investituate/search/engage);
+ * - Phased (phase) during combat, with one processing function (PHASES) at each stage, and only enter(), where it is timed ;
+ * - Navigation: goTo target, walk along the A* path to return true;
+ * I'm at the end of the day.
+ *   Aim, look, crouch Electorals, drop these in the returned Intent.
+ * Shots (gun, ballistics, effects) were fired at the webon/actors.ts: it had to read bones Promoting bones. It's only at the moment of the fight.
  */
 import { Vector3 } from '../../three/binds';
 import type { LurcherState, WeaponPlayer } from '../weapon/types';
@@ -23,7 +23,7 @@ import {
 import { ENGAGE } from './tuning';
 
 /**
- * 它们决定难度；9d-2 只换写法，难度用 scripts/ai-eval.mjs 按种子配对对比。
+ * They determine the difficulty; 9d-2 is written only, and the difficulty is contrasted with seeds by scripts/ai-eval.mjs.
  */
 export const LURCHER = {
   hp: 140,
@@ -45,50 +45,50 @@ export const LURCHER = {
   lungeDamage: 15,
   lungeCooldown: 3.5,
   lungeSpeed: 9.5,
-  /** 扑出去多久（s）、扑中的距离（m）、扑完缓多久（s）、扑完剩几成速度。 */
+  /** How long (s), how long (m), how how long (s), how much time is left.*/
   lungeTime: 0.36,
   lungeHit: 1.35,
   recover: 0.55,
   lungeKeep: 0.3,
   replan: 0.6,
   smokeBelow: 0.4,
-  /** 走到离目标多近算到了（m）；看丢后走到最后知道的位置多近就停下张望（m）；多近开始放慢潜行（m）。 */
+  /** How close is it to the target (m); how close is it to the last known position; and how close is it to slow down submerging (m).*/
   arrive: 0.45,
   lastKnownReach: 2.2,
   stalkWithin: 8,
-  /** 巡逻到点后停多久（s，范围随机）。 */
+  /** How long does the patrol stop after point (s, range random)*/
   patrolWait: [1.5, 4.5] as const,
-  /** 走位：至少走多久才可能边走边停下开火（s）、开火的概率每秒、最多走多久就停下（s）；射程两头放宽多少（m）。 */
+  /** Step: at least as long as the walk is possible to stop firing (s); the probability of firing is to stop every second, at most as long as the walk (s); and how much is relaxed at both ends of the range (m).*/
   moveMin: 1.4,
   moveFireRate: 0.7,
   moveMax: 7,
   rangeSlack: [1, 2] as const,
-  /** 玩家走开多远（m）就重新挑射击位。 */
+  /** The player goes as far as (m) and repicks the shooting slot.*/
   replanFar: 7,
-  /** 瞄准：玩家贴得比射程近多少（m）、瞄了多久（s）就换位置；对准到多少弧度才开火；看不见多久（s）或瞄了多久（s）就换位置。 */
+  /** Aim: Players change position as close as range (m), as long as they aim (s); fire at as much rad Peace; and change position as long as they do not see Globally.*/
   tooClose: 3,
   tooCloseAfter: 0.8,
   aimTolerance: 0.14,
   lostAfter: 1.1,
   aimMax: 3,
-  /** 打完一轮：再打一轮的概率（否则换位置）。 */
+  /** For the end of the round, it's for the one for the one for the one, for the other, for the benefit of the one, for the benefit of the one, for the benefit of it, for the benefit of it, for the benefit of it, for the benefit of it, for the benefit of it, for it, for the benefit of for the for the for for the for' of for it, for Naturally, for it, for it, for the for it, for◦ for the benefit of the for the forn' of for the for the forn'''s for for the benefit of it, for it, for it, for it is for the for the good of the for the for for the for for, of, for the for it, for it, of for the for the for the for for for the for for the for for, of, for, for, for, for Workshops, for the for the for, for, for the for, of of, for the for the for for, of, for, for, for, for, for, for, for, for, for, for, for for for for for for for for, for, for for Presidium, of for for*/
   secondBurst: 0.4,
 } as const;
 
-/** 数值表的形状（可以改：weapon/actors.ts 传进来的是一份可改的副本，开发时 TUNE 能实时调）。 */
+/** The shape of the value table (which can be changed: a modified copy is sent in by the web/actors.ts, and TUNE can adjust in real time when developed).*/
 export type LurcherStats = {
   -readonly [K in keyof typeof LURCHER]: (typeof LURCHER)[K] extends readonly [number, number]
     ? readonly [number, number]
     : number;
 };
 
-/** 扑击机看东西 / 开枪的高度（m）：站着看玩家从机身上方 0.95 m，蹲着从 LOW_EYE。 */
+/** Lurcher looked at something / the height of the shot (m): standing by the player from the machine 0.95 m, crouching from LOW EYE.*/
 const STAND_EYE = 0.95;
 const LOW_EYE = 0.45;
-/** 躲着的扑击机在感知放弃交战前多少秒探出来（s）。 */
+/** The hidden Lucer found out how many seconds (s) it was before he sensed he would give up.*/
 const HIDE_PEEK_MARGIN = 0.6;
 
-/** 决策要的外部世界（weapon/actors.ts 给）。 */
+/** The outside world for decision-making (weapon/actors.ts).*/
 export interface LurcherWorld {
   rng: () => number;
   player: () => WeaponPlayer | null;
@@ -98,7 +98,7 @@ export interface LurcherWorld {
   groundHeight: (x: number, z: number, hint: number) => number;
   lineOfSight: (from: Vector3, to: Vector3) => boolean;
   coverPoints: () => readonly Vector3[] | undefined;
-  /** 场上的敌人（挑射击位时避开交战的同伴）。 */
+  /** The enemy on the scene (showing the firing positions and avoiding the comrades).*/
   others: () => readonly {
     alive: boolean;
     type?: string;
@@ -109,18 +109,18 @@ export interface LurcherWorld {
   }[];
   requestToken: () => boolean;
   releaseToken: () => void;
-  /** 亮预警（melee：扑咬的预警）。 */
+  /** Light warning (melee: early warning of bites).*/
   telegraph: (time: number, melee: boolean) => void;
-  /** 扑中了玩家。 */
+  /** Pounce Sixteenth.*/
   bit: () => void;
-  /** 开一枪。 */
+  /** One shot.*/
   fire: () => void;
-  /** 扑咬预警多久（s）、预警时镜头亮起来多快（每秒）：这一局的预警表（core/run-variations.ts）。 */
+  /** How long (s) of the bite warning and how fast (s) the camera is lit (s): the warning form for the station (core/run-variations.ts).*/
   meleeTelegraph: () => number;
   flareRamp: () => number;
 }
 
-/** 这一帧的意图里交给调用方的部分（朝向和速度上限写在状态的 wantYaw、maxSpeed 上）。 */
+/** The part of the frame that is intended to be given to the caller (the direction and speed cap is written on the state wantYaw, maxSpeed).*/
 export interface LurcherIntent {
   aimAt: Vector3 | null;
   lookAt: Vector3 | null;
@@ -143,13 +143,13 @@ export const createLurcherBrain = (
   stats: LurcherStats = LURCHER as unknown as LurcherStats,
 ) => {
   const intent: LurcherIntent = { aimAt: null, lookAt: null, crouch: 0, lunging: false },
-    // 看视线的射线起点、背离玩家那一圈的候选点：每台一份，不每次新建
+    // The starting point of the line of sight, the candidate point for departing the player's circle: one for each table, not every new one
     eyeAt = new Vector3(),
     ringSpot = new Vector3();
 
-  // —— 导航 ——
+  // — Navigation —
 
-  /** 设目标；force 为假时，和现在的目标不到 0.5 m 就不重设（不重新规划路径）。 */
+  /** Sets the target; force does not reset (without re Realizing Paths) when it is fake and the target is less than 0.5 m.*/
   const goTo = (to: Vector3, force: boolean) => {
     if (!force && l.hasGoal && l.goal.distanceToSquared(to) < 0.25) return;
     l.goal.copy(to);
@@ -162,11 +162,11 @@ export const createLurcherBrain = (
     l.planT = stats.replan + world.rng() * 0.15;
     const path = world.findPath(l.pos, l.goal);
     l.path = path && path.length ? path : null;
-    // 路径的第一个点就在脚下：从第二个点开始走
+    // The first point of the path is at the bottom: starting at the second. Come on.
     l.pathIdx = l.path && l.path.length > 1 && l.path[0]!.distanceToSquared(l.pos) < 0.36 ? 1 : 0;
   };
 
-  /** 沿路径朝目标走，速度上限 speed；到了（或没有目标）返回 true。转弯太急先原地转，离目标近了放慢。 */
+  /** Following the path towards the target, speed caps the speed page; back (or no target) to true. The turn was too quick to get ahead of the target and slowed down.*/
   const walk = (dt: number, speed: number): boolean => {
     if (!l.hasGoal) {
       l.maxSpeed = 0;
@@ -195,7 +195,7 @@ export const createLurcherBrain = (
     return false;
   };
 
-  // —— 挑位置（lurcher-tactics.ts 的打分） ——
+  // — Picking position (lurcher-pacics.ts) —
 
   const viewFrom = (spot: Vector3, eye: Vector3, lowToo: boolean) => {
     eyeAt.set(spot.x, spot.y + STAND_EYE, spot.z);
@@ -205,7 +205,7 @@ export const createLurcherBrain = (
     return { standing, low: world.lineOfSight(eyeAt, eye) };
   };
 
-  /** 候选点：关卡标的掩体点（优惠 2 分），再加 around 周围 radius 米内 samples 个随机可走点（抬到地面高度）。 */
+  /** Candidate Point: The bunker of the level mark (favorite 2 minutes) plus a random walk point around the radius mine samples ( Owing to the height Outlook).*/
   const candidates = (
     around: Vector3,
     radius: number,
@@ -221,7 +221,7 @@ export const createLurcherBrain = (
     }
   };
 
-  /** 交战时挑射击位走过去（scoreFireSpot：散开、包抄、真实视线、半身掩体）。 */
+  /** ScorreFireSpot: dispersing, encapsulating, real sight, semi-shelter.*/
   const pickFireSpot = () => {
     const player = world.player();
     if (!player) return;
@@ -255,7 +255,7 @@ export const createLurcherBrain = (
       }
     };
     candidates(player.pos, stats.rangeMax, 7, consider);
-    // 背离玩家的那半边再撒一圈：往侧后方绕，而不是迎着玩家走
+    // Scatter the half of the player: go around the side, not towards the player.
     const away = Math.atan2(l.pos.z - player.pos.z, l.pos.x - player.pos.x);
     for (let i = 0; i < 5; i += 1) {
       const a = away + (world.rng() - 0.5) * 2.6,
@@ -271,7 +271,7 @@ export const createLurcherBrain = (
     enter('move');
   };
 
-  /** 挨了几枪：退到挡住视线的地方躲一会（scoreHideSpot）；附近没有能躲的就照常打，过一秒再找。 */
+  /** Several shots were fired: retreat to hide from sight (scoreHideSpot); beat as usual when there was no hiding nearby, and searched in a second.*/
   const breakOff = () => {
     const player = world.player();
     if (!player) return;
@@ -304,9 +304,9 @@ export const createLurcherBrain = (
     l.breakCd = BREAK.cooldown;
   };
 
-  // —— 交战的阶段 ——
+  // - The stage of the war —
 
-  /** 换阶段：每个阶段要的计时在这里设。 */
+  /** Change of stage: The time required for each phase is set here.*/
   const enter = (phase: Phase) => {
     l.lurcherPhase = phase;
     switch (phase) {
@@ -357,7 +357,7 @@ export const createLurcherBrain = (
   interface Ctx {
     dt: number;
     player: WeaponPlayer;
-    /** 到玩家的水平距离和方向（弧度，和 yaw 同一套）。 */
+    /** The horizontal distance and direction to the player (radians, and yaw).*/
     dist: number;
     toward: number;
   }
@@ -400,7 +400,7 @@ export const createLurcherBrain = (
       world.releaseToken();
       l.cool = between(world.rng, stats.cooldown);
       l.bursts += 1;
-      // 打完一轮：有时原地再打一轮，否则换位置
+      // After a round: Sometimes a round in place, or a different place.
       if (l.bursts >= 1 + (world.rng() < stats.secondBurst ? 1 : 0)) pickFireSpot();
       else enter('cool');
     },
@@ -432,7 +432,7 @@ export const createLurcherBrain = (
       if ((l.esT -= c.dt) <= 0) pickFireSpot();
     },
     hide: (c) => {
-      // 先跑到躲的地方，到了蹲着等；等够了（或路上跑太久、或感知快要放弃交战了）就重新挑射击位探出来
+      // First you run to the hiding place, then you're crouching; and then you pick out the shooting slots.
       l.moveT += c.dt;
       if (walk(c.dt, stats.runSpeed)) {
         intent.crouch = 0.16;
@@ -444,7 +444,7 @@ export const createLurcherBrain = (
     },
   };
 
-  /** 瞄准 / 冷却：看得见就对准，冷却好了拿名额亮预警；看不见、太近、等名额太久都换位置。 */
+  /** Aim / Cool: you can see, you can see, you can cool, you can get a light warning; you can't see, you can't see, you can't get too close, you can change places for too long.*/
   const aimOrCool = (c: Ctx) => {
     l.wantYaw = c.toward;
     l.esT += c.dt;
@@ -468,12 +468,12 @@ export const createLurcherBrain = (
       l.tokenWaitT = 0;
       enter('tele');
     } else if ((l.tokenWaitT += c.dt) > TOKEN_WAIT.wait) {
-      // 名额被别人占着：等太久就换个位置，不站在原地挨打
+      // retains their seats: they wait too long to change places. Closing
       pickFireSpot();
     }
   };
 
-  /** 能不能起扑：在走位、躲、瞄准、冷却，贴得够近，扑咬冷却好了。 */
+  /** , and it's fine.*/
   const canLunge = (c: Ctx) =>
     (l.lurcherPhase === 'move' ||
       l.lurcherPhase === 'hide' ||
@@ -483,7 +483,7 @@ export const createLurcherBrain = (
     l.lungeCd <= 0 &&
     c.player.alive;
 
-  // —— 不交战时 ——
+  // # When there's no war #
 
   const patrol = (dt: number) => {
     if (l.hasGoal) {
@@ -500,7 +500,7 @@ export const createLurcherBrain = (
     else l.waitT = 1;
   };
 
-  /** 查看 / 搜：走到最后知道的位置（远了跑、近了潜行），没看见人就在附近再搜几个点（SEARCH），再原地张望。 */
+  /** View / Search: Go to the last known position (distant running approves) and no one is seen searching for a few more points in the vicinity (SEARC) and looking back.*/
   const search = (dt: number) => {
     intent.lookAt = l.lastKnown;
     if (l.lastKnown.distanceTo(l.searchAt) > SEARCH.moved) {
@@ -534,7 +534,7 @@ export const createLurcherBrain = (
   };
 
   return {
-    /** 心思变了（感知刚换过）：清掉导航，交战就挑射击位，不交战了就收起没打完的这一轮。 */
+    /** The mind has changed: clear the navigation, pick the firing slots, close the round without fighting.*/
     modeChanged() {
       l.hasGoal = false;
       l.path = null;
@@ -547,14 +547,14 @@ export const createLurcherBrain = (
         l.lurcherPhase = 'move';
       }
     },
-    /** 卡住了：交战中走位或躲的重新挑射击位，巡逻的换个点。 */
+    /** It's stuck: re-scrutinizing shooting positions in the middle of the fight or in hiding, moving points on patrol.*/
     stuck() {
       l.planT = 0;
       if (l.mode === 'engage' && (l.lurcherPhase === 'move' || l.lurcherPhase === 'hide'))
         pickFireSpot();
       else if (l.mode === 'patrol') l.hasGoal = false;
     },
-    /** 想一帧：写 wantYaw、maxSpeed，返回瞄准、看、蹲、扑。 */
+    /** Think of it: write about Yaw, maxSpeed, go back to point, look, crouch, dot.*/
     update(dt: number): LurcherIntent {
       intent.aimAt = null;
       intent.lookAt = null;

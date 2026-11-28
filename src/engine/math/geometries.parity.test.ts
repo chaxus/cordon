@@ -14,7 +14,7 @@ const near = (got: ArrayLike<number>, want: ArrayLike<number>, label: string, to
   }
 };
 
-/** 把 parameters 里的 Vector2 等对象压成普通数据再比，两边的类不同。 */
+/** Flatten Vector2 etc. in parameters for compare; classes differ. */
 const plain = (v: unknown): unknown =>
   JSON.parse(
     JSON.stringify(v, (_k, x) =>

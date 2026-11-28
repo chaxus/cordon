@@ -40,10 +40,10 @@ const isStandardMat = function isStandardMat(mat: Material): mat is MeshStandard
 };
 
 /**
- * 静态场景分块合并的边长（m），让视锥剔除能跳过看不到的区块。24 m 来自 A/B 交替跑分（4 轮，扩建北侧堆场之后）：
- * - 与不分块相比：yard 59→71、shedE 64→92、quay 80→132 fps，堆场通道里 70→65；
- * - 32 m 在老区域略好，但堆场通道里掉到 56。
- * `?cells=` 可以临时改这个值用来测量（0 = 不分块）。
+ * The side length (m) of the merged static scene blocks, allowing frustum culling to skip invisible blocks. 24 m from A/B alternating runs (4 rounds, after expansion of north side yard):
+ * - Compared with non-blocking: yard 59→71, shedE 64→92, quay 80→132 fps, 70→65 in the yard channel;
+ * - 32 m is slightly better in the old area, but drops to 56 in the yard passage.
+ * `?cells=` can temporarily change this value for measurement (0 = no blocking).
  */
 const STATIC_MERGE_CELL = 24;
 
@@ -55,7 +55,7 @@ export const createLevel = async function createLevel(raw: GameContext) {
   levelRoot.userData['levelId'] = levelDef.id;
   ctx.scene.add(levelRoot);
   const kit = createStage(raw);
-  // 'berth4' 的底子多一座库棚（堆场在片区数据里）；别的关卡只要码头岸线（LevelDef.base）
+  // 'berth4' has one more warehouse at its base (the storage yard is in the area data); the other levels are only the dock shoreline (LevelDef.base)
   const berth4 = levelDef.base === 'berth4';
   const shedLighting = berth4 ? buildShed(raw, kit) : null;
   buildQuay(raw, kit, levelDef.base !== 'riverbank');
@@ -75,7 +75,7 @@ export const createLevel = async function createLevel(raw: GameContext) {
       relay.pos[1],
     ),
   );
-  // 守点时充能的大门：和交互点一样，静态部分并进场景，能动的部分留在动态根下
+  // The gate that is charged when guarding the point: Like the interaction point, the static part is merged into the scene, and the active part remains under the dynamic root.
   const holdGate = levelDef.hold
     ? kit.place(
         'rail_gate',
@@ -84,7 +84,7 @@ export const createLevel = async function createLevel(raw: GameContext) {
         levelDef.hold.gate.yaw,
       )
     : null;
-  // 终局的信号桅杆：同大门，能动的部分（护板、核心、探照灯）留在动态根下
+  // The final signal mast: the same as the gate, the active parts (guard plate, core, searchlight) remain under the dynamic root
   const mastDef = levelDef.mast,
     mastProp = mastDef ? kit.place('signal_mast', mastDef.at[0], mastDef.at[1], mastDef.yaw) : null;
   kit.staticRoot.updateMatrixWorld(true);
@@ -211,15 +211,15 @@ export const createLevel = async function createLevel(raw: GameContext) {
       min: [...z.min] as number[],
       max: [...z.max] as number[],
     })),
-    // 第一个是库棚（Berth 4）：室内探针、后处理的室内尘埃只认第一个（render/index.ts、gpu/post.ts）。
-    // 没有库棚的关卡，第一个就是片区数据里的第一栋建筑
+    // The first one is the warehouse (Berth 4): indoor probes and post-processed indoor dust only recognize the first one (render/index.ts, gpu/post.ts).
+    // For levels without warehouse sheds, the first one is the first building in the area data.
     interiorBoxes = [
       ...(berth4
         ? [
             {
               min: new Vector3(SHED.x0, 0, SHED.z0),
               max: new Vector3(SHED.x1, SHED.ridge, SHED.z1),
-              // 双坡屋顶的檐口高；雨水从箱形天沟的外沿满溢滴下（天沟见 berth4-shed.ts：前板外沿离墙 0.36 m、上沿在檐口下 0.14 m）
+              // The eaves of the double-slope roof are high; rainwater drips from the outer edge of the box gutter (see berth4-shed.ts for the gutter: the outer edge of the front plate is 0.36 m away from the wall, and the upper edge is 0.14 m below the eaves)
               eave: SHED.eave,
               drip: { out: 0.36, y: SHED.eave - 0.14 },
             },

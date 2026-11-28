@@ -3,7 +3,7 @@ import { SIDE, checkDigit, sheet } from './containers';
 
 describe('containers', () => {
   it('ISO 6346 check digit matches the standard’s worked example', () => {
-    // ISO 6346 的示例箱号 CSQU 305438 3
+    // Example box number for ISO 6346 CSQU 305438 3
     expect(checkDigit('CSQU305438')).toBe(3);
   });
 

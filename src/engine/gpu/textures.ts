@@ -1,6 +1,6 @@
 /**
- * 贴图内容（TextureData，由 render/resources.ts 打包）→ GPUTexture，按资源 id 缓存；登记烘焙结果、生成 mip、缓存采样器。
- * 约定同 three：srgb 用 -srgb 格式（采样即得线性值），flipY 让图像底行对 v=0。
+ * Texture payload (TextureData from render/resources.ts) → GPUTexture, cached by resource id; register bake results,
+ * generate mips, cache samplers. Same conventions as three: srgb uses -srgb format (linear on sample), flipY maps image bottom to v=0.
  */
 
 import type { ResourceId, SamplerDesc, TextureData } from './render-list';
@@ -13,17 +13,17 @@ const addressMode = (wrap: number | undefined): GPUAddressMode =>
 
 const mipCount = (w: number, h: number): number => Math.floor(Math.log2(Math.max(w, h))) + 1;
 
-/** 生成 mipmap：从上一级线性采样缩一半。 */
+/** Generate mip chain: linear downsample from previous level. */
 export const MIP_SHADER = mipWgsl;
 
 export type TextureStore = {
-  /** 登记已在 GPU 上的贴图（烘焙结果、平面反射图），之后按 id 取用；释放 id 时不销毁它。 */
+  /** Register an already-GPU texture (bake output, planar reflection); fetch by id; drop id does not destroy it. */
   register(id: ResourceId, gpu: GPUTexture): void;
-  /** 上传新的或更新的内容。 */
+  /** Upload new or updated content. */
   update(data: TextureData): void;
-  /** 可采样视图；还没有内容时返回 null。 */
+  /** Sampleable view; null until content exists. */
   view(id: ResourceId): GPUTextureView | null;
-  /** 释放 id 对应的贴图（上传的销毁，登记的只解除关联）。 */
+  /** Drop id's texture (destroy uploaded, unregister only for registered). */
   drop(id: ResourceId): void;
   sampler(desc: SamplerDesc): GPUSampler;
   white: GPUTextureView;
@@ -123,7 +123,7 @@ export const createTextureStore = (device: GPUDevice): TextureStore => {
         GPUTextureUsage.COPY_DST |
         GPUTextureUsage.RENDER_ATTACHMENT,
     });
-  /** 把内容写进 texture 的第 0 级并补齐 mip。 */
+  /** Write content to texture level 0 and build mips. */
   const write = (texture: GPUTexture, d: TextureData): void => {
     const { width, height } = d;
     if (d.external) {
@@ -166,7 +166,7 @@ export const createTextureStore = (device: GPUDevice): TextureStore => {
       entries.set(id, { texture: gpu, view: gpu.createView(), owned: false });
     },
     update(data) {
-      // 尺寸和格式不变（如重画的 canvas 贴花）就原地写：视图不变，引用它的 bind group 不用重建
+      // Same size/format (e.g. redrawn canvas decal) → in-place write: view unchanged, bind groups stay valid
       const e = entries.get(data.id);
       const t = e?.texture;
       if (

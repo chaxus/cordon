@@ -919,8 +919,9 @@ const isMeshNode = function isMeshNode(obj: Object3D): obj is Mesh {
   return (obj as Mesh).isMesh;
 };
 /**
- * 把静态场景按材质、阴影标志和图层合并成少数网格。cellSize > 0 时再按物体中心所在的 xz 网格分开合并，
- * 每块有自己的包围盒，视锥剔除才能跳过看不到的区域（代价是绘制数增多）。
+ * Merge static scene into fewer meshes by material, shadow flags, and layer. When cellSize > 0, also split
+ * merges by the xz grid cell of each object's center so each chunk has its own bounds for frustum culling
+ * (at the cost of more draw calls).
  */
 const setCastReceiveShadow = function setCastReceiveShadow(
   root: Object3D,

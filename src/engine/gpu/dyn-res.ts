@@ -1,31 +1,32 @@
 /**
- * 动态分辨率的判断（renderer.ts 的 updateDynamicResolution 调它）。两种输入：
- * - 有 GPU 计时（gpu-timer.ts 的 span）：按显示器一帧的预算判断。玩家真的在掉帧（帧间隔平均超过预算的
- *   MISS_AT）且 GPU 时间超过预算的 DOWN_AT 才降，GPU 低于 UP_AT 才升。预算是显示器刷新间隔：60 Hz 屏
- *   16.7 ms，120 Hz 屏 8.3 ms。GPU 取一段里的中位数：进游戏后加载那几帧的尖峰不该让分辨率降一档；
- * - 没有：沿用旧版 updateDynRes 按 rAF 帧间隔的阈值（> 21.5 ms 降，< 17.4 ms 升），那是按 60 Hz 定的。
+ * Dynamic resolution decisions (called from renderer.ts updateDynamicResolution). Two input modes:
+ * - With GPU timing (gpu-timer.ts span): judge against one display frame budget. Lower only when the player
+ *   is actually missing frames (mean frame interval above budget × MISS_AT) and GPU time exceeds budget × DOWN_AT;
+ *   raise only when GPU is below UP_AT. Budget is display refresh interval: 16.7 ms at 60 Hz, 8.3 ms at 120 Hz.
+ *   GPU uses median over the window so loading spikes after entering the game should not drop a resolution step;
+ * - Without: legacy updateDynRes rAF interval thresholds (> 21.5 ms down, < 17.4 ms up), tuned for 60 Hz.
  */
 
-/** GPU 时间超过预算的这个比例就降：留 10% 给 CPU 提交和合成器。 */
+/** Lower when GPU time exceeds this fraction of budget — leaves 10% for CPU submit and compositor. */
 const DOWN_AT = 0.9;
-/** 低于预算的这个比例才升：升一档（0.1 的边长 ≈ 多 20% 像素）后仍在 DOWN_AT 以下，不来回跳。 */
+/** Raise only below this fraction of budget: one step up (0.1 scale ≈ ~20% more pixels) still under DOWN_AT, avoids oscillation. */
 const UP_AT = 0.7;
-/** 帧间隔平均超过预算的这个比例才算掉帧（vsync 抖动在 ±5% 以内）。 */
+/** Mean frame interval must exceed budget × this to count as missing frames (vsync jitter within ±5%). */
 const MISS_AT = 1.05;
 const FLOOR = 0.6;
 const MAX_HZ = 120;
 
 export type DynResInput = {
   scale: number;
-  /** 这一段 rAF 帧间隔的平均，毫秒。 */
+  /** Mean rAF frame interval over this window, ms. */
   frameMs: number;
-  /** 这一段 GPU 时间的中位数，毫秒；没有 GPU 计时时不用。 */
+  /** Median GPU time over this window, ms; unused without GPU timing. */
   gpuMs: number;
-  /** 显示器一帧的毫秒数；undefined 表示没有 GPU 计时，用旧阈值。 */
+  /** Milliseconds per display frame; undefined → no GPU timing, use legacy thresholds. */
   budgetMs: number | undefined;
 };
 
-/** 下一档分辨率比例（0.6–1，步长 0.1）；down 为 true 表示这次是因为太慢而降。 */
+/** Next resolution scale (0.6–1, step 0.1); down true when lowering due to slowness. */
 export const dynResStep = ({
   scale,
   frameMs,
@@ -35,8 +36,8 @@ export const dynResStep = ({
   const avgMs = budgetMs ? gpuMs : frameMs;
   const [downMs, upMs] = budgetMs ? [budgetMs * DOWN_AT, budgetMs * UP_AT] : [21.5, 17.4];
   const missing = budgetMs ? frameMs > budgetMs * MISS_AT : true;
-  // 大幅超出时一次降两档，再大直接到底。旧阈值路径照旧版：> 30 ms 两档、> 45 ms 到底；
-  // GPU 路径：超过预算的 1.4 倍两档、2.1 倍到底
+  // Large overrun: drop two steps at once, or to floor. Legacy path: > 30 ms two steps, > 45 ms floor;
+  // GPU path: > 1.4× budget two steps, > 2.1× budget floor
   const [twoMs, floorMs] = budgetMs ? [budgetMs * 1.4, budgetMs * 2.1] : [30, 45];
   if (missing && avgMs > downMs && scale > FLOOR) {
     const next = avgMs > floorMs ? FLOOR : Math.max(FLOOR, scale - (avgMs > twoMs ? 0.2 : 0.1));
@@ -46,12 +47,12 @@ export const dynResStep = ({
 };
 
 /**
- * 显示器刷新间隔的估计：rAF 间隔按 0.25 ms 分档计数，取"占全部样本至少 MIN_SHARE"的最短一档，
- * 再吸附到常见刷新率。
- * 不取最短的单个间隔：一帧很慢之后，下一帧的 rAF 常常紧跟着来（2026-11-26 在 60 Hz 的无头 Chrome 里
- * 见过 8 ms 的间隔，按最小值会把 60 Hz 当成 120 Hz，分辨率白降到 0.7）。
- * 调用方只喂 GPU 不是瓶颈的帧（renderer.ts：GPU 时间小于帧间隔的 85%）：GPU 卡在 30 fps 时，
- * 那些 33 ms 的间隔说明不了刷新率，喂进来几分钟后会把 60 Hz 估成 30 Hz。
+ * Display refresh interval estimate: bucket rAF deltas by 0.25 ms, pick the shortest bucket with at least
+ * MIN_SHARE of all samples, then snap to a common refresh rate.
+ * Do not use the single shortest interval: after a slow frame, the next rAF often arrives immediately
+ * (2026-11-26 headless Chrome at 60 Hz saw 8 ms gaps; using the minimum misread 60 Hz as 120 Hz and scale dropped to 0.7).
+ * Callers only feed frames where GPU is not the bottleneck (renderer.ts: GPU time < 85% of frame interval):
+ * at a GPU-bound 30 fps, 33 ms intervals do not indicate refresh rate and would mis-estimate 60 Hz as 30 Hz after minutes.
  */
 const BIN = 0.25;
 const MIN_MS = 4;
@@ -68,8 +69,8 @@ export const createRefreshEstimate = () => {
       if (dtMs < MIN_MS || dtMs >= MAX_MS) return;
       bins[Math.floor((dtMs - MIN_MS) / BIN)]! += 1;
       total += 1;
-      // 旧样本按半衰淡出（约每 DECAY_AT 帧减半）：窗口换到别的显示器、或长时间卡在低帧率时，
-      // 估计跟得上；只累加的话几分钟后刷新间隔那档会跌破 5%，预算被估成两倍
+      // Exponential decay of old samples (~halve every DECAY_AT frames): track monitor changes or sustained low fps;
+      // without decay the dominant refresh bin falls below 5% and budget doubles
       if (total >= DECAY_AT) {
         total = 0;
         for (let i = 0; i < bins.length; i += 1) {
@@ -78,15 +79,15 @@ export const createRefreshEstimate = () => {
         }
       }
     },
-    /** 毫秒；样本还不够时 undefined。 */
+    /** Milliseconds per frame; undefined until enough samples. */
     ms(): number | undefined {
       const need = Math.max(MIN_COUNT, total * MIN_SHARE);
       const i = bins.findIndex((n) => n >= need);
       if (i < 0) return undefined;
       const seen = MIN_MS + (i + 0.5) * BIN;
-      // 吸附到不快于观测值的最近刷新率：观测 8.1 ms → 120 Hz，16.4 ms → 60 Hz
+      // Snap to nearest standard rate not faster than observed: 8.1 ms → 120 Hz, 16.4 ms → 60 Hz
       const hz = RATES.find((r) => 1000 / r >= seen * 0.97) ?? 30;
-      // 目标是 120 FPS（AGENTS.md）：144 / 240 Hz 屏或不锁帧的浏览器也按 120 算，不为更高帧率一路降到 0.6
+      // Target is 120 FPS (AGENTS.md): cap at 120 for 144/240 Hz displays or unlocked browsers — do not scale down for higher refresh alone
       return 1000 / Math.min(hz, MAX_HZ);
     },
   };

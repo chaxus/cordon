@@ -552,7 +552,7 @@ function createInput(ctx: GameContext) {
     1: 'crouch',
     2: 'reload',
     3: 'interact',
-    // 左肩键
+    // Left shoulder
     4: 'launcher',
     5: 'melee',
     6: 'ads',
@@ -560,12 +560,12 @@ function createInput(ctx: GameContext) {
     9: 'pause',
     10: 'sprint',
     11: 'melee',
-    // 十字键上
+    // D-pad up
     12: 'emp',
-    // 十字键左
+    // D-pad left
     14: 'firemode',
   };
-  // 有手柄 API 才轮询；原代码把条件写反了，有 API 的浏览器反而读不到手柄
+  // Poll gamepads only when the API exists; the old guard was inverted so browsers with the API never read pads
   let gamepadSupported =
       typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function',
     padMoveX = 0,

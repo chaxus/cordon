@@ -13,7 +13,7 @@ describe('telegraph cone material', () => {
     expect(mat.name).toBe('telegraph-cone');
     expect(mat.uniforms['uGain']?.value).toBe(0.7);
     expect(mat.uniforms['uColor']?.value.r).toBeCloseTo(0.2, 5);
-    // 渲染器靠这个标记画预警锥；每个敌人用的是克隆，标记要跟着复制
+    // Renderer draws the telegraph cone from this marker; enemies clone materials, so the marker must copy too.
     expect(mat.userData['gpuSpec']).toBe('telegraph');
     expect(mat.clone().userData['gpuSpec']).toBe('telegraph');
     mat.dispose();

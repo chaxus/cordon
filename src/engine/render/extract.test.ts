@@ -99,7 +99,7 @@ describe('extractScene', () => {
     });
     const list = extractScene([mesh({ material }), rain], createResourceTable());
     expect(list.draws.map((d) => d.custom?.spec.key)).toEqual(['lamps', 'rain']);
-    // uniform 在提取时按规格布局复制出来（lamps 只有 uTime，在第 0 个 float）
+    // Uniforms copied to spec layout at extract time (lamps: only uTime at float 0)
     expect(list.draws[0]!.custom!.uniformData[0]).toBe(3);
     uniforms.uTime.value = 5;
     expect(list.draws[0]!.custom!.uniformData[0]).toBe(3);

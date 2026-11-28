@@ -1,7 +1,7 @@
 
 @group(0) @binding(1) var tH: texture_2d<f32>;
 @group(0) @binding(2) var sH: sampler;
-// GLSL 版在无 mip 纹理上采样即取 level 0；用 SampleLevel 免去统一控制流约束
+// GLSL samples no-mip textures at level 0; SampleLevel avoids unified control-flow constraints
 fn H(uv: vec2f) -> f32 { let t = textureSampleLevel(tH, sH, uv, 0.0); return t.r + t.g / 255.0; }
 @fragment fn fs_main(@builtin(position) fragCoord: vec4f) -> @location(0) vec4f {
   let vUv = fragCoord.xy * U.uTexel;

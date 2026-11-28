@@ -49,7 +49,7 @@ const BAKE_PRELUDE = preludeWgsl;
 /** Bake epilogue: fs_main returning three MRT outputs. */
 const BAKE_EPILOGUE = epilogueWgsl;
 
-/** N3：paint / hazard 共用的涂层老化片段，依赖局部变量 chip / stain / run / shade / baseR。 */
+/** N3: shared coating aging snippet for paint / hazard; uses locals chip / stain / run / shade / baseR. */
 const BAKE_N3 = n3Wgsl;
 
 /** Per-surface surf(uv) bodies. */
@@ -83,10 +83,10 @@ const BAKE_SURF: Readonly<Record<string, string>> = {
   water: waterWgsl,
 };
 
-/** 可烘焙的 27 种表面名，顺序同 showcase.ts。 */
+/** 27 bakeable surface names, same order as showcase.ts. */
 export const BAKE_SURFACES: readonly string[] = Object.freeze(Object.keys(BAKE_SURF));
 
-/** 生成某个表面的完整 WGSL 烘焙模块（vs_main + fs_main，3 个 MRT 输出）；未知表面抛错。 */
+/** Full WGSL bake module for a surface (vs_main + fs_main, 3 MRT outputs); unknown surface throws. */
 export const bakeSurfaceShader = (surface: string): string => {
   if (!Object.hasOwn(BAKE_SURF, surface)) {
     throw new Error(`[bake] unknown surface "${surface}"`);
@@ -94,10 +94,10 @@ export const bakeSurfaceShader = (surface: string): string => {
   return BAKE_VS + BAKE_PRELUDE + BAKE_SURF[surface] + BAKE_EPILOGUE;
 };
 
-// 法线与拷贝 pass 共用的绑定：
-// binding 0 统一缓冲 16 字节：offset 0 uK(vec2f)，8 uTexel(f32)，12 uSq(f32)；
-// binding 1 源纹理；binding 2 采样器，须为 nearest + repeat（对应 GL 暂存目标的 NearestFilter / RepeatWrapping）。
-// 两个 pass 都靠 uTexel 由 fragCoord 求 vUv，拷贝 pass 也必须填 uTexel = 1 / size。
+// Shared bindings for normal and copy passes:
+// binding 0 uniform buffer 16 bytes: offset 0 uK(vec2f), 8 uTexel(f32), 12 uSq(f32);
+// binding 1 source texture; binding 2 sampler must be nearest + repeat (GL scratch NearestFilter / RepeatWrapping).
+// Both passes derive vUv from fragCoord via uTexel; copy pass must set uTexel = 1 / size.
 const BLIT_HEADER = blitHeaderWgsl;
 
 /** Packed-height Sobel → tangent-space normal. */

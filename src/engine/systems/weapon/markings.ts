@@ -1,8 +1,8 @@
 /**
- * 枪身上的刻字（激光蚀刻）：一张运行时画出来的贴图图集，加一组贴在枪身表面的小方片。
+ * Carvings on the gun (laser etching): Directed by a poster at the time of operation, with a small set of diamonds attached to the gun ' s surface.
  *
- * 图集按标签自动排（一排排往下放，放不下换行）；每个标签先画一层暗边（刻痕的阴影），再画浅灰的字，
- * 最后用几百道细划痕把字磨旧一点。贴片的位置表在 rifle-model.ts（RIFLE_MARKINGS）。
+ * Atlas is automatically lined by labels (a row of rows of rows and lines of rows of rows); each label starts with a dark side (striped shadow), followed by a grey word.
+ * In the end, the words were worn a little bit with hundreds of scratches. The location table of the sticker is in rifle-model.ts (RIFLE MARKINGS).
  */
 import {
   BufferGeometry,
@@ -15,26 +15,26 @@ import {
   SRGBColorSpace,
 } from '../../three/binds';
 
-/** 贴片：[标签，x, y, 往前的距离 u, 高，面]，面 'L' / 'R' 朝 ∓x，'T' 朝上。 */
+/** Paste: [label, x, y, forward distance u, high, face], face 'L' 58. / 'R' towards  Measures, 'T' up. */
 export type Marking = readonly [string, number, number, number, number, 'L' | 'R' | 'T'];
 
 type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
-/** 一个标签：格子高度、量宽度的函数（返回像素宽）、画法。 */
+/** A label: functions of grid height, width (returning pixel width), painting. */
 type Label = { h: number; measure: (g: CanvasRenderingContext2D) => number; draw: Draw };
 
 const ETCH = 'rgba(206, 210, 206, 0.95)';
 const ETCH_RED = 'rgba(232, 86, 52, 0.96)';
 const ETCH_SHADOW = 'rgba(0, 0, 0, 0.5)';
-// 都用系统自带的字体，画图集时不用等网络字体加载
+// Use all the fonts on the system and do not wait for web fonts to be loaded
 const DISPLAY = '"Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif';
 const LABEL = '"DIN Alternate", "Helvetica Neue", Arial, sans-serif';
 const MONO = '"SF Mono", Menlo, Consolas, monospace';
-/** 刻痕阴影往右下错开的距离，按字号的比例算。 */
+/** The distance staggered from the shadow to the right is measured by the proportion of the word. */
 const DEPTH = 0.035;
-/** 格子两边留的空白（像素）。 */
+/** Blank (pixels) on both sides of the grid. */
 const MARGIN = 10;
 
-/** 一行字：格子宽度按字量出来；先错开画暗边，再画字。 */
+/** One line of words: the width of the grid is measured by word; the painting is staggered to the dark side and then the writing. */
 const text = (s: string, size: number, font: string, color = ETCH, weight = 'normal'): Label => {
   const f = `${weight} ${size}px ${font}`;
   return {
@@ -56,7 +56,7 @@ const text = (s: string, size: number, font: string, color = ETCH, weight = 'nor
   };
 };
 
-/** 几行小字（警示语），左对齐，宽度取最长一行。 */
+/** A few lines of small words (alert), left alignment, with a maximum width. */
 const lines = (rows: readonly string[], size: number): Label => {
   const f = `${size}px ${LABEL}`,
     step = size * 1.35;
@@ -82,7 +82,7 @@ const lines = (rows: readonly string[], size: number): Label => {
   };
 };
 
-/** 厂标：三道斜杠组成的箭头，套在一个圆角方框里。 */
+/** Plant indicator: An arrow consisting of three slashes, placed in a rounded box. */
 const emblem = (s: number): Label => ({
   h: s,
   measure: () => s,
@@ -111,7 +111,7 @@ const emblem = (s: number): Label => ({
   },
 });
 
-/** 所有标签。字号按贴片在枪上的高度挑：大字 90 上下，小字 24–36。 */
+/** All labels. The font Estimate by the height upheld on the gun: 90 upper and lower, 24 to 36. */
 const LABELS: Record<string, Label> = {
   model: text('TR-4', 90, DISPLAY, ETCH, 'bold'),
   maker: text('LINESMAN ARMS · K-LINE', 34, LABEL, ETCH, '500'),
@@ -132,12 +132,12 @@ const LABELS: Record<string, Label> = {
 };
 
 const ATLAS_W = 1024;
-/** 标签之间的间距：贴片在屏幕上很小、会用到低级 mipmap，间距要够大才不互相渗色。 */
+/** Spacing between labels: The stickers are small on the screen, they are used to lower mipmap, and long enough not to see each other. */
 const PAD = 16;
 
 type Rect = readonly [number, number, number, number];
 
-/** 一排排往下摆：放不下就换一排，排高取这一排最高的标签。返回每个标签的格子和图集高度（2 的幂）。 */
+/** Lines are down: one row is changed and the top row label is up. Returns the grid and image height of each label (2 thorium). */
 const pack = (g: CanvasRenderingContext2D): { rects: Record<string, Rect>; height: number } => {
   const rects: Record<string, Rect> = {};
   let x = PAD,
@@ -157,7 +157,7 @@ const pack = (g: CanvasRenderingContext2D): { rects: Record<string, Rect>; heigh
   return { rects, height: 2 ** Math.ceil(Math.log2(y + rowH + PAD)) };
 };
 
-/** 可复现的伪随机（mulberry32）。 */
+/** Recoverable pseudo-random (mulberry32). */
 const prng = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -181,7 +181,7 @@ const atlas = (): { tex: CanvasTexture; rects: Record<string, Rect>; height: num
     label.draw(g, w, h);
     g.restore();
   }
-  // 磨旧：细划痕把字擦掉一点（擦的是透明度，露出底下的枪身）
+  // Scratch the word off.
   const rand = prng(4217);
   g.globalCompositeOperation = 'destination-out';
   g.lineCap = 'round';
@@ -205,14 +205,14 @@ const atlas = (): { tex: CanvasTexture; rects: Record<string, Rect>; height: num
   return { tex, rects, height };
 };
 
-/** 面的三个方向：法线、贴片的"宽"方向、"高"方向（宽 × 高 = 法线，正面朝外）。 */
+/** Three directions on the face: the line, the "wide" direction of the sticker, the "high" direction (wide x high = the line of law, facing the outside). */
 const FACES = {
   L: { n: [-1, 0, 0], w: [0, 0, 1], h: [0, 1, 0] },
   R: { n: [1, 0, 0], w: [0, 0, -1], h: [0, 1, 0] },
   T: { n: [0, 1, 0], w: [1, 0, 0], h: [0, 0, -1] },
 } as const;
 
-/** 所有刻字贴片合成一个网格（透明、不写深度、略往前偏移免得和枪身打架）。 */
+/** All ciphers are synthesized into a grid (transparent, unwritten depth, slightly moving forward without fighting with a gun). */
 export function buildMarkings(markings: readonly Marking[]): Mesh {
   const pos: number[] = [],
     uv: number[] = [],

@@ -1,10 +1,10 @@
 /**
- * 一局里挑战要用、别处没有统计的情况：开了几枪（其中几枪是全自动）、击杀、近战击杀（近战打中并打死）、捡了几次、
- * 有没有 5 s 内连杀 3 只鸥机。game.ts 每次 resetRun 时清零，撤离时取快照给 challenges.ts。
+ * Per-run facts for challenges that are not tracked elsewhere: shots (incl. full-auto), kills, melee kills
+ * (melee hit that killed), pickups, and whether three spotters died within 5 s. game.ts resets each run; snapshot at extract for challenges.ts.
  */
 import { GameEvents } from '../core/events';
 
-/** 几秒内连杀几只鸥机算一次。 */
+/** Spotter kills within this many seconds count toward the triple. */
 const SPOTTER_WINDOW_SEC = 5,
   SPOTTER_COUNT = 3;
 
@@ -19,9 +19,9 @@ export type RunFactCounts = {
 
 export const createRunFacts = (
   events: { on(event: string, fn: (payload?: unknown) => void): void },
-  /** 这一局的时间，秒；只在游戏进行中走。 */
+  /** Run time in seconds; advances only while playing. */
   now: () => number,
-  /** 当前射击模式。 */
+  /** Current fire mode. */
   fireMode: () => string | undefined,
 ) => {
   let counts: RunFactCounts = {
@@ -40,7 +40,7 @@ export const createRunFacts = (
       autoShots: counts.autoShots + (fireMode() === 'semi' ? 0 : 1),
     };
   });
-  // 近战击杀：近战打中且打死（combat.playerMelee 发的 PlayerHitEnemy 带 melee）
+  // Melee kill: melee hit that killed (PlayerHitEnemy with melee from combat.playerMelee)
   events.on(GameEvents.PlayerHitEnemy, (payload): void => {
     const hit = payload as { melee?: boolean; killed?: boolean } | undefined;
     if (hit?.melee && hit.killed) counts = { ...counts, meleeKills: counts.meleeKills + 1 };

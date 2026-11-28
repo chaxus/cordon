@@ -38,7 +38,7 @@ describe('particle store', () => {
       const before = s.f.vy[0]!;
       s.step(1 / 240, still, t);
       expect(s.f.py[0]).toBeGreaterThanOrEqual(0);
-      // 每次落地（速度由负转正）开始量这一跳的最高点，到下一次开始往下掉时记下
+      // The highest point of this jump at each landing (with a positive negative velocity) starts at the next drop. Down
       if (before < 0 && s.f.vy[0]! > 0) peak = 0;
       peak = Math.max(peak, s.f.py[0]!);
       if (before > 0 && s.f.vy[0]! <= 0) peaks.push(peak);
@@ -83,9 +83,9 @@ describe('particle store', () => {
     const [r1, g1] = emberColor(s.temperature(0), 2_000);
     expect(r1).toBeLessThan(r0);
     expect(g1 / r1).toBeLessThan(g0 / r0);
-    // 900 K 的红光只剩 2,000 K 的百万分之一左右
+    // 900 K's red light is about one in a million of 2,000 K's.
     expect(emberColor(900, 2_000)[0]).toBeLessThan(1e-5);
-    // 6,500 K 接近白
+    // 6,500 K approaches white
     const [rw, , bw] = emberColor(6_500, 6_500);
     expect(bw / rw).toBeGreaterThan(0.8);
   });
@@ -93,7 +93,7 @@ describe('particle store', () => {
   it('draws a one-frame flash at least once even when the frame is longer than its life', () => {
     const s = new ParticleStore(4);
     s.spawn(0, 0, 0, 1 / 60, 0.1);
-    // 30 帧每秒：一步就超过寿命，但这一帧还要画它
+    // 30 frames per second: one step beyond life, but this frame has to be painted.
     s.step(1 / 30, still, 0);
     expect(s.count).toBe(1);
     s.step(1 / 30, still, 0);

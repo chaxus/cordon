@@ -1,7 +1,7 @@
 /**
- * 场景图绘制用的 WGSL：静态 / 实例化 / 蒙皮三种顶点入口共用一套 three r180 MeshStandardMaterial 光照（GGX），
- * 带贴图（map / normalMap / ORM）与 WebGL 版 materials/decals.ts applyDecalPatch 的移植（三平面、着色、湿润、宏观变化）。
- * 布局与 scene-draw.ts 的 FRAME / OBJ 写入一一对应，改一边必须改另一边。
+ * Scene WGSL: static / instanced / skinned vertex entry points share one three r180 MeshStandardMaterial lighting (GGX),
+ * with maps (map / normalMap / ORM) and a port of WebGL materials/decals.ts applyDecalPatch (triplanar, tint, wet, macro variation).
+ * Layout matches scene-draw.ts FRAME / OBJ writes one-to-one — change both sides together.
  */
 
 import commonWgsl from './wgsl/scene/common.wgsl?raw';
@@ -14,13 +14,13 @@ import shadowWgsl from './wgsl/scene/shadow.wgsl?raw';
 const COMMON = `\n${commonWgsl}`;
 
 /**
- * 共享光照：帧绑定（第 0 组）、单个物体只读存储（第 1 组，供自定义材质 dynamic offset 使用）、three r180 物理 BRDF、IBL 采样、PCSS 太阳阴影。
- * 自定义材质（海面、湿地面…）使用；不含第 2 组材质绑定。
+ * Shared lighting: frame bindings (group 0), per-object read-only storage (group 1, dynamic offset for custom materials),
+ * three r180 physical BRDF, IBL sampling, PCSS sun shadows. Custom materials (sea, wet ground…) use this; no group-2 material bindings.
  */
 export const SCENE_LIGHTING_WGSL: string = `\n${COMMON}\n${objSingleWgsl}\n${lightingWgsl}`;
 
-/** 场景 PBR 着色器：第 1 组使用单一大 StorageBuffer（array<Obj>），static/skinned 通过 instance_index 索引。 */
+/** Scene PBR shader: group 1 uses one large StorageBuffer (array<Obj>); static/skinned index via instance_index. */
 export const SCENE_DRAW_SHADER: string = `\n${COMMON}\n${objStorageWgsl}\n${lightingWgsl}\n${drawWgsl}`;
 
-/** 阴影着色器：第 1 组使用单一大 StorageBuffer（array<Obj>）。 */
+/** Shadow shader: group 1 uses one large StorageBuffer (array<Obj>). */
 export const SCENE_SHADOW_SHADER: string = `\n${COMMON}\n${objStorageWgsl}\n${shadowWgsl}`;

@@ -15,17 +15,17 @@ export { OFFICE_LEVEL } from './office';
 export { RAILYARD_LEVEL } from './railyard';
 export type { LevelDef, LevelMissionDef, LevelRelayDef, LevelSpawnDef } from './types';
 
-/** 起始地图：货运站；之后是办公区，港口（Berth 4）放在最后。 */
+/** Starting map: Freight Station; then the office area, and the port (Berth 4) at the end. */
 export const DEFAULT_LEVEL_ID = 'railyard';
 
-/** 顺序就是设置里地图的顺序，也是故事的顺序。 */
+/** The order is the order of the maps in the setting, and it is also the order of the story. */
 export const LEVEL_DEFS: Readonly<Record<string, LevelDef>> = {
   railyard: RAILYARD_LEVEL,
   office: OFFICE_LEVEL,
   berth4: BERTH4_LEVEL,
 };
 
-/** 设置里选的地图存在这里（localStorage）；URL 上的 `?level=` 优先。boot.ts 在启动时读它。 */
+/** The map selected in settings is stored here (localStorage); `?level=` on the URL takes precedence. boot.ts Read it on boot. */
 export const LEVEL_STORAGE_KEY = 'cordon.level';
 
 export const listLevelIds = (): string[] => Object.keys(LEVEL_DEFS);

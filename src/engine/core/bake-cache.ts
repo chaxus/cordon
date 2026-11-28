@@ -1,21 +1,23 @@
 /**
- * 程序化结果的持久缓存（IndexedDB）：高度图、法线图这类每次启动都一样的计算，第二次进入直接取。
+ * Persistent cache (IndexedDB) for procedural bake results: heightmaps, normal maps, and other
+ * work that is identical every launch—second visit reads straight from storage.
  *
- * 用法：启动早期 `await loadBakeCache()` 把已存的结果读进内存；生成处同步调用 `cached(key, compute)`；
- * 进入游戏后 `pruneBakeCache()` 删掉这次没用到的旧结果。
+ * Usage: early in boot `await loadBakeCache()` loads stored results into memory; generators call
+ * `cached(key, compute)` synchronously; after entering the game `pruneBakeCache()` drops unused stale keys.
  *
- * 失效靠 key：key 里带生成函数所在模块的 `import.meta.url`。生产构建里它是带内容哈希的分包地址，
- * 代码一改哈希就变；开发模式的地址不带哈希，`cached` 直接计算、不读不写，免得缓存住正在改的代码。
- * IndexedDB 打不开（隐私模式、被禁用、超时）时同样退化成每次计算，不影响启动。
+ * Invalidation is keyed: keys embed the generator module's `import.meta.url`. In production builds that
+ * URL is a content-hashed chunk path—code changes change the hash. Dev URLs have no hash, so `cached`
+ * computes only and skips read/write to avoid caching in-progress edits.
+ * If IndexedDB is unavailable (private mode, disabled, timeout), behavior degrades to compute every time without slowing boot.
  */
 
 import { log } from './log';
 
 const DB_NAME = 'cordon-bake';
 const STORE = 'results';
-/** 打开数据库的最长等待：超过就当没有缓存，不拖慢启动。 */
+/** Max wait to open the DB; beyond this, treat as no cache so boot is not delayed. */
 const OPEN_TIMEOUT_MS = 300;
-/** 生产构建的分包名：name-<8 位内容哈希>.js（Vite 默认），后面可以接查询串或 key 的 `|名字`。 */
+/** Production chunk name: name-<8-char content hash>.js (Vite default); query string or key `|name` may follow. */
 const HASHED_MODULE = /-[\w-]{8}\.js(?:[?#|]|$)/;
 
 let db: IDBDatabase | null = null;
@@ -45,7 +47,7 @@ const openDb = (): Promise<IDBDatabase | null> =>
     req.onsuccess = () => {
       clearTimeout(timer);
       const opened = req.result;
-      // 超时后才打开的连接已经没人用：关掉，免得挡住别的标签页升级数据库
+      // Connection opened after timeout is unused: close it so other tabs can upgrade the DB.
       if (timedOut) {
         opened.close();
         return;
@@ -60,7 +62,7 @@ const openDb = (): Promise<IDBDatabase | null> =>
     };
   });
 
-/** 读出已存的全部结果（启动早期调用一次）。 */
+/** Read all stored results (call once early in boot). */
 export const loadBakeCache = async (): Promise<void> => {
   db = await openDb();
   if (!db) return;
@@ -76,12 +78,13 @@ export const loadBakeCache = async (): Promise<void> => {
   }
 };
 
-/** key 能不能缓存：必须带生产构建的模块地址（见文件头）。 */
+/** Whether a key can be cached: must include a production module URL (see file header). */
 const cacheable = (key: string): boolean => db !== null && HASHED_MODULE.test(key);
 
 /**
- * 有就取，没有就算并异步存下。`compute` 的结果要能被结构化克隆（TypedArray、普通对象）。
- * key 用 `${import.meta.url}|名字 | 参数`，import.meta.url 取生成函数所在的模块。
+ * Return cached value or compute and store asynchronously. `compute` must return a structured-cloneable
+ * result (TypedArray, plain objects).
+ * Key format: `${import.meta.url}|name | params`; import.meta.url is the module that owns the generator.
  */
 export const cached = <T>(key: string, compute: () => T): T => {
   if (!cacheable(key)) return compute();
@@ -96,7 +99,7 @@ export const cached = <T>(key: string, compute: () => T): T => {
   try {
     const tx = db!.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(value, key);
-    // 写失败（包括配额用满）事务都会 abort：只在这里报一次
+    // Writes that fail (including quota) abort the transaction: log once here.
     tx.onabort = () => log.warn('[bake] cache write failed', tx.error);
   } catch (error: unknown) {
     log.warn('[bake] cache write failed', error);
@@ -104,7 +107,7 @@ export const cached = <T>(key: string, compute: () => T): T => {
   return value;
 };
 
-/** 删掉旧版本分包留下的过期结果（保留同一版本下其他地图的缓存），并释放启动期间暂存的内存副本。 */
+/** Drop stale results not used this boot (old chunk URLs) and log hit stats. */
 export const pruneBakeCache = (): void => {
   log.info(`[bake] hits ${stats.hits} misses ${stats.misses}`);
   if (!db) {

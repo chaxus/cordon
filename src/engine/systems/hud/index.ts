@@ -122,9 +122,9 @@ interface HudSettings {
   sens: number;
   invertY: boolean;
   volume: number;
-  /** 无线电台词要不要念出来。 */
+  /** The radio lines should be read. */
   voice: boolean;
-  /** 新的一局要不要抽变异卡（mutations.ts）。 */
+  /** # One new # */
   mutations: boolean;
   fov: number;
 }
@@ -147,9 +147,9 @@ interface MenuRoot {
   events: { emit(event: string, payload?: unknown): void };
 }
 
-/** 当前关卡（启动时由 createHud 设定）：地点、无线电等文案按关卡取。 */
+/** Current level (set at startup by CreateHud): Place, radio, etc. */
 let currentLevelId = DEFAULT_LEVEL_ID;
-/** 关卡有 `<键>.<关卡 id>` 就用它，没有就用不带后缀的键（Berth 4 的文案就写在不带后缀的键上）。 */
+/** The level has a `key'. id id ' , which is used without a suffix (Berth 4 file is written on a suffix). */
 const levelKey = (key: MessageKey): MessageKey => {
   const own = `${key}.${currentLevelId}`;
   return Object.hasOwn(en, own) ? (own as MessageKey) : key;
@@ -370,7 +370,7 @@ function createHud(raw: GameContext) {
     const rawType = (kill && (kill.type || (kill.enemy && kill.enemy.type))) || 'machine',
       nameKey = `ui.enemy.${rawType}`,
       baseType = Object.hasOwn(en, nameKey) ? translate(nameKey as MessageKey) : rawType;
-    // 精英在名字前加"精英"
+    // "elite" before "elite."
     const enemyType = (
       kill?.enemy?.elite
         ? translate('ui.eliteName', { elite: translate('ui.elite'), name: baseType })
@@ -436,7 +436,7 @@ function createHud(raw: GameContext) {
         objectivePanel.classList.add('flash');
       }
     },
-    /** labelKey：换掉进度这一行名字的文案键（终局数核心）；不给就用关卡的默认说法。切语言时按这个键重新翻译。 */
+    /** LabelKey: Replaces the text key for the line name of progress (final number core); defaults to use the level. Press this button to retranslate when you cut the language. */
     setRelays(done: number, total: number, labelKey?: string): void {
       const key = labelKey ?? levelKey('ui.hudRelays');
       if (relaysLabel && relaysLabel.getAttribute('data-i18n-hud') !== key) {
@@ -462,7 +462,7 @@ function createHud(raw: GameContext) {
         readDefined(relaysRow).classList.toggle('all', done >= total && total > 0);
       }
     },
-    /** 撤离倒计时（秒）；null 收起。最后 15 秒变成警示色。 */
+    /** Among other things, I'm not sure if I'm going to be able to do this. Among other things, 15 seconds turned into a warning color. */
     setTimer(seconds: number | null): void {
       const whole = Math.ceil(Math.max(0, seconds ?? 0)),
         text =
@@ -549,7 +549,7 @@ function createHud(raw: GameContext) {
         promptEl.classList.toggle('busy', progressStep > 0);
       }
     },
-    /** 排一句无线电；ifIdle 时只在无线电空着时才说（闲聊不打断、不挤占任务台词），返回说没说。 */
+    /** If Idle says "radio" only when it's empty (challenging without interruption or crowding in on the mission line), then he says "no". */
     radio(text: string, secs: number = 4.5, opts: { ifIdle?: boolean } = {}): boolean {
       if (!text || (opts.ifIdle && (currentRadio || radioQueue.length))) {
         return false;
@@ -776,7 +776,7 @@ function createHud(raw: GameContext) {
       lastDrawn.name = weapon.name ?? null;
       readDefined(weaponNameEl).textContent = weapon.name || '';
     }
-    // 按当前语言取字，切语言后也跟着变
+    // Take the words in the current language and cut the language and change it.
     const loadout = (ctx as { loadout?: { launcher?: boolean; grenades?: number; emps?: number } })
       .loadout;
     const fireModeText =
@@ -1055,7 +1055,7 @@ ${hudRebindHtml()}`,
   <div><dt data-i18n="ui.sprint">${translate('ui.sprint')}</dt><dd data-i18n="ui.touchSprintDd">${translate('ui.touchSprintDd')}</dd></div>
 </dl>`;
 function mTitleMain(root: MenuRoot, title: MenuActions) {
-  /** 每日一局的 UTC 日期（boot 已经校验过）；平时是 null。 */
+  /** The UTC date for one round a day (boot has been verified); normally it is nul. */
   const dailyParam = isDailyDate(root.params.daily) ? root.params.daily : null;
   const uiRoot = document.getElementById('ui'),
     menuSettings = hudLoadSettings(),
@@ -1167,7 +1167,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           ${listLevelIds()
             .map(
               (id) =>
-                // 每日一局的地图由日期决定，这里不能换
+                // The map of a daily game is determined by the date.
                 `<button type="button" data-act="level-pick" data-level="${id}" data-i18n="ui.map.${id}" aria-pressed="${id === currentLevelId}"${dailyParam ? ' disabled' : ''}>${translate(`ui.map.${id}` as MessageKey)}</button>`,
             )
             .join('')}
@@ -1354,7 +1354,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       }
       return translate('ui.enterFs');
     })();
-    // r-button 只把宿主的 aria-label 传给里面的 role=button，aria-labelledby 传不进去
+    // r-button passes the host's a Nauru-label only to the inside role=button, aria-labelledby Go on.
     fullscreenLabel.parentElement?.setAttribute(
       'aria-label',
       `${translate('ui.display')} ${fullscreenLabel.textContent}`,
@@ -1362,7 +1362,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
   };
   document.addEventListener('fullscreenchange', syncFullscreenLabel);
   document.addEventListener('webkitfullscreenchange', syncFullscreenLabel);
-  /** 换地图要重新启动（物理、关卡在启动时建一次）：记下选择，带上 ?level= 重新载入。 */
+  /** Change the map to restart (physical, level-building at start-up): Write down the selection, take ?level= reload. */
   const pickLevel = (id: string): void => {
     if (!id || !listLevelIds().includes(id)) {
       return;
@@ -1370,9 +1370,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     try {
       localStorage.setItem(LEVEL_STORAGE_KEY, id);
     } catch {
-      // 存不了也照样切换，这次靠 URL 参数
+      // Unable to save and switch, this time on URL parameters
     }
-    // 点的是当前地图：只记下选择（URL 上的 ?level= 可能和存的不一样），不重开
+    // Point is the current map: write down the selection only (?level= Clearly different from stored) and not reopen
     if (id === currentLevelId) {
       return;
     }
@@ -1485,7 +1485,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       );
     })();
   };
-  /** 挑战面板：进度、开局装备（解锁了才能装）、24 个挑战的完成情况。每次打开、切语言、换装备时重画。 */
+  /** Challenge panel: progress, start-up equipment (to be unlocked 19. Each time you open, cut, and change your equipment, redraw. */
   function renderChallenges(): void {
     const pane = field('ch-pane');
     if (!pane) {
@@ -1520,7 +1520,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       : [...state.equipped, id];
     saveChallengeState({ ...state, equipped });
     renderChallenges();
-    // 重画会换掉按钮，焦点放回刚按的那个，键盘操作不丢位置
+    // Redraw the button. Focus back on the button. Keyboard operation doesn't lose position.
     menu.querySelector<HTMLElement>(`[data-act="gear"][data-gear="${id}"]`)?.focus();
   }
   function selectTab(tab: string): void {
@@ -1590,14 +1590,14 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
             applyQualityLabel();
             hudSaveSettings(menuSettings);
           } else if (act === 'mutations') {
-            // 下一次部署时生效，这一局不变
+            // Effective at the next deployment and this is the same.
             menuSettings.mutations = !menuSettings.mutations;
             applyQualityLabel();
             hudSaveSettings(menuSettings);
           } else if (act === 'voice') {
             menuSettings.voice = !menuSettings.voice;
             syncSettingsFromDom('voice');
-            // 开关的显示由 applyQualityLabel 里的 syncToggle 一起刷新
+            // The display of the switch was refreshed by syncToggle from applyQualityLabel
             applyQualityLabel();
             hudSaveSettings(menuSettings);
           } else if (act === 'a11y-contrast') {
@@ -1620,7 +1620,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
             } else if (act === 'locale-zh') {
               setLocale('zh');
             } else if (act === 'daily') {
-              // 进出每日一局都重新加载：种子、地图在启动时就定了
+              // Every day, every round in and out institute is reloaded: seeds, maps are set at startup.
               const url = new URL(location.href);
               for (const key of ['seed', 'level', ...DAILY_STRIPPED]) {
                 url.searchParams.delete(key);
@@ -1680,7 +1680,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     },
     true,
   );
-  // r-button 在 keydown 时就触发点击，且不看自动重复：按住 Space / Enter 时只认第一下，免得死亡后焦点落到"重试"上被立刻按下
+  // r-button triggers a click while keydown and does not look at automatic repetition: hold on to Space / Enter 55.
   menu.addEventListener(
     'keydown',
     (event: KeyboardEvent): void => {
@@ -1759,7 +1759,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           })();
         }
       },
-      /** 开场卡片和结算页显示这一局的变异卡；空串表示没有。 */
+      /** Opening Lessons Cards and Clearing Pages for this game; empty string indicates none. */
       setMutations(names: string): void {
         const el = field('loc-mut');
         if (el) {
@@ -1809,7 +1809,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
         retries: number;
         rating: string | undefined;
         take?: string;
-        /** 这张图、这个压力档位的最好成绩；newTime / newTier 表示这一局刷新了它。 */
+        /** This map, the best score of the propressure Infrastructure; newTime/newTier means the game is updated. */
         best?: {
           kicker: string;
           time: number;
@@ -1819,11 +1819,11 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           score: number;
           newScore: boolean;
         };
-        /** 这一局的得分、变异倍率和卡名。 */
+        /** Scores, numbers and card names for this game. */
         score?: { score: number; multiplier: number; cards: string };
-        /** 这一局新完成的挑战、新解锁的装备。 */
+        /** Newly completed challenges, new unlocked equipment. */
         challenges?: { done: readonly string[]; unlocked: readonly string[] };
-        /** 四项分档的字母（grading.ts）。 */
+        /** Four tranches of letters. */
         grades?: { time: string; stealth: string; accuracy: string; damage: string };
       }): void {
         const chEl = field('ch-new');

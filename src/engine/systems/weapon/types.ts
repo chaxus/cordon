@@ -59,9 +59,9 @@ export interface WeaponPlayer {
   vel: Vector3;
   pos: Vector3;
   eye?: Vector3 | undefined;
-  /** 视线方向（单位向量，含俯仰）；探照机看准星罩没罩住它。 */
+  /** The direction of the sight (unit vector, including overturning); Spatterddrone does not cover it. */
   forward?: Vector3;
-  /** 水平朝向（弧度，sin/cos 给出 x/z）；扑击机挑射击位时避开玩家正对的扇区。 */
+  /** Horizontally (radians, sin/cos gives x/z); Lurcher drone avoids the sector that the player is right on. */
   yaw?: number;
   addRecoil?(pitch: number, yaw: number): void;
   addShake?(amount: number): void;
@@ -211,11 +211,11 @@ export interface EnemyHost {
     type?: string;
     mode?: string;
     lurcherPhase?: string;
-    /** 只有扑击机有（它开火的位置）。 */
+    /** It's only Lucer Drone. */
     firePos?: Vector3;
   }[];
   provoke(enemy: object): void;
-  /** 报点：radius 米内 type 种、在巡逻或搜的敌人去 target 查看，同一个 again 秒内只报一次（enemies/perception.ts 的 report）。 */
+  /** Poster: Radius Mine type, enemy on patrol or in search, goes to target, Provision only once in the same morning seconds (report for enemies/perption.ts). */
   report(enemy: object, radius: number, target: Vector3, type: string, again: number): void;
   releaseToken(enemy: object): void;
   requestToken(enemy: object): boolean;
@@ -242,7 +242,7 @@ export interface SpawnOpts {
   patrolRadius?: number;
   patrolLine?: Vector3[] | null;
 }
-/** 扑击机一只脚：现在的位置、这一步从哪抬起、落到哪（enemies/lurcher-gait.ts），死后滑开的速度。 */
+/** Lurcher Drone is one foot: where it is, where it is carried, where it falls (enemies/lurcher-gait.ts), the speed of the slip of death. */
 export interface FootPose {
   p: Vector3;
   from: Vector3;
@@ -252,9 +252,9 @@ export interface FootPose {
 export interface SpotterState {
   id: number;
   type: string;
-  /** 精英词缀（systems/elites.ts）；普通的是 null。 */
+  /** Eliteaffix (systems/lites.ts); normal is nud. */
   elite: EliteAffix | null;
-  /** 移动速度倍数（词缀"迅捷"）。 */
+  /** Move speed multiple (affix "quick"). */
   speedMul: number;
   pos: Vector3;
   alive: boolean;
@@ -290,7 +290,7 @@ export interface SpotterState {
   ceilT: number;
   flipT: number;
   avoid: Vector3;
-  /** 9c：离下次报点几秒、被准星罩住多久、离下次能闪几秒、这一闪还剩几秒和闪的偏移、躲在绕飞圆的哪个角度（null 不躲）、离下次找躲处几秒。 */
+  /** 9c spotter tactics timers: report, crosshair exposure, dodge, hide angle (null = not hiding), lookout check. */
   reportT: number;
   aimedT: number;
   dodgeCd: number;
@@ -311,7 +311,7 @@ export interface SpotterState {
   spin: number;
   lostRotor: number;
   gy: number;
-  /** 云台（探照灯、枪）的俯仰角。 */
+  /** Top angle of clouds (lights, guns). */
   gimbalPitch: number;
   loop: AudioHandle | null;
   sweep: number;
@@ -328,11 +328,11 @@ export interface SpotterState {
 export interface LurcherState {
   id: number;
   type: string;
-  /** 被 EMP 定住还剩多久，秒；定住时整个不动。 */
+  /** How long is it left to be held by EMP, seconds; hold on to the rest of the Matter. */
   stunT: number;
-  /** 精英词缀（systems/elites.ts）；普通的是 null。 */
+  /** Eliteaffix (systems/ites.ts); normal is nul. */
   elite: EliteAffix | null;
-  /** 移动速度倍数（词缀"迅捷"）。 */
+  /** Move speed multiple (affix "quick"). */
   speedMul: number;
   pos: Vector3;
   alive: boolean;
@@ -366,13 +366,13 @@ export interface LurcherState {
   lurcherPhase: string;
   esT: number;
   cool: number;
-  /** 9b：最近挨的伤害（按 lurcher-tactics 的 BREAK.window 衰减）、离下一次能躲还有几秒。 */
+  /** 9b: recent damage accumulator (decays over lurcher-tactics BREAK.window). */
   hurt: number;
   breakCd: number;
-  /** 9b：看丢以后还要搜几个点、按哪个"最后知道的位置"数的。 */
+  /** 9b: The number of points to be searched after losing them, by which "last known position". */
   searchLeft: number;
   searchAt: Vector3;
-  /** 9b：看得见玩家却拿不到名额等了多久（s）。 */
+  /** 9b: How long has it taken to see a player without a place (s)? */
   tokenWaitT: number;
   shots: number;
   bursts: number;
@@ -384,7 +384,7 @@ export interface LurcherState {
   waitT: number;
   moveT: number;
   stuckT: number;
-  /** 步态的相位时钟和哪几条腿在摆（enemies/lurcher-gait.ts）。 */
+  /** Step-by-step clocks and legs (enemies/lurcher-gait.ts). */
   gait: GaitState;
   sY: Spring1;
   sP: Spring1;

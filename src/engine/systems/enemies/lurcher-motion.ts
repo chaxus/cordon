@@ -1,49 +1,49 @@
 /**
- * 扑击机的运动（敌人 AI 9d-2）：把决策层（lurcher-brain.ts）给的朝向、速度上限变成这一帧实际怎么转、怎么走，
- * 再处理同伴之间、和玩家之间互相推开，前方有东西挡就停下转开，走到不能走的地方就贴边滑，卡久了告诉决策层；
- * 最后让炮塔和头转向要瞄、要看的地方（炮塔对准了才能开火，所以这也是行为的一部分）。
- * 数值沿用既有数值（MOTION 里写明），它们决定扑击机的手感和难度。
+ * Lurcher's movement (enemy AI 9d-2): how and how to turn the lurcer-brain.ts Exceptional speed limit into this frame.
+ * (b) To move away from the other side, and tell the decision-making level 1,200 times;
+ * Wider turn of the turret and head to the point of sight (the turret is aimed to fire, so it is part of the act).
+ * The values follow the existing values (as specified in MOTION), which determine the touch and difficulty of lurcher.
  */
 import type { Vector3 } from '../../three/binds';
 import type { LurcherState } from '../weapon/types';
 import { LURCHER, type LurcherIntent, type LurcherStats } from './lurcher-brain';
 import { LURCHER_DIMS } from '../weapon/enemy-models';
 
-/** 运动参数（决定手感与难度）。 */
+/** Motion parameters (determination Expenses and difficulty).*/
 export const MOTION = {
-  /** 转向：朝向误差乘 gain 得到想要的角速度，最多 LURCHER.turnRate，扑出去时再乘 lungeTurn；角速度按 smooth 每秒追上去。 */
+  /** Turn: Go to error and get the desired angle speed, up to LURCHER. turnRate, and jump out with the lungeTurn; the angle speed is smooth per second.*/
   yawGain: 6,
   yawSmooth: 10,
   lungeTurn: 2,
-  /** 减速比加速快多少倍。 */
+  /** How much faster is the slowdown?*/
   brake: 1.4,
-  /** 同伴之间：小于 apart 米就推开，推力 strength；和玩家小于 personal 米推开（扑出去时不推）；推力每秒衰减 decay。 */
+  /** Among peers: less than apart of rice pushes, pushes thrust; and players pushes less than personal milligrams (without pushing); push declines per second decay.*/
   apart: 1.7,
   apartStrength: 2.2,
   personal: 1.25,
   personalStrength: 3,
   pushGain: 6,
   pushDecay: 5,
-  /** 前方探测：每 every 秒一次，从离地 height 米往前打 reach + 速度 × perSpeed 米；速度低于 slow 不探。 */
+  /** Forward detection: every every second from the Earth's height-milion, ahead of reach + speed x per NAPed; below slow.*/
   feel: { every: 0.12, height: 0.55, reach: 0.75, perSpeed: 0.12, slow: 0.3 },
-  /** 挡住了：速度乘 keep，往一边转（每秒 turn 弧度），卡住超过 stuck 秒告诉决策层。扑出去的最后 lungeStop 秒才会被挡住。 */
+  /** Blocked: Speed times keep, turn one side (turn radians per second), jams more than stuck to the decision-making level. The last apologize stop will be blocked.*/
   blockedKeep: 0.6,
   blockedTurn: 4,
   stuck: 0.5,
   lungeStop: 0.3,
-  /** 贴地：高度每秒按 follow 追地面。 */
+  /** Paste: The height follows the ground by following the follow.*/
   groundFollow: 12,
   crouchFollow: 12,
-  /** 炮塔：水平每秒最多转 turretRate 弧度，俯仰按 turretPitchFollow 追；炮塔比机身高 turretHeight，瞄玩家离地 aimHeight。 */
+  /** Artillery turret rad: horizontally maximum truretrate per second, trarretPitchFollow; turret 127.*/
   turretRate: 4.5,
   turretPitchFollow: 10,
   turretPitch: [-0.9, 0.35] as const,
   turretHeight: 0.25,
   aimHeight: 1,
-  /** 没目标时炮塔来回扫：速度 scanRate、幅度 scanReach。 */
+  /** Gun turrets sweep back and forth when no target: speed scanRate, range s Broad Reach.*/
   scanRate: 0.5,
   scanReach: 1.1,
-  /** 头：左右最多 headYaw，俯仰范围 headPitch，按 headFollow 追；看的点离地 lookHeight，头比机身高 headHeight。 */
+  /** Head: Most around headYaw, headPitch down, press headFollow; look Height, head Height higher than the fuselage.*/
   headYaw: 1.2,
   headPitch: [-0.6, 0.5] as const,
   headFollow: 7,
@@ -51,18 +51,18 @@ export const MOTION = {
   headHeight: 0.2,
 } as const;
 
-/** 运动要的外部世界。 */
+/** Sport for the outside world.*/
 export interface MotionWorld {
   player: () => { pos: Vector3 } | null;
-  /** 场上的敌人（推开同伴）。 */
+  /** The enemy on the field.*/
   others: () => readonly { type?: string; active?: boolean; pos: Vector3 }[];
   isWalkable: (x: number, z: number) => boolean;
-  /** 从 origin 沿 dir 打 length 米，碰到东西返回真。 */
+  /** From the origin along the dir to the length rice, touch something back true.*/
   hits: (ox: number, oy: number, oz: number, dx: number, dz: number, length: number) => boolean;
   groundHeight: (x: number, z: number, hint: number) => number;
-  /** 游戏时间（s），头没目标时轻轻晃。 */
+  /** Game time (s), softly when the head is untargeted.*/
   time: () => number;
-  /** 卡住了。 */
+  /** It's stuck.*/
   stuck: () => void;
 }
 
@@ -78,9 +78,9 @@ export const createLurcherMotion = (
   world: MotionWorld,
   stats: Pick<LurcherStats, 'turnRate' | 'accel'> = LURCHER,
 ) => {
-  /** 转向、加减速。 */
+  /** Turn and slow down Reiterating 104*/
   const steer = (dt: number, lunging: boolean) => {
-    // 先按平时的上限截，扑出去时再整体翻倍（不是把上限翻倍：小角度的修正也要快一倍）
+    // First hit the normal ceiling, then double it as a whole (not double it): We'll double the minor angle.
     const wantRate =
       clamp(angleDelta(l.wantYaw, l.yaw) * MOTION.yawGain, -stats.turnRate, stats.turnRate) *
       (lunging ? MOTION.lungeTurn : 1);
@@ -91,11 +91,11 @@ export const createLurcherMotion = (
     const speeding = l.maxSpeed > l.speed,
       accel = speeding ? stats.accel : -stats.accel * MOTION.brake;
     l.speed = clamp(l.speed + accel * dt, 0, Math.max(l.maxSpeed, 0));
-    // 减速不会减过头：到上限就停在上限
+    // Slow down won't overwhelm: at the upper limit.
     if (!speeding && l.speed < l.maxSpeed) l.speed = l.maxSpeed;
   };
 
-  /** 推开：同伴之间、和玩家之间（扑出去时不推玩家），推力慢慢衰减。 */
+  /** Push: between peers, and between players (doesn't push players when you're out), Resuscitating.*/
   const separate = (dt: number, lunging: boolean) => {
     const gain = dt * MOTION.pushGain;
     for (const o of world.others()) {
@@ -122,7 +122,7 @@ export const createLurcherMotion = (
     l.push.multiplyScalar(Math.exp(-MOTION.pushDecay * dt));
   };
 
-  /** 往前看一眼有没有东西挡着（隔一会看一次；停着就不算挡）。 */
+  /** Look ahead and see if there's something in the way.*/
   const feel = (dt: number, dirX: number, dirZ: number) => {
     const f = MOTION.feel;
     if ((l.feelT -= dt) <= 0 && l.speed > f.slow) {
@@ -140,7 +140,7 @@ export const createLurcherMotion = (
     }
   };
 
-  /** 走一步：被挡住就只吃推力、往一边转；走进不能走的地方就沿能走的那个轴滑；卡久了告诉决策层。 */
+  /** One step: to be blocked, you'll just take the push and turn aside; to go where you can't, you'll slide along the axis that you can; and to tell the decision-making level.*/
   const advance = (dt: number, lunging: boolean) => {
     const dirX = Math.sin(l.yaw),
       dirZ = Math.cos(l.yaw);
@@ -153,7 +153,7 @@ export const createLurcherMotion = (
       if (l.blocked) {
         x = l.pos.x + l.push.x * dt;
         z = l.pos.z + l.push.z * dt;
-        // 往哪边转由这台扑击机自己的相位定（一半往左一半往右）
+        // Which side will you turn to this lurcher?
         l.yawRate += (l.phase > Math.PI ? 1 : -1) * MOTION.blockedTurn * dt;
       } else if (world.isWalkable(x, l.pos.z)) z = l.pos.z;
       else if (world.isWalkable(l.pos.x, z)) x = l.pos.x;
@@ -173,12 +173,12 @@ export const createLurcherMotion = (
       (world.groundHeight(x, z, l.pos.y + 0.6) - l.pos.y) * follow(MOTION.groundFollow, dt);
   };
 
-  /** 炮塔转向要瞄的地方（没有就来回扫），头转向要看的地方（没有就轻轻晃）。 */
+  /** The turrets turn to the point of sight (without which they sweep back and forth) and their heads to Implications (without which they wave).*/
   const aim = (dt: number, intent: LurcherIntent) => {
     const c = Math.cos(l.yaw),
       s = Math.sin(l.yaw),
       bodyY = l.pos.y + LURCHER_DIMS.stand + l.sY.x - l.crouch,
-      // 世界里的水平方向换到机身坐标：机身朝向是 +z
+      // Altitude in the world to the fuselage coordinates: the fuselage is +z.
       localYaw = (dx: number, dz: number) => Math.atan2(dx * c - dz * s, dx * s + dz * c);
     let turretYaw: number,
       turretPitch = 0,
@@ -212,7 +212,7 @@ export const createLurcherMotion = (
   };
 
   return {
-    /** 按决策走一帧：转向、加减速、推开、走、贴地、蹲。之后推进步态，再调 aim（在姿势更新之前，和原来一样用上一帧的机身弹簧）。 */
+    /** A framework for decision-making: turn, slow, push, walk, lean, crouch. It then advances the pace and then adjusts the aim (preliminarily with the previous frame spring before the posture is updated).*/
     update(dt: number, intent: LurcherIntent) {
       steer(dt, intent.lunging);
       advance(dt, intent.lunging);

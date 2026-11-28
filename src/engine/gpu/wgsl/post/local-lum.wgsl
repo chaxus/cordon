@@ -1,8 +1,10 @@
-// 局部曝光可分离保边模糊第 2 步（纵向 9-tap，接在 local-lum-h 之后）：从 9×9（81 tap）降为 9+9（18 tap），
-// 再与很宽的模糊按 LE_BLEND 混合，输出 r16float。
+// Local exposure "base": edge-preserving blur of log2 luminance at 1/8 res, blended with very wide blur at LE_BLEND
+// (UE Local Exposure BlurredLuminanceBlend, default 0.6; ThreeRT post chain same approach).
+// Edge-aware: neighbor weight × exp(−Δ² / 2σ²), Δ = log2 luminance delta (stops). σ = 1 stop:
+// sodium lamp beside dark wall 4–6 stops apart → weight ~0, lamp won't halo the wall.
 const LE_RADIUS = 4;
-const LE_SPATIAL = 2.5;   // 空间高斯的 σ（1/8 分辨率的像素）
-const LE_RANGE = 1.0;     // 亮度差的 σ（档）
+const LE_SPATIAL = 2.5;   // spatial Gaussian σ (1/8 res pixels)
+const LE_RANGE = 1.0;     // luminance-delta σ (stops)
 const LE_BLEND = 0.6;
 fn leLog(c: vec3f) -> f32 { return log2(max(luma(c), 1e-4)); }
 @fragment fn fs_main(in: V) -> @location(0) vec4f {

@@ -10,8 +10,9 @@ import {
 const GLSL_TOKENS = ['vec3(', 'float ', 'uniform ', '#define', 'texture('];
 
 const expectWgslOnly = (src: string): void => {
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   for (const token of GLSL_TOKENS) {
-    expect(src).not.toContain(token);
+    expect(code).not.toContain(token);
   }
 };
 

@@ -1,6 +1,6 @@
 /**
- * 渲染器会编译的每一个着色器的完整源码（按运行时同样的方式拼好）。
- * 用途：`?shadercheck=1` 时启动期一次性编译检查（renderer.ts），以及改动着色器组织方式时比对源码不变。
+ * Full source of every shader the renderer compiles (assembled the same way as at runtime).
+ * Used for startup compile-all with `?shadercheck=1` (renderer.ts) and to verify shader composition unchanged.
  */
 
 import {

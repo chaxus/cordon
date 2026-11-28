@@ -1,9 +1,9 @@
 
 fn surf(uv: vec2f) {
 var p = uv * 12.0; var i = floor(p); var q = fract(p) - 0.5; var par = glmod(i.x + i.y, 2.0);
-// 三元表达式 → select(假值，真值，条件)；两侧无副作用
+// Ternary → select(false_value, true_value, condition); both branches side-effect free
 var d = select(vec2f(q.x - q.y, q.x + q.y), vec2f(q.x + q.y, q.x - q.y), par < 0.5) * 0.7071067811865476;
-// 写成 f32 字面量，让常量折叠按 f32 做（与 GLSL 一致），而不是按 WGSL 抽象浮点（f64）
+// f32 literals so const folding uses f32 (matches GLSL), not WGSL abstract float (f64)
 var e = length(d * vec2f(1.0f / 0.46f, 1.0f / 0.13f));
 var loz = smoothstep(1.0, 0.55, e); var top = smoothstep(0.75, 0.4, e);
 var big = fbm(uv, vec2f(2.0), 4, 1.0); var mid = fbm(uv, vec2f(16.0), 4, 2.0); var fine = fbm(uv, vec2f(200.0), 2, 3.0);

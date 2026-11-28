@@ -1,6 +1,6 @@
 /**
- * 海面和码头地面的规格（都是新写的：world/sea.ts、world/apron.ts）。共用的光照（water-light.wgsl）是按 three r180 的顺序
- * 写的：直射（太阳 + 点光，漫反射与高光分开）→ IBL（多次散射）。
+ * Sea surface and quay apron specs (authored in world/sea.ts, world/apron.ts). Shared lighting (water-light.wgsl)
+ * follows three r180 order: direct (sun + point lights, split diffuse/specular) → IBL (multi-scatter).
  */
 
 import type { CustomSpec } from './custom';
@@ -8,10 +8,10 @@ import waterLightWgsl from './wgsl/water/water-light.wgsl?raw';
 import seaWgsl from './wgsl/water/sea.wgsl?raw';
 import apronWgsl from './wgsl/water/apron.wgsl?raw';
 
-/** 两者共用：直射光分项、IBL、阴影。 */
+/** Shared by both: direct lighting terms, IBL, shadows. */
 const WATER_LIGHT = waterLightWgsl;
 
-/** world/sea.ts buildSea：海面（新写的，见 water/sea.wgsl；直射光分项和 IBL 用上面共用的 WATER_LIGHT）。 */
+/** world/sea.ts buildSea: sea surface (water/sea.wgsl; direct + IBL use WATER_LIGHT above). */
 export const sea: CustomSpec = {
   key: 'sea',
   uniforms: [
@@ -38,7 +38,7 @@ export const sea: CustomSpec = {
   code: WATER_LIGHT + seaWgsl,
 };
 
-/** world/apron.ts buildApron：码头地面（新写的，见 water/apron.wgsl；光照用上面共用的 WATER_LIGHT）。 */
+/** world/apron.ts buildApron: quay apron ground (water/apron.wgsl; lighting uses WATER_LIGHT above). */
 export const apron: CustomSpec = {
   key: 'apron',
   uniforms: [

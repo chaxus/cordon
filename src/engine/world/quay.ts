@@ -1,15 +1,15 @@
 /**
- * 岸线：各关卡共用的码头边（LevelDef.base 为 'quay' / 'berth4' 是海港，'riverbank' 是河岸）。
+ * Shoreline: The dockside shared by all levels (LevelDef.base is 'quay' / 'berth4' is the harbor, and 'riverbank' is the river bank).
  *
- * 构造按常见的集装箱码头：
- * - 岸壁（脏混凝土）往下到水里，顶上一道预制的胸墙（cope）；临水的棱上包一道角钢，防靠船和车轮啃坏棱角。
- * - 胸墙上离边 1.1 m 一道黄色安全线；一排车挡（预制块，2 m 一节，黄黑斜纹），缆桩和爬梯处断开。
- * - 胸墙每 7.5 m 一道伸缩缝，从顶面一直下到岸壁。
- * - 海港才有：爬梯（两根扁钢梯梁、撑脚、圆钢踏棍，顶上两个扶手圈）、拱形橡胶护舷（上下两块钢法兰）、
- *   系船柱（bollard_mooring 道具）、两条岸桥轨道（轨面高出地面 6 mm、压板、两头车挡）。
+ * Constructed according to common container terminals:
+ * - The quay wall (dirty concrete) goes down to the water, and is topped with a prefabricated breast wall (cope); the edge facing the water is wrapped with an angle steel to prevent the edges from being eroded by boats and wheels.
+ * - A yellow safety line 1.1 m away from the edge on the parapet; a row of car blocks (prefabricated blocks, 2 m sections, yellow and black diagonal stripes), disconnected at the cable piles and ladders.
+ * - Expansion joints every 7.5 m in the parapet, from the top surface down to the shore wall.
+ * - Only available in the harbor: ladder (two flat steel ladder beams, support legs, round steel steps, and two handrails on the top), arched rubber fenders (two steel flanges on the upper and lower sides),
+ * Bollard (bollard_mooring prop), two quay crane rails (the rail surface is 6 mm above the ground, pressure plates, car stops at both ends).
  *
- * 位置是关卡的约定（关卡数据、吊机都按这些摆）：岸边在 x = 30，岸线 z 从 −30 到 28，
- * 爬梯在 z = 20，岸桥轨道在 x = 18.5 和 28.5，系船柱在 x = 29.2。
+ * The position is the convention of the level (the level data and crane are placed according to these): the shore is at x = 30, the shoreline z is from −30 to 28,
+ * The ladder is at z = 20, the quay crane track is at x = 18.5 and 28.5, and the bollard is at x = 29.2.
  */
 import type { GameContext } from '../context';
 import { PropBuilder, bevelBox, box, cyl, pose, rod, type RGB } from '../props/kit';
@@ -22,30 +22,30 @@ export const QUAY = {
   ladderZ: 20,
   rails: [18.5, 28.5],
   bollardX: 29.2,
-  /** 靠在这段码头的货轮的中线 x（货轮、岸桥小车停的位置都按它）。 */
+  /** The center line */
   shipX: 41,
-  /** 岸桥钢轨的轨顶高：钢轨埋在路面里，只露出 6 mm（下面 rails 的钢轨盒 0.012 高、中心在路面）。 */
+  /** The rail top height of the quayside bridge rails: the rails are buried in the road surface, with only 6 mm exposed (the rail box of the lower rails is 0.012 high, and the center is on the road surface). */
   railTop: 0.006,
-  /** 胸墙顶面高；临水棱上包的角钢的厚度（角钢顶面和临水面各一片）。 */
+  /** The top surface of the parapet is high; the thickness of the angle steel wrapped on the water-facing edge (one piece each on the top surface of the angle steel and the water-facing edge). */
   top: 0.03,
   angle: 0.012,
-  /** 海面高度（各关卡的 seaY）。 */
+  /** Sea surface height (seaY for each level). */
   sea: -1.6,
   bollardZ: [-22, -12, -2, 9, 16.4, 25.6],
 } as const;
 
 const WHITE: RGB = [1, 1, 1];
-/** 胸墙宽（安全线、车挡、缆桩都在它上面）、顶面高、往下到哪；岸壁到水下多深；海面高度。 */
+/** The width of the breast wall (safety lines, vehicle blocks, and cable piles are all on it), the height of the top surface, and how far down it goes; how deep the shore wall is underwater; and the height of the sea surface. */
 const COPE_W = 1.3;
 const TOP = QUAY.top;
 const COPE_BOTTOM = -0.45;
 const WALL_BOTTOM = -4.5;
 const SEA = QUAY.sea;
-/** 车挡：离边的距离、宽、高、一节长、节间缝。 */
+/** Car stop: distance from edge, width, height, length of one section, seam between sections. */
 const KERB = { inset: 0.45, w: 0.3, h: 0.25, len: 2, gap: 0.02 };
 const JOINT = 7.5;
 
-/** 区间 [a, b] 去掉 holes 里的段，剩下的段。 */
+/** The interval [a, b] removes the segments in holes and leaves the remaining segments. */
 const minus = (a: number, b: number, holes: [number, number][]): [number, number][] => {
   const out: [number, number][] = [];
   let at = a;
@@ -68,7 +68,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     zc = (z0 + z1) / 2,
     concrete = { ground: 0, streaks: 0.35, blotch: 0.3, blotchColor: [0.42, 0.4, 0.36] as RGB },
     steel = { ground: 0, streaks: 0.6, blotch: 0.5, blotchColor: [0.45, 0.28, 0.17] as RGB };
-  // 岸壁：临水的竖面，往下越来越脏（潮位以下长了藻）
+  // Shore wall: The vertical surface facing the water becomes increasingly dirty as you go down (algae grows below the tide level)
   b.add(
     'concrete_dirty',
     pose(box(0.6, COPE_BOTTOM - WALL_BOTTOM, span, 0.8), {
@@ -77,7 +77,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     [0.92, 0.9, 0.86],
     { ground: 0, streaks: 0.6, blotch: 0.55, blotchColor: [0.3, 0.33, 0.27] },
   );
-  // 胸墙：临水的棱倒角
+  // Parapet: chamfered edge facing water
   b.add(
     'concrete',
     pose(bevelBox(COPE_W, TOP - COPE_BOTTOM, span, 0.04), {
@@ -86,7 +86,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     WHITE,
     concrete,
   );
-  // 棱上的角钢：顶面一片、临水面一片
+  // Angle steel on the edge: one on the top and one on the water surface
   b.add(
     'steel_worn',
     pose(box(0.12, QUAY.angle, span, 0.6), { p: [X - 0.06, TOP + QUAY.angle / 2, zc] }),
@@ -99,14 +99,14 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     WHITE,
     steel,
   );
-  // 安全线
+  // safety line
   b.add('paint_yellow', pose(box(0.1, 0.004, span, 1), { p: [X - 1.1, TOP + 0.002, zc] }), WHITE, {
     ground: 0,
     streaks: 0.2,
     blotch: 0.3,
     blotchColor: [0.5, 0.46, 0.36],
   });
-  // 伸缩缝
+  // expansion joint
   for (let z = z0 + JOINT / 2; z < z1; z += JOINT) {
     b.add(
       'steel_dark',
@@ -125,7 +125,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
       },
     );
   }
-  // 车挡：缆桩前后各让 1 m，爬梯前后各让 1.5 m
+  // Vehicle block: Allow 1 m before and after the cable pile, and 1.5 m before and after the ladder.
   const holes: [number, number][] = [
     ...(harbour ? QUAY.bollardZ.map((z): [number, number] => [z - 1, z + 1]) : []),
     ...(harbour ? [[ladderZ - 1.5, ladderZ + 1.5] as [number, number]] : []),
@@ -145,7 +145,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
       );
     }
   }
-  // 岸壁上的锈痕和污渍：缆桩底下各一条锈，其余随机几条
+  // Rust marks and stains on the shore wall: one rust mark on each bottom of the cable pile, and a few random others
   for (const z of harbour ? QUAY.bollardZ : []) {
     b.decal('rust_run', 0.9, {
       p: [X + 0.004, COPE_BOTTOM - 0.48, z + 0.2],
@@ -164,10 +164,10 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     rails(b);
   }
   stage.staticRoot.add(b.build([COPE_W, TOP - WALL_BOTTOM, span], []));
-  // 胸墙和岸壁的碰撞（不进导航网格），临水一侧一道只挡玩家的墙（不让掉进水里）
+  // The collision between the parapet and the shore wall (does not enter the navigation grid), and a wall on the water side that only blocks the player (preventing them from falling into the water)
   stage.col(X - COPE_W, WALL_BOTTOM, z0 - 1, X, TOP, z1 + 1, 'concrete', { noNav: true });
   stage.col(X + 0.03, -5, z0 - 2, X + 0.7, 8, z1 + 2, 'concrete', { playerOnly: true });
-  // 车挡：每一排连续的一段一个碰撞盒（节间的缝人钻不过去）
+  // Car block: Each row of consecutive sections has a collision box (the gap between the sections cannot be drilled through)
   for (const [a, c] of kerbs) {
     stage.col(X - KERB.inset - KERB.w, TOP, a, X - KERB.inset, TOP + KERB.h, c, 'concrete');
   }
@@ -175,7 +175,7 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
     stage.place('bollard_mooring', QUAY.bollardX, z, 0, { seed: 7 + Math.round(Math.abs(z) * 3) });
   }
   if (harbour) {
-    // 车挡连缓冲块一起挡
+    // Block the car together with the buffer block
     for (const x of QUAY.rails) {
       for (const [z, face] of [
         [z0 + STOP.inset, 1],
@@ -198,8 +198,8 @@ export const buildQuay = (ctx: GameContext, stage: Stage, harbour: boolean): voi
 };
 
 /**
- * 爬梯：两根扁钢梯梁（80 × 16 mm）离岸壁 150 mm，每 1.2 m 一对撑脚；圆钢踏棍 300 mm 一档；
- * 胸墙顶上两个扶手圈（半个椭圆：从梯梁顶往岸上跨 0.6 m、拱高 1 m，Ø32 圆钢），上岸时抓手。
+ * Ladder: two flat steel ladder beams (80 × 16 mm) 150 mm away from the shore wall, with a pair of legs every 1.2 m; round steel step bars 300 mm each;
+ * There are two handrails on the top of the parapet (half ellipse: span 0.6 m from the top of the ladder beam to the shore, arch height 1 m, Ø32 round steel) for handholding when going ashore.
  */
 const ladder = (b: PropBuilder, X: number, z: number) => {
   const yellow = { ground: 0, streaks: 0.4, blotch: 0.45, blotchColor: [0.45, 0.3, 0.18] as RGB },
@@ -231,7 +231,7 @@ const ladder = (b: PropBuilder, X: number, z: number) => {
     for (let k = 0; k < pts.length - 1; k += 1) {
       b.add('paint_yellow', rod(pts[k]!, pts[k + 1]!, 0.016, 8), WHITE, yellow);
     }
-    // 落在胸墙上的那头焊一块底板
+    // Weld a bottom plate to the end that falls on the parapet.
     b.add(
       'steel_dark',
       pose(box(0.09, 0.012, 0.09, 1), { p: [lx - 0.6, top + 0.006, zz] }),
@@ -256,8 +256,8 @@ const ladder = (b: PropBuilder, X: number, z: number) => {
 };
 
 /**
- * 拱形橡胶护舷：每 6 m 一块（爬梯两边让开），从胸墙底一直到离海面 0.1 m（高约 1 m）、宽 0.3 m、凸出 0.25 m，
- * 上下两块钢法兰压在岸壁上。
+ * Arched rubber fenders: one piece every 6 m (with both sides of the ladder out of the way), from the bottom of the parapet to 0.1 m above the sea (about 1 m high), 0.3 m wide, and protruding 0.25 m.
+ * The upper and lower steel flanges are pressed against the quay wall.
  */
 const fenders = (b: PropBuilder, X: number) => {
   const { z0, z1, ladderZ } = QUAY,
@@ -301,12 +301,12 @@ const fenders = (b: PropBuilder, X: number) => {
   }
 };
 
-/** 岸桥轨道车挡离岸线两头的距离、挡块的半宽半长、缓冲块伸出多少。 */
+/** The distance between the quayside rail car block and the shoreline, the half-width and half-length of the block, and how much the buffer block extends. */
 const STOP = { inset: 0.5, half: 0.2, len: 0.5, buffer: 0.16 };
 
 /**
- * 岸桥轨道：钢轨埋在路面里，轨面只高出地面 6 mm（车能压过去），两侧一条 0.42 m 宽的灌浆带；
- * 压板 0.45 m 一块、左右交错；两头各一个车挡：焊死的钢块（黄黑斜纹），朝轨道一面两个圆柱橡胶缓冲。
+ * Quayside bridge track: The steel rail is buried in the road surface, the rail surface is only 6 mm above the ground (cars can press over it), and there is a 0.42 m wide grouting strip on both sides;
+ * The pressure plate is 0.45 m in one piece, staggered left and right; there is a car stop at each end: a welded steel block (yellow and black twill), and two cylindrical rubber buffers facing the track.
  */
 const rails = (b: PropBuilder) => {
   const { z0, z1, rails: xs } = QUAY,

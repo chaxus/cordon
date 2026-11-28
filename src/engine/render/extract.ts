@@ -1,7 +1,7 @@
 /**
- * 场景图 → RenderList（gpu/render-list.ts）。游戏的场景约定（图层、材质类型与名字、自定义材质的识别、
- * userData 里的室内 / rifle / 贴花参数）只在这里出现；渲染器只读算好的数据。
- * 只走可见节点（three 的规则：父节点不可见则整棵子树不画），只认鸭子类型字段，单测可以用普通对象构造场景。
+ * Scene graph → RenderList (gpu/render-list.ts). Game scene conventions (layers, material types/names, custom material ids,
+ * userData interior / rifle / decal params) live only here; the renderer reads packed data only.
+ * Visible nodes only (three rule: invisible parent skips subtree); duck-typed fields; tests may use plain objects.
  */
 
 import { packUniforms, uniformLayout, type CustomSpec } from '../gpu/custom';
@@ -93,7 +93,7 @@ export type SceneObject = {
   userData?: Record<string, unknown>;
 };
 
-/** 预警锥的 gpuSpec：渲染器内置的着色（scene draw 的 fs_telegraph），不在 custom-specs 里。 */
+/** Telegraph cone gpuSpec: built-in renderer shading (scene draw fs_telegraph), not in custom-specs. */
 export const TELEGRAPH_SPEC = 'telegraph';
 const ADDITIVE_BLENDING = 2;
 const BACK_SIDE = 1;
@@ -109,8 +109,8 @@ const SL_ACUT = 8;
 const SPECS = new Map(CUSTOM_SPECS.map((s) => [s.key, s]));
 const unknownSpecs = new Set<string>();
 /**
- * 自定义 WGSL 的选择：游戏在创建材质时写 `material.userData.gpuSpec = '<规格名>'`
- * （规格见 gpu/custom-specs.ts、water-specs.ts）。不按名字或 uniform 去猜，改名不会悄悄失效。
+ * Custom WGSL selection: game sets `material.userData.gpuSpec = '<spec key>'` at creation
+ * (specs in gpu/custom-specs.ts, water-specs.ts). No guessing by name or uniform—renames stay explicit.
  */
 const customSpecFor = (m: MaterialLike): CustomSpec | undefined => {
   const key = m.userData?.['gpuSpec'];
@@ -141,7 +141,7 @@ type CachedCustom = {
 };
 const customCache = new WeakMap<MaterialLike, CachedCustom>();
 
-/** 自定义材质的 uniform 按规格布局打包成数组，贴图按规格顺序取出（不把材质对象交给渲染器）。 */
+/** Pack custom-material uniforms to spec layout; textures in spec order (material objects never cross to gpu/). */
 const customData = (
   spec: CustomSpec,
   material: MaterialLike,
@@ -196,7 +196,7 @@ const shadingOf = (m: MaterialLike): DrawShading | null => {
 const cullOf = (side: number, noCull: boolean): GPUCullMode =>
   side === DOUBLE_SIDE || noCull ? 'none' : side === BACK_SIDE ? 'front' : 'back';
 
-/** 预警锥颜色 = uColor × uGain（与 telegraph-cone.ts 的片元公式一致），原地写入 out。 */
+/** Telegraph color = uColor × uGain (same as telegraph-cone.ts fragment); writes into out. */
 const writeColor = (
   m: MaterialLike,
   shading: DrawShading,
@@ -227,7 +227,7 @@ type SlUniforms = {
 };
 const NO_DECAL: readonly number[] = Array.from({ length: 16 }, () => 0);
 
-/** materials/index.ts 的贴花补丁参数：userData.smoothstep（uniforms）+ defines（SL_TINT / SL_TRIPLANAR / SL_FX / SL_ACUT）。 */
+/** Decal patch params from materials/index.ts: userData.smoothstep (uniforms) + defines (SL_TINT / SL_TRIPLANAR / SL_FX / SL_ACUT). */
 const writeDecal = (m: MaterialLike, out: number[]): void => {
   const u = m.userData?.['smoothstep'] as SlUniforms;
   const d = m.defines ?? EMPTY_DEFINES;
@@ -317,7 +317,7 @@ const surfaceOf = (m: MaterialLike, shading: DrawShading, receiveShadow: boolean
     if (m.normalMap) flags |= F.normalMap;
     if (m.roughnessMap) flags |= F.roughMap;
     if (m.metalnessMap) flags |= F.metalMap;
-    // ORM 只绑一张；aoMap 不是那张时不读 AO，免得从粗糙度图里读
+    // Single ORM bind; skip AO unless aoMap is that same texture (avoid reading AO from roughness)
     if (m.aoMap && m.aoMap === (m.roughnessMap ?? m.metalnessMap ?? m.aoMap)) flags |= F.aoMap;
     if (m.type === 'MeshStandardMaterial' || m.type === 'MeshPhysicalMaterial') {
       roughness = m.roughness ?? 1;
@@ -339,7 +339,7 @@ const surfaceOf = (m: MaterialLike, shading: DrawShading, receiveShadow: boolean
   s.flags = flags;
   s.alphaTest = m.alphaTest ?? 0;
   s.aoIntensity = m.aoMapIntensity ?? 1;
-  // three：显式 envMap 的室内材质用 material.envMapIntensity
+  // three: interior materials with explicit envMap use material.envMapIntensity
   s.envIntensity = m.userData?.['keepEnvIntensity']
     ? (m.envMapIntensity ?? 1)
     : ENV_INTENSITY_INDOORS;
@@ -536,7 +536,7 @@ const drawOf = (
         : material.depthWrite === true && blend !== 'additive',
     depthBias: material.polygonOffset === true ? Math.round(material.polygonOffsetUnits ?? 0) : 0,
     depthBiasSlope: material.polygonOffset === true ? (material.polygonOffsetFactor ?? 0) : 0,
-    // 带贴图的 alphaTest 材质在阴影 pass 里按贴图 alpha 镂空（three 深度材质同样拷 map / alphaTest）；蒙皮的不做镂空，不投影
+    // alphaTest + map: shadow pass cuts out by texture alpha (three depth material copies map/alphaTest); skinned: no cutout, no shadow
     castShadow:
       object.castShadow === true && blend === 'opaque' && !(cutout && object.isSkinnedMesh),
     shadowCutout: cutout,
@@ -565,7 +565,7 @@ const collectMesh = (
   if (object.isInstancedMesh && (object.count ?? 0) <= 0) return;
   const draw = geo.drawRange ?? DEFAULT_DRAW_RANGE;
   if (Array.isArray(mat)) {
-    // three：多材质但没有分组时什么都不画
+    // three: multi-material mesh without groups draws nothing
     const groups = geo.groups;
     if (!groups) return;
     for (let i = 0; i < groups.length; i += 1) {
@@ -585,8 +585,8 @@ const seenScratch = new Set<SceneObject>();
 const skeletonsScratch = new Set<{ update(): void }>();
 
 /**
- * 更新 roots 的世界矩阵并遍历，得到这一帧的 RenderList；蒙皮的骨骼矩阵在这里更新。
- * 几何体、贴图和身份经 res 换成 id，新的内容攒在 res 里，由调用方 take() 交给渲染器。
+ * Update world matrices for roots and traverse to build this frame's RenderList; skinned bone matrices update here.
+ * Geometry, textures, and identities go through res as ids; caller take() hands pending payloads to the renderer.
  */
 export const extractScene = (roots: readonly unknown[], res: ResourceTable): RenderList => {
   const out: RenderList = { draws: [], lights: [], skipped: {} };
@@ -601,7 +601,7 @@ export const extractScene = (roots: readonly unknown[], res: ResourceTable): Ren
     if (o.isMesh && (onWorld || onView)) {
       const before = out.draws.length;
       collectMesh(o, !onWorld && onView, out, res);
-      // 同旧版：只有真的画成蒙皮的物体才更新骨骼
+      // Same as legacy: update skeleton only when a skinned draw was actually emitted
       if (o.skeleton) {
         for (let i = before; i < out.draws.length; i += 1) {
           if (out.draws[i]!.variant === 'skinned') {

@@ -1,7 +1,7 @@
 /**
- * 货轮船尾的上层建筑：五层生活楼（每层的窗、门、外挑甲板和栏杆，后面外梯），驾驶室和两侧的桥楼翼，
- * 驾驶室顶上的雷达桅（两台雷达会转）、卫星天线罩，生活楼后面的烟囱，船尾斜架上的自由降落救生艇，两舷的艇甲板
- * （左舷救助艇和吊艇架、救生筏），右舷前面的物料吊，船尾的系泊甲板。
+ * Superstructure at the stern of the freighter: five-story living building (windows, doors, external decks and railings on each floor, external ladder at the rear), wheelhouse and bridge wings on both sides,
+ * The radar mast on the top of the cab (two radars can rotate), the satellite radome, the chimney behind the living building, the free-fall lifeboat on the stern ramp, and the boat decks on both sides
+ * (rescue boat and davit, life raft on port side), material crane forward on starboard side, mooring deck aft.
  */
 import {
   bevelBox,
@@ -44,12 +44,12 @@ const orange = (b: PropBuilder, geo: BufferGeometry) =>
 const glass = (b: PropBuilder, geo: BufferGeometry) => b.add('glass', geo, UNTINTED, CLEAN);
 const ALONG_Z = { r: [Math.PI / 2, 0, 0] as V3 };
 
-/** 生活楼底（甲板）高，每层层高。 */
+/** The living floor (deck) is high and each floor is high. */
 const BASE = deckAt(HOUSE.u1) - 0.05;
 const STOREY = 2.8;
 /**
- * 五层：后端 u、前端 u、半宽。下面两层往上一层后端往前收，让出一条外挑甲板。
- * 层数定的是驾驶台眼高（约 21 m）：从那里往前看，甲板上的箱子挡住的水面不超过两倍船长（SOLAS 的要求，见 cargo-ship-deck.ts 的 STACK_TIERS）。
+ * Five layers: back u, front u, half width. The rear end of the lower two floors and the upper one is retracted forward to make way for an overhanging deck.
+ * The number of tiers is determined by the height of the bridge eye (approximately 21 m): looking forward, the boxes on the deck block no more than twice the length of the water (for SOLAS requirements, see STACK_TIERS in cargo-ship-deck.ts).
  */
 const STOREYS = [
   { u0: HOUSE.u0, u1: HOUSE.u1, half: 8.0 },
@@ -59,16 +59,16 @@ const STOREYS = [
   { u0: 11, u1: 21.2, half: 7.6 },
 ] as const;
 const TOP = STOREYS[STOREYS.length - 1]!;
-/** 驾驶室：后端、前端、半宽、高；桥楼翼伸到哪里（半宽）。 */
+/** Cab: rear end, front end, half width, height; where the bridge wing extends (half width). */
 const BRIDGE = { u0: 15.5, u1: 21, half: 6.2, h: 2.9, wing: 9.6 };
 const floorOf = (i: number) => BASE + i * STOREY;
-/** 艇甲板的前后（u）和横向范围（离中线）。 */
+/** Fore and aft (u) and transverse extent (off centerline) of the boat deck. */
 const BOAT_DECK = { u0: 10, u1: 19.6, inner: 7.9, outer: 10.1 };
 const BRIDGE_Y = floorOf(STOREYS.length);
-/** 驾驶室顶（罗经甲板）的高。 */
+/** The height of the cab roof (compass deck). */
 export const ROOF_Y = BRIDGE_Y + BRIDGE.h;
 
-/** 一面墙上的一排窗：沿 along 方向从 a 到 c，间距 step，窗大小 w × h；随机一些窗亮着灯。 */
+/** A row of windows on one wall: from a to c along the direction, spacing step, window size w × h; random windows are lit. */
 const windows = (
   b: PropBuilder,
   a: V3,
@@ -89,7 +89,7 @@ const windows = (
   }
 };
 
-/** 后墙的门：开在下面一层露天的外挑甲板上（后墙和下面一层齐平的就不开门）。 */
+/** The door on the back wall: opens on the open-air overhanging deck on the lower floor (if the back wall is flush with the lower floor, the door will not open). */
 const aftDoors = (b: PropBuilder, i: number, y: number, z0: number) => {
   const below = STOREYS[i - 1];
   if (below && below.u0 >= STOREYS[i]!.u0 - 0.5) return;
@@ -97,7 +97,7 @@ const aftDoors = (b: PropBuilder, i: number, y: number, z0: number) => {
     dark(b, pose(box(0.9, 2.0, 0.05, Infinity), { p: [SHIP.x + s * 2.2, y + 1.0, z0 - 0.02] }));
 };
 
-/** 一层生活楼：墙体、四面的窗、后墙的门，顶上外挑的甲板和露天那几边的栏杆。 */
+/** One-story living building: walls, windows on all sides, door on the back wall, overhanging deck on top and railings on the open-air sides. */
 const tier = (b: PropBuilder, i: number) => {
   const { u0, u1, half } = STOREYS[i]!,
     y = floorOf(i),
@@ -132,7 +132,7 @@ const tier = (b: PropBuilder, i: number) => {
     deck = y + STOREY + 0.15,
     back = z0 - 0.28,
     upTo = next ? zOf(next.u0) : zOf(BRIDGE.u0),
-    // 一层顶的两舷接着艇甲板，栏杆到艇甲板为止
+    // The two sides of the first floor roof are connected to the boat deck, and the railings end at the boat deck.
     side = i === 1 ? Math.min(upTo, zOf(BOAT_DECK.u0)) : upTo;
   if (upTo > back + 0.5) {
     railAlong(b, [
@@ -141,12 +141,12 @@ const tier = (b: PropBuilder, i: number) => {
       [x1 + 0.28, deck, back],
       [x1 + 0.28, deck, side],
     ]);
-    // 外梯贴着上一层外挑甲板的后沿，上去就是上一层的顶
+    // The outer ladder is close to the rear edge of the overhanging deck on the upper floor. Going up to it is the roof of the upper floor.
     if (next) stair(b, SHIP.x + 4.2, SHIP.x + 5.9, deck, deck + STOREY, upTo - 0.3 - 0.45);
   }
 };
 
-/** 外梯：沿 x 的一段陡梯（两根梯梁、踏板、扶手），从 (x0, y0) 上到 (x1, y1)，在 z 处。 */
+/** Outer ladder: A steep ladder (two stringers, treads, handrails) along x, from (x0, y0) up to (x1, y1), at z. */
 const stair = (b: PropBuilder, x0: number, x1: number, y0: number, y1: number, z: number) => {
   for (const dz of [-0.4, 0.4]) {
     galv(b, rod([x0, y0, z + dz], [x1, y1, z + dz], 0.04, 4));
@@ -161,7 +161,7 @@ const stair = (b: PropBuilder, x0: number, x1: number, y0: number, y1: number, z
   }
 };
 
-/** 桥楼翼：驾驶室两侧伸出去的甲板，前面和翼端的挡风板，斜撑到下面一层，翼端操纵台。 */
+/** Bridge wing: the deck protruding from both sides of the cab, the windshields at the front and wing ends, diagonally braced to the lower level, and the wing end control console. */
 const wings = (b: PropBuilder) => {
   const { u1, half, wing } = BRIDGE,
     y = BRIDGE_Y,
@@ -189,7 +189,7 @@ const wings = (b: PropBuilder) => {
   }
 };
 
-/** 驾驶室：墙、前面一整排窗（窗框）、两侧和后面的窗；顶上的罗经甲板和栏杆。 */
+/** Wheelhouse: wall, row of windows (sash) in front, windows on sides and rear; compass deck and railing on top. */
 const wheelhouse = (b: PropBuilder) => {
   const { u0, u1, half, h } = BRIDGE,
     y = BRIDGE_Y,
@@ -234,7 +234,7 @@ const wheelhouse = (b: PropBuilder) => {
   ]);
 };
 
-/** 生活楼前脸顶层写船名，右舷侧面写 IMO 号。 */
+/** The name of the ship is written on the top floor of the front face of the living building, and the IMO number is written on the starboard side. */
 const houseNames = (b: PropBuilder) => {
   b.label(
     NAME.ship,
@@ -251,9 +251,9 @@ const houseNames = (b: PropBuilder) => {
 };
 
 /**
- * 雷达桅：驾驶室顶上一根桅杆，中间一个往前伸的平台（X 波段雷达坐在平台前头的底座上，转起来扫不到桅杆和栏杆），
- * 信号横桁（拉索往前落到驾驶室顶）、桅顶灯座；右后方一根短柱上 S 波段雷达；卫星天线罩、鞭状天线。
- * 返回两台雷达转轴的位置（X 波段、S 波段）和桅顶灯的位置。
+ * Radar mast: a mast on the top of the cab, with a platform extending forward in the middle (the X-band radar sits on the base in front of the platform, and cannot scan the mast and railing when it is turned).
+ * Signal beam (the cable falls forward to the top of the cab), masthead light holder; S-band radar on a short column at the right rear; satellite radome, whip antenna.
+ * Returns the position of the two radar rotors (X-band, S-band) and the position of the masthead light.
  */
 const mast = (b: PropBuilder) => {
   const u = 17.6,
@@ -284,7 +284,7 @@ const mast = (b: PropBuilder) => {
   return { pivots: [xPivot, roofKit(b, y0)], light: [SHIP.x, top + 0.45, z] as V3 };
 };
 
-/** 驾驶室顶上桅杆以外的东西：S 波段雷达的短柱（返回它的转轴）、卫星天线罩、鞭状天线。 */
+/** Things beyond the mast on top of the cab: the stub for the S-band radar (returning to its pivot), the satellite radome, the whip antenna. */
 const roofKit = (b: PropBuilder, y0: number): V3 => {
   const stub: V3 = [SHIP.x + 3.2, y0 + 2.3, zOf(16.2)];
   white(b, pose(cyl(0.18, 0.2, 2.3, 10, false, 1), { p: [stub[0], y0 + 1.15, stub[2]] }));
@@ -313,7 +313,7 @@ const roofKit = (b: PropBuilder, y0: number): V3 => {
   return stub;
 };
 
-/** 一台雷达会转的部分（原点在转轴上）：底座箱、横的开槽天线。 */
+/** The rotating parts of a radar (the origin is on the axis of rotation): base box, horizontal slotted antenna. */
 const radar = (len: number, at: V3, mk: (seed: number) => PropBuilder): Group => {
   const b = mk(len * 10);
   dark(b, pose(bevelBox(0.5, 0.35, 0.5, 0.03), { p: [0, 0.17, 0] }));
@@ -325,7 +325,7 @@ const radar = (len: number, at: V3, mk: (seed: number) => PropBuilder): Group =>
   return g;
 };
 
-/** 烟囱：顶层生活楼顶上、驾驶室后面，往后斜的箱形烟囱（公司色深绿），一道白带上一块绿色菱形的标志，黑色顶，顶上三根排气管。 */
+/** Chimney: On the top of the living building on the top floor, behind the cab, the box-shaped chimney slopes back (the company color is dark green), with a green diamond-shaped logo on a white stripe, a black top, and three exhaust pipes on the top. */
 const funnel = (b: PropBuilder) => {
   const y0 = floorOf(STOREYS.length),
     rake = 0.8,
@@ -376,7 +376,7 @@ const funnel = (b: PropBuilder) => {
     dark(b, pose(cyl(r, r, 1.4, 12, true, 1), { p: [SHIP.x + dx, y0 + 7.4, zOf(12.6)] }));
 };
 
-/** 自由降落救生艇：生活楼后面一副斜架（两根滑轨，伸出船尾封板外），上面一艘全封闭的橙色救生艇，艇头朝下朝船尾。 */
+/** Free-fall lifeboat: A tilted frame (two slide rails, extending outside the stern sealing plate) behind the living building, with a fully enclosed orange lifeboat on top, with the bow facing down toward the stern. */
 const lifeboat = (b: PropBuilder) => {
   const top: V3 = [SHIP.x, floorOf(2) + 0.2, zOf(STOREYS[1].u0 - 0.1)],
     foot: V3 = [SHIP.x, shellTop(0) + 0.5, zOf(-0.8)],
@@ -413,7 +413,7 @@ const lifeboat = (b: PropBuilder) => {
   );
 };
 
-/** 艇甲板：一层生活楼顶两舷往外伸出去的平台（到船舷），下面斜撑（撑在窗与窗之间），外沿栏杆；救助艇、救生筏放在上面。 */
+/** Boat deck: a platform extending outward from both sides of the roof of the first-floor living building (to the side of the ship), with diagonal braces below (supported between windows) and railings on the outside; rescue boats and life rafts are placed on it. */
 const boatDecks = (b: PropBuilder) => {
   const { u0, u1, inner, outer } = BOAT_DECK,
     y = floorOf(2) + 0.08,
@@ -443,12 +443,12 @@ const boatDecks = (b: PropBuilder) => {
   }
 };
 
-/** 救助艇：左舷艇甲板上的托架里一条橙色的小艇（带浮筒），后面一台吊艇架（立柱在生活楼墙外）。 */
+/** Rescue boat: an orange boat (with pontoon) in a bracket on the port side boat deck, and a davit at the back (the pole is outside the living building wall). */
 const rescueBoat = (b: PropBuilder) => {
   const y = floorOf(2) + 0.15,
     x = SHIP.x + 8.75,
     z = zOf(16.5),
-    // 艇尾宽、艇首尖：沿艇长的半宽（u 从艇尾 −2.3 到艇首 2.3）
+    // Stern width, bow tip: half width along the length of the boat (u from −2.3 stern to 2.3 bow)
     hull = [
       [0.7, -2.3],
       [0.9, -1.4],
@@ -477,7 +477,7 @@ const rescueBoat = (b: PropBuilder) => {
   dark(b, rod([x, y + 3.8, z + 0.4], [x, y + 1.6, z + 0.4], 0.01, 3));
 };
 
-/** 救生筏：两舷艇甲板上的白色筏桶，一桶一个托架。 */
+/** Life raft: a white raft bucket on the deck of a two-sided boat, one bucket and one bracket. */
 const liferafts = (b: PropBuilder) => {
   for (const s of [-1, 1])
     for (const u of [10.8, 12.4]) {
@@ -494,7 +494,7 @@ const liferafts = (b: PropBuilder) => {
     }
 };
 
-/** 物料吊：右舷、生活楼前面的主甲板上，立柱、吊臂收在前面的搁架上。 */
+/** Material crane: On the starboard side, on the main deck in front of the accommodation building, the column and boom are stowed on the front shelf. */
 const provisionCrane = (b: PropBuilder) => {
   const x = SHIP.x - 6.8,
     y = deckTop(23, x - SHIP.x),
@@ -502,13 +502,13 @@ const provisionCrane = (b: PropBuilder) => {
     yel = (geo: BufferGeometry) => yellow(b, geo);
   yel(pose(cyl(0.38, 0.45, 2.6, 14, false, 1), { p: [x, y + 1.3, z] }));
   yel(pose(bevelBox(1.0, 0.9, 1.3, 0.04), { p: [x, y + 3.0, z] }));
-  // 吊臂搁在第一个舱位围板前面（围板从 u 29.4 起）
+  // The jib rests in front of the coaming of the first bay (coaming from u 29.4)
   yel(rod([x, y + 3.2, z + 0.3], [x + 0.2, y + 2.3, zOf(28)], 0.16, 8));
   yel(pose(box(0.2, 2.1, 0.2, Infinity), { p: [x + 0.2, y + 1.05, zOf(28.2)] }));
   dark(b, rod([x + 0.2, y + 2.25, zOf(27.9)], [x + 0.2, y + 1.6, zOf(27.9)], 0.01, 3));
 };
 
-/** 船尾的系泊甲板（外圈是舷墙，见 cargo-ship-hull.ts）：两台带缆绞车、四组缆桩、舷墙上的导缆孔；封板上的船名和船籍港。 */
+/** The mooring deck at the stern (the outer ring is the bulwark, see cargo-ship-hull.ts): two cable winches, four sets of bitts, and fairleads on the bulwark; the ship's name and port of registry are on the sealing plate. */
 const sternDeck = (b: PropBuilder) => {
   for (const s of [-1, 1]) {
     winch(b, SHIP.x + s * 4, 4.4);
@@ -532,7 +532,7 @@ const sternDeck = (b: PropBuilder) => {
   );
 };
 
-/** 生活楼前面和侧面照向甲板的泛光灯。 */
+/** Floodlights from the front and sides of the living building to the deck. */
 const floodlights = (b: PropBuilder) => {
   for (const x of [-6, -2, 2, 6]) {
     const p: V3 = [SHIP.x + x, floorOf(STOREYS.length - 1) + 0.4, zOf(TOP.u1) + 0.25];
@@ -541,7 +541,7 @@ const floodlights = (b: PropBuilder) => {
   }
 };
 
-/** 上层建筑的碰撞盒（世界坐标 {min, max}）：生活楼、驾驶室、桥楼翼、两舷艇甲板、烟囱。 */
+/** Collision box of the superstructure (world coordinates {min, max}): accommodation building, wheelhouse, bridge wing, two-sided boat deck, and chimney. */
 export const houseColliders = () => {
   const x = SHIP.x,
     b3 = (x0: number, y0: number, u0: number, x1: number, y1: number, u1: number) => ({
@@ -566,7 +566,7 @@ export const houseColliders = () => {
 };
 
 /**
- * 上层建筑。radars 是两台雷达会转的那部分（X 波段、S 波段，调用方每帧转）；light 是雷达桅顶甲板照明灯的位置。
+ * Superstructure. radars is the part where the two radars will turn (X-band, S-band, the caller turns every frame); light is the position of the radar masthead deck lighting.
  */
 export const buildHouse = (b: PropBuilder, mk: (seed: number) => PropBuilder) => {
   STOREYS.forEach((_, i) => tier(b, i));

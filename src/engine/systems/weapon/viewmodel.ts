@@ -16,7 +16,7 @@ const viewmodelTriangleCount = (geo: BufferGeometry): number => {
 const viewmodelRainAmountUniform = { value: 1 };
 const rifleDetail = function rifleDetail(material: MeshStandardMaterial, kind: number) {
   return (
-    // WebGPU 渲染器读这两个值（gpu/scene-draw.ts rifle 细节）
+    // WebGPU renderer reads these (rifle detail in gpu/scene-draw.ts)
     (material.userData['rifleDetail'] = { kind, rain: viewmodelRainAmountUniform }), material
   );
 };

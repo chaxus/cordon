@@ -1,23 +1,23 @@
 /**
- * 货轮船壳上的标记：船头两舷的船名，艏、舯、艉的吃水标尺（右舷，靠码头那一侧看得到），舯部的载重线标志，
- * 球鼻艏标志、艏侧推标志，拖轮顶推位置。
+ * Markings on the hull of the cargo ship: the ship's name on both sides of the bow, the draft gauges of the bow, amidships and stern (visible on the starboard side, from the dock side), the load line mark amidships,
+ * Bulb bow mark, bow push mark, tug push position.
  */
 import { box, pose, ring, type PropBuilder } from '../props/kit';
 import { onHull, shellPoint } from './cargo-ship-hull';
 import { CLEAN, KEEL, NAME, PAINTED_TEXT, deckAt } from './cargo-ship-kit';
 
-/** 竖起来、朝 +z 的圆环（贴到船壳上再按 ry 转）。 */
+/** The ring that stands up and faces +z (attach it to the hull and press ry to turn). */
 const hoop = (r: number, t: number) => pose(ring(r, t, 24, 4), { r: [Math.PI / 2, 0, 0] });
 
 const paintMark = (b: PropBuilder, geo: Parameters<PropBuilder['add']>[1]) =>
   b.add('paint_white', geo, [1, 1, 1], CLEAN);
 
-/** 船头的船名：艏楼那段船壳上（艏楼从 u 106 起，字宽约 8 m，整段都落在艏楼上）。 */
+/** The name of the ship on the bow: on the forecastle section of the hull (the forecastle starts from u 106, the word is about 8 m wide, and the entire section falls on the forecastle). */
 const NAME_AT = { u: 112, y: 8.3 };
 
 /**
- * 贴在船壳 (u, y) 处、s 舷的贴花：返回摆放和按船壳弯曲的起伏（贴花自己的 x 沿船长，z 是离切平面的距离），
- * 字的两头跟着船头收进去的船壳，不会悬空。
+ * Decal affixed to the hull at (u, y), s side: return placement and follow the undulations of the hull curvature (the decal's own x is along the length of the ship, z is the distance from the tangent plane),
+ * The two ends of the word follow the hull that is retracted by the bow of the ship and will not hang in the air.
  */
 const onHullFold = (u: number, y: number, s: number, off: number) => {
   const { p, ry } = onHull(u, y, s, 0),
@@ -26,7 +26,7 @@ const onHullFold = (u: number, y: number, s: number, off: number) => {
   return {
     at: { p, r: [0, ry, 0] as const },
     fold: {
-      // 每 0.25 m 一个折点就够贴住船壳（默认每 2 cm 一列，一行字几百列）
+      // One fold point every 0.25 m is enough to stick to the hull (default is one column every 2 cm, and there are hundreds of columns in one line)
       breaks: (lo: number, hi: number) =>
         Array.from({ length: Math.ceil((hi - lo) / 0.25) + 1 }, (_, i) =>
           Math.min(hi, lo + i * 0.25),
@@ -39,7 +39,7 @@ const onHullFold = (u: number, y: number, s: number, off: number) => {
   };
 };
 
-/** 一处吃水标尺：每 0.2 m 一道刻线，整米处写数字（偶数米），从吃水线写到 8 m。 */
+/** A draft scale: a score line every 0.2 m, numbers written in whole meters (even meters), and written from the waterline to 8 m. */
 const draftScale = (b: PropBuilder, u: number, s: number) => {
   for (let d = 3; d <= 8.001; d += 0.2) {
     const { p, ry } = onHull(u, KEEL + d, s);
@@ -57,7 +57,7 @@ const draftScale = (b: PropBuilder, u: number, s: number) => {
   }
 };
 
-/** 载重线标志：一个圆圈穿一道横线，右边一组季节载重线，上面一道甲板线。 */
+/** Load line mark: a circle with a horizontal line, a set of seasonal load lines on the right, and a deck line above. */
 const loadLine = (b: PropBuilder, u: number, s: number) => {
   const summer = KEEL + 6;
   const { p, ry } = onHull(u, summer, s);
@@ -79,7 +79,7 @@ const loadLine = (b: PropBuilder, u: number, s: number) => {
   paintMark(b, pose(box(0.3, 0.025, 0.01, Infinity), { p: deck.p, r: [0, deck.ry, 0] }));
 };
 
-/** 圆圈标志（球鼻艏：圈下一根竖线；艏侧推：圈里一个叉）。 */
+/** Circle symbol (bulb bow: a vertical line under the circle; bow thrust: a cross inside the circle). */
 const circleMark = (b: PropBuilder, u: number, y: number, s: number, cross: boolean) => {
   const { p, ry } = onHull(u, y, s);
   paintMark(b, pose(hoop(0.45, 0.04), { p, r: [0, ry, 0] }));
@@ -92,7 +92,7 @@ const circleMark = (b: PropBuilder, u: number, y: number, s: number, cross: bool
   }
 };
 
-/** 拖轮顶推位：两道竖线中间写 TUG。 */
+/** Tug pushing position: TUG is written between the two vertical lines. */
 const tugMark = (b: PropBuilder, u: number, s: number) => {
   const y = 4.2,
     { p, ry } = onHull(u, y, s);
@@ -103,7 +103,7 @@ const tugMark = (b: PropBuilder, u: number, s: number) => {
   }
 };
 
-/** 船壳上的标记。 */
+/** Markings on the hull. */
 export const buildMarks = (b: PropBuilder) => {
   for (const s of [-1, 1]) {
     const { at, fold } = onHullFold(NAME_AT.u, NAME_AT.y, s, 0.05);

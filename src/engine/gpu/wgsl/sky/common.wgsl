@@ -2,7 +2,7 @@
 fn skyToSun(d: vec3f) -> f32 { return skyToSunP(d, sky.sunDir.xyz); }
 fn horizonColor(d: vec3f) -> vec3f {
   let warmC = horizonColorP(d, sky.sunDir.xyz, sky.hor.rgb, sky.horAway.rgb);
-  // 不带落日辉光的地平线（horizonColorP 去掉朝太阳那几层暖色），按 weather.z 混回去
+  // Horizon without sunset glow (horizonColorP minus sun-facing warm layers), blended back by weather.z
   let ts = skyToSunP(d, sky.sunDir.xyz);
   let plainC = mix(sky.horAway.rgb, sky.horAway.rgb * 1.25 + vec3f(0.05, 0.03, 0.02), smoothstep(0.2, 0.75, ts));
   return mix(plainC, warmC, sky.weather.z);
@@ -12,7 +12,7 @@ const SKY_SEAM_BAND: f32 = 0.35;
 
 struct SkyClouds { color: vec3f, cov: f32, scud: f32 };
 
-// 太阳还能被看到多少：阴天程度高了，日盘、日晕和所有被太阳照亮的暖边一起消失（默认 1）
+// How much sun remains visible: high overcast hides disc, halo, and sun-lit warm edges (default 1)
 fn skySunSeen() -> f32 { return 1.0 - smoothstep(0.3, 0.85, sky.weather.y); }
 
 fn skyClouds(cuv: vec2f, d: vec3f, h: f32, ts: f32, mu: f32, s: f32, hc: vec3f) -> SkyClouds {
@@ -75,7 +75,7 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
   var clearC = mix(hc, midC, smoothstep(0.0, 0.17, h));
   clearC = mix(clearC, vec3f(0.085, 0.145, 0.24), smoothstep(0.10, 0.5, h));
   clearC *= sky.tint.rgb;
-  // 阴天时日晕和日盘整个被云挡住（只按混合比例压还会透出很亮的一点）
+  // Overcast: halo and disc fully occluded by clouds (blend-only would still leak a bright point)
   let sunSeen = skySunSeen();
   if (d.y < 0.0) {
     let t = clamp(-d.y * 5.0, 0.0, 1.0);
@@ -89,8 +89,8 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
 
   let cuvPlanar = d.xz / (h + 0.10) * vec2f(0.62, 0.95);
   let hi = smoothstep(0.08, 0.42, h);
-  // 高处的云按方位角 atan2 取样，正北（d.z < 0、d.x = 0）方位角从 +π 跳到 −π，云会断开一条竖缝。
-  // 靠近正北时再用一个在那里连续的方位角（断点挪到正南）取一次，两份结果交叉淡化
+  // High clouds sampled by azimuth atan2; at north (d.z < 0, d.x = 0) azimuth jumps +π to −π — vertical seam.
+  // Near north, second sample with continuous azimuth (discontinuity moved to south); cross-fade both
   let az = atan2(d.x, d.z);
   let seamW = smoothstep(3.14159265 - SKY_SEAM_BAND, 3.14159265, abs(az)) * step(0.0001, hi);
   let elev = asin(clamp(d.y, -1.0, 1.0)) * 0.95;
@@ -109,7 +109,7 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
   let scudC = mix(vec3f(0.10, 0.11, 0.14), uHor * 1.5, pow(ts, 3.0) * sky.weather.z) + uSunCol * pow(s, 24.0) * 2.0 * sunSeen;
   col = mix(col, scudC, scud);
 
-  // 阴天：整片压成一层灰云，越往天顶越暗；日盘和日晕一起被遮住
+  // Overcast: flatten to gray deck, darker toward zenith; disc and halo occluded together
   let overcast = sky.weather.y;
   let deckC = mix(sky.horAway.rgb * 0.9 + vec3f(0.035, 0.038, 0.044), vec3f(0.045, 0.05, 0.058), smoothstep(0.0, 0.6, h));
   col = mix(col, deckC, overcast * smoothstep(-0.02, 0.06, h));

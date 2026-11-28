@@ -1,11 +1,11 @@
 /**
- * 第一人称的两只手（战术手套）。
+ * Two hands (tactical gloves) for the first person.
  *
- * 手的局部坐标：原点在手腕，手指朝 −z，手背朝 +y，掌心朝 −y；按右手建（拇指在 −x），左手镜像。
- * 每只手出一个布料几何（掌、指、腕带、袖子）和一个护甲几何（指根圆顶护片、手背板，用橡胶材质）；
- * 扣扳机那只手的食指另出"伸直 / 扣下"两份顶点数相同的几何，create.ts 在两者之间插值。
- * 手套：狼棕色布面，指尖一层深一点的麂皮，指根和手背是黑色模压护甲，每根手指第一节背面一块护垫，
- * 腕口一圈魔术贴腕带和橙色拉环；袖子是深蓝色，腕口一圈针织罗纹。
+ * Local coordinates of hands: original point on the wrist, finger to -z, hand to +y, hand to hand, hand to hand -y; right hand ( thumb to x), left hand mirror.
+ * (a) The geometry of the fabric (hand, finger, wristband, sleeves) and of the armour per hand (the dome, hand backboard, rubber material);
+ * The index finger that pulls the trigger has the same geometry of the two vertexes, the value of which is inserted between them.
+ * Gloves: Wolves brown cloth, a deeper skin on the tip of the finger, the root of the finger and the back of the hand is a black emulsor, a cushion on the back of each finger,
+ * A circle of magic wristbands and orange salad rings in the wrists; the sleeves are deep blue and the wrists are threaded.
  */
 import {
   BufferAttribute,
@@ -21,7 +21,7 @@ import {
 } from '../../three/binds';
 import { merge, paint, type RGB } from './model-kit';
 
-/** 一根手指三个关节的弯曲（弧度，往掌心弯为正）和指根的左右张开。 */
+/** The bends of the three joints of a single finger (radians, bending straight to the palm) and the roots of the finger open. */
 export interface FingerCurl {
   base: number;
   mid: number;
@@ -30,13 +30,13 @@ export interface FingerCurl {
 }
 
 export interface HandSpec {
-  /** 'left' 是右手的镜像。 */
+  /** 'lift' is the mirror of the right hand. */
   side: 'right' | 'left';
-  /** 食指、中指、无名指、小指；null 表示这根手指另出（扣扳机的食指）。 */
+  /** An index finger, middle finger, no name, small finger; null indicates that the finger is removed (the index finger of the trigger). */
   fingers: readonly (FingerCurl | null)[];
-  /** 拇指三节各自的方向（右手的局部坐标，不必归一化）。 */
+  /** The direction Compilation of the thumbs of each of the three sections (local coordinates of the right hand, not necessarily unified). */
   thumb: readonly (readonly [number, number, number])[];
-  /** 袖子的长度（米，0 = 不画袖子）和方向（右手的局部坐标）。 */
+  /** Length (m, 0 = no sleeve) and direction (local coordinates of right hand). */
   sleeve: number;
   forearm?: readonly [number, number, number];
 }
@@ -44,22 +44,22 @@ export interface HandSpec {
 export interface HandModel {
   fabric: BufferGeometry;
   armor: BufferGeometry;
-  /** 扣扳机的食指：[伸直，扣下]，顶点一一对应。 */
+  /** The index finger of the trigger: [Stand straight, pull down], corresponding to the vertex. */
   index?: [BufferGeometry, BufferGeometry];
 }
 
-/** glove_fabric 的底色（materials/decals.ts，0x343432）换成线性值；顶点色乘在它上面。 */
+/** Glove fabric's base colour (materials/decals.ts, 0x344332) is replaced by a linear value; the vertex colour is multiplied by it. */
 const FABRIC_BASE = [0x34, 0x34, 0x32].map((c) => srgbToLinear(c / 255));
 function srgbToLinear(c: number): number {
   return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
-/** 想要的屏幕颜色（sRGB 十六进制）→ 乘在 glove_fabric 底色上的顶点色。 */
+/** The desired screen colour (sRGB he Consultations Modification) times the vertex color on the base colour of Glove fabric. */
 const tint = (hex: number): RGB => {
   const rgb = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map((c) => srgbToLinear(c / 255));
   return [rgb[0]! / FABRIC_BASE[0]!, rgb[1]! / FABRIC_BASE[1]!, rgb[2]! / FABRIC_BASE[2]!];
 };
 
-/** 手套各部分的颜色：狼棕布面、深一点的麂皮指尖和缝线、黑色护垫、灰黑腕带、橙色拉环、深蓝袖子。 */
+/** The colours of the various parts of the gloves are: wolf tans, a deeper fingertip and suture, black pads, gray wrist bands, orange zipper, deep blue sleeves. */
 const TINT = {
   fabric: tint(0xb9976b),
   suede: tint(0x8c6c4c),
@@ -70,15 +70,15 @@ const TINT = {
   sleeve: tint(0x283a58),
   cuff: tint(0x1f2a40),
   groove: tint(0x1c1c1d),
-  /** 护甲用 rubber 材质，顶点色只微调。 */
+  /** Armored rubber material, vertex only slightly. */
   armor: [1, 1, 1.05],
 } satisfies Record<string, RGB>;
 
 /**
- * 手的尺寸按人手的比例算：掌长 PALM_LEN（手腕到指根），中指长 MIDDLE_LEN；
- * 各指长度是中指的 REL 倍，三节都按 0.49 / 0.29 / 0.22 分；指根粗 0.98 cm 乘各指的系数，每过一节细 9%。
- * 指根按各指的宽度（2.2 倍半径）从左到右依次排开；前后落在一段半径 6 cm 的弧上（圆心在手掌中段偏拇指一侧），
- * 中指最靠前，往两边退。
+ * The size of the hand is measured by the ratio of the hand: the hand length PALM LEN, the medium finger length MDDDLE LEN;
+ * Each finger length is equal to the middle finger of REL, with three sections at 0.49 / 0.29 / 0.22; each section is fine by 9 per cent with a factor of 0.98 cm thick.
+ * Point root lined from left to right by the width of each finger (2.2 radius); drops back and forth on an arc with a radius of 6 cm (circle by thumb in the middle of hand),
+ * The middle finger is the one that leans forward.
  */
 const PALM_LEN = 0.095;
 const MIDDLE_LEN = 0.098;
@@ -101,7 +101,7 @@ const FINGERS = REL.map((rel, i) => ({
   lens: SPLIT.map((f) => MIDDLE_LEN * rel * f),
   r: [0, 1, 2].map((j) => BASE_R[i]! * (1 - 0.09 * j)),
 }));
-/** 拇指：根部在掌心一侧、掌宽 0.3 处，三节是中指长的 0.43 / 0.32 / 0.27，粗细是中指根的 1.25 / 1.15 / 1.05 倍。 */
+/** Thumb: The root is on the side of the palm, at 0.3, the three sections are 0.43/0.32 / 0.27 in the medium finger length and 1.25 / 1.15 / 1.05 times Benefits. */ 149;
 const THUMB = {
   base: [-0.3 * 0.082, -0.011, -0.2 * PALM_LEN] as const,
   lens: [0.43, 0.32, 0.27].map((f) => MIDDLE_LEN * f),
@@ -109,11 +109,11 @@ const THUMB = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// 几何
+// Geometry
 
 /**
- * 一节指骨：两头是半球的锥形胶囊，沿 dir 长 len，粗细从 r0 到 r1。
- * 截面略扁（左右 1.08、前后 0.9），扁的方向朝 up（手背那一侧）。
+ * A section of the bone: the cone capsules of the hemisphere, 27. Simultaneously, the length of the leg along the dir is from r0 to r1.
+ * It's a bit flat (close 1.08, back 241, back 0.9) and in the direction of up.
  */
 const phalanx = (p0: Vector3, dir: Vector3, up: Vector3, len: number, r0: number, r1: number) => {
   const prof: Vector2[] = [],
@@ -133,7 +133,7 @@ const phalanx = (p0: Vector3, dir: Vector3, up: Vector3, len: number, r0: number
   return geo.applyMatrix4(new Matrix4().makeBasis(side, dir, back).setPosition(p0));
 };
 
-/** 椭球：中心、三个半径，按 (side, dir, up) 摆放（不给就是坐标轴方向）。 */
+/** Ellipse: Centre, three radiuss, press (side, dir, up) set (or direction of the Source axis). */
 const ellipsoid = (
   c: Vector3,
   rx: number,
@@ -148,7 +148,7 @@ const ellipsoid = (
     : geo.translate(c.x, c.y, c.z);
 };
 
-/** 掌心的放样：一串超椭圆截面（中心 cx、cy，半宽 a，半厚 b），两端封口。 */
+/** Palm loft: superellipse cross-sections (center cx, cy; semi-axes a, b), capped ends. */
 const loft = (
   sections: readonly { z: number; cx: number; cy: number; a: number; b: number }[],
   n = 2.1,
@@ -177,7 +177,7 @@ const loft = (
       idx.push(a, c, b, b, c, d);
     }
   }
-  // 两端封口：各加一个中心点
+  // Two ports: one centre each
   for (const [i, flip] of [
     [0, false],
     [sections.length - 1, true],
@@ -198,7 +198,7 @@ const loft = (
   return indexed(pos, idx);
 };
 
-/** 一条贴在手腕外面的弧形带子：沿超椭圆从角度 t0 到 t1，z 从 z0 到 z1，厚 thick。 */
+/** An arc tape attached to the wrist: t0 to t1, z from z0 to z1, thick tin. */
 const band = (
   z0: number,
   z1: number,
@@ -243,7 +243,7 @@ const band = (
   return indexed(pos, idx);
 };
 
-/** 位置数组加三角形索引，算好法线。 */
+/** Place arrays plus triangle indexes, good method lines. */
 const indexed = (pos: number[], idx: number[]): BufferGeometry => {
   const geo = new BufferGeometry();
   geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
@@ -253,8 +253,9 @@ const indexed = (pos: number[], idx: number[]): BufferGeometry => {
 };
 
 /**
- * 贴在手背上的一块模压护板：外形 outline（x、z），厚 thick，边缘一圈软倒角；
- * 挤出段的底面在 y0（倒角再往下多出 0.45·thick），往两侧按手背的弧度往下弯（离中线 x 处下沉 curve·x²）。
+ * (a) A mimolec plate attached to the back of the hand: outward outline (x, z), thick thick, a soft back corner on the edge;
+ * Molded back plate: outline in xz, thickness thick, soft bevel on the rim;
+ * extruded bottom at y0 (bevel extends 0.45·thick below), bent down along hand curvature (sag curve·x² from centerline).
  */
 const backPlate = (
   outline: readonly (readonly [number, number])[],
@@ -274,7 +275,7 @@ const backPlate = (
   const pos = geo.getAttribute('position')!;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
-    // 转过来以后挤出方向朝 −y：整块往上抬一个厚度，底面落在 y0
+    // Turn around and squeeze out the direction -y: the whole piece lifts a thickness up and the bottom drops at y0
     pos.setY(i, pos.getY(i) + y0 + thick - curve * x * x);
   }
   geo.computeVertexNormals();
@@ -282,7 +283,7 @@ const backPlate = (
 };
 
 // ---------------------------------------------------------------------------------------------
-// 手指
+// Finger.
 
 interface Segment {
   p0: Vector3;
@@ -293,7 +294,7 @@ interface Segment {
   r1: number;
 }
 
-/** 一根手指从指根起的三节：每过一个关节，方向和手背朝向一起往掌心转 curl 的角度。 */
+/** Three sections of a finger from the root: each joint, in the direction and back of the hand, to the point of the hand. */
 const fingerChain = (
   base: Vector3,
   lens: readonly number[],
@@ -317,7 +318,7 @@ const fingerChain = (
   return segs;
 };
 
-/** 一根手指的几何：三节胶囊，指尖一节是麂皮色，第一节背面一块黑色护垫，第二节背面一道缝线。 */
+/** The geometry of a finger: three capsules, a finger-point section with skin colour, a black pad on the back of the first section and a stitch on the back of the second section. */
 const fingerGeometry = (segs: Segment[]): BufferGeometry => {
   const parts: BufferGeometry[] = [];
   segs.forEach((s, j) => {
@@ -348,7 +349,7 @@ const fingerGeometry = (segs: Segment[]): BufferGeometry => {
         paint(ellipsoid(c, s.r0 * 0.12, s.len * 0.42, s.r0 * 0.14, basis, [5, 3]), TINT.seam, 0),
       );
     }
-    // 两侧的缝线：顺着指节，略凸出布面
+    // Sutures on both sides: a little bit of the cloth along the fingers. Noodles.
     for (const sx of [-1, 1]) {
       const c = s.p0
         .clone()
@@ -358,7 +359,7 @@ const fingerGeometry = (segs: Segment[]): BufferGeometry => {
         paint(ellipsoid(c, s.r0 * 0.07, s.len * 0.46, s.r0 * 0.1, basis, [5, 3]), TINT.seam, 0),
       );
     }
-    // 关节处一圈布料的褶：比指节粗一点的扁环
+    // A ring of fabric at the joint: a flat ring thicker than a finger.
     if (j > 0) {
       const ring = new SphereGeometry(1, 12, 4).scale(s.r0 * 1.1, s.r0 * 0.22, s.r0 * 0.98);
       parts.push(
@@ -383,7 +384,7 @@ const segmentsAlong = (
     segs: Segment[] = [];
   dirs.forEach((d, j) => {
     const dir = new Vector3(d[0], d[1], d[2]).normalize(),
-      // 拇指指甲大致朝 −x 和 +y 之间
+      // The thumbnail is roughly between -x nomenclature and +y Investigator.
       up = new Vector3(-0.6, 0.8, 0)
         .addScaledVector(dir, -dir.dot(new Vector3(-0.6, 0.8, 0)))
         .normalize(),
@@ -397,7 +398,7 @@ const segmentsAlong = (
 };
 
 // ---------------------------------------------------------------------------------------------
-// 整只手
+// Programming.
 
 const PALM = [
   { z: 0.006, cx: -0.002, cy: -0.002, a: 0.029, b: 0.018 },
@@ -408,7 +409,7 @@ const PALM = [
   { z: -0.101, cx: 0, cy: 0.001, a: 0.033, b: 0.0085 },
 ] as const;
 
-/** 镜像成左手：x 取反，三角形绕向反过来。 */
+/** Mirror to left hand: x to reverse, triangle to reverse. */
 const mirrorX = (geo: BufferGeometry): BufferGeometry => {
   const pos = geo.getAttribute('position')!,
     nrm = geo.getAttribute('normal'),
@@ -446,14 +447,14 @@ const mirrorX = (geo: BufferGeometry): BufferGeometry => {
   return geo;
 };
 
-/** 建一只手。indexPoses 给了就另出扣扳机食指的伸直 / 扣下两份。 */
+/** Build a hand. The indexPoses gave another finger to pull the trigger straight/ pulled two. */
 export function buildHand(
   spec: HandSpec,
   indexPoses?: readonly [FingerCurl, FingerCurl],
 ): HandModel {
   const fabric: BufferGeometry[] = [],
     armor: BufferGeometry[] = [];
-  // 掌：放样的掌身，拇指根和小指根两块肌肉的隆起
+  // A 06: The rise of the muscles of the hands, the thumbs and the little fingers.
   fabric.push(paint(loft(PALM), TINT.fabric, 0.12));
   fabric.push(
     paint(ellipsoid(new Vector3(-0.026, -0.012, -0.032), 0.015, 0.014, 0.03), TINT.fabric, 0.12),
@@ -461,7 +462,7 @@ export function buildHand(
   fabric.push(
     paint(ellipsoid(new Vector3(0.026, -0.013, -0.03), 0.012, 0.012, 0.03), TINT.fabric, 0.12),
   );
-  // 四根手指
+  // Four fingers.
   spec.fingers.forEach((curl, i) => {
     if (!curl) {
       return;
@@ -469,9 +470,9 @@ export function buildHand(
     const f = FINGERS[i]!;
     fabric.push(fingerGeometry(fingerChain(new Vector3(f.x, 0.001, f.z), f.lens, f.r, curl)));
   });
-  // 拇指
+  // Thumb
   fabric.push(fingerGeometry(segmentsAlong(THUMB.base, spec.thumb, THUMB.lens, THUMB.r)));
-  // 手背：指根一排圆顶护片、中间一条连接的硬条、手背一块带三道通气缝的护板
+  // On the back: a row of domes, a connected Stifler, a three-season panel on the back.
   FINGERS.forEach((f, i) => {
     const s = i === 3 ? 0.85 : 1;
     armor.push(
@@ -485,7 +486,7 @@ export function buildHand(
   armor.push(
     paint(ellipsoid(new Vector3(-0.001, 0.0128, -0.085), 0.041, 0.0052, 0.0125), TINT.armor, 0.04),
   );
-  // 手背一块六角形的模压护板，中间一纵一横两道槽把它分成四块
+  // He's got a hexagonal pressure plate on his hands, and he splits it into four pieces in the middle of two troughs.
   armor.push(
     paint(
       backPlate(
@@ -507,7 +508,7 @@ export function buildHand(
       0.04,
     ),
   );
-  // 护板上一纵一横两道槽：贴着护板顶面，横槽按护板的弧度分段往两侧下沉
+  // A two-way trough on the plate: the top of the plate, which sank down on Taskforce rad.
   const plateTop = (x: number): number => 0.0168 + 0.0032 + 0.0014 - 5.2 * x * x + 0.0002;
   fabric.push(
     paint(ellipsoid(new Vector3(0, plateTop(0), -0.049), 0.0011, 0.0006, 0.022), TINT.groove, 0),
@@ -518,7 +519,7 @@ export function buildHand(
       paint(ellipsoid(new Vector3(x, plateTop(x), -0.049), 0.0032, 0.0006, 0.0011), TINT.groove, 0),
     );
   }
-  // 腕口：一圈魔术贴腕带（盖住手背到小指一侧），小指一侧伸出一个橙色拉环
+  // Wrestling: A magic wristband with an orange zipper on the side of the finger.
   fabric.push(
     paint(
       band(0.0, 0.016, -0.002, -0.002, 0.0315, 0.019, 0.0028, -0.45, Math.PI + 0.45),
@@ -535,7 +536,7 @@ export function buildHand(
       0.05,
     ),
   );
-  // 袖子：深蓝色布筒，腕口一圈针织罗纹
+  // Sleeves: Deep blue drums, threads of the wrist.
   if (spec.sleeve > 0) {
     const f = new Vector3(...(spec.forearm ?? [0, 0, 1])).normalize(),
       side = new Vector3(0, 1, 0).cross(f).normalize(),
@@ -588,12 +589,12 @@ export function buildHand(
 }
 
 /**
- * 两只手的姿势是解出来的（scripts 不入库，做法见 docs/design-notes.md）：
- * 在步枪的握把 / 前握把 / 下机匣 / 扳机护圈几何上，按网格搜每根手指三个关节的弯曲，
- * 让各节指腹到表面的距离等于手指半径、不穿进去，角度尽量小。前臂方向是手腕指向肘的方向（肘在手腕后下方、靠外）。
+ * The positions of the two hands are solved.
+ * On the handle of the rifle / holding the handle / down the receiver / wrench geometry, searching the three joints of each finger in a grid,
+ * Distance Juridically to the surface of the section fingers is equal to the radius of the finger and does not penetrate it with as small an angle as possible. The direction of the forearms is the direction of the wrist towards the elbow (the elbow is behind the wrist, leaning outside).
  */
 
-/** 握握把的右手：中指、无名指、小指绕过握把；食指另出（TRIGGER_INDEX）；一截短袖子盖住手腕的断面。 */
+/** The right hand of the grip: the middle finger, the unnamed finger, the small finger bypasses the handle; the index finger comes out (TRIGER INDEX); a short sleeve cap breaks the wrist. */
 export const TRIGGER_HAND: HandSpec = {
   side: 'right',
   fingers: [
@@ -611,13 +612,13 @@ export const TRIGGER_HAND: HandSpec = {
   sleeve: 0.06,
 };
 
-/** 扣扳机的食指：伸直时贴着下机匣右侧，扣下时第一节压在扳机前缘。 */
+/** The index finger of the trigger: the right side of the box is attached when it is stretched straight and the first section is in front of the trigger. */
 export const TRIGGER_INDEX: readonly [FingerCurl, FingerCurl] = [
   { base: 0.12, mid: 0, tip: 0, spread: 0.03 },
   { base: 0.14, mid: 1.82, tip: 0.86, spread: 0 },
 ];
 
-/** 握前握把的左手（按右手写，镜像）：四指紧包前握把上部，拇指贴靠护木左上侧向前（Thumb-Break 战术握持）。 */
+/** The left hand of the front hand (right hand writing, mirror): the upper hand of the handle with four fingers in front, the thumb against the upper left Standardization (Thumb-Break tactical hold). */
 export const SUPPORT_HAND: HandSpec = {
   side: 'left',
   fingers: [
@@ -635,7 +636,7 @@ export const SUPPORT_HAND: HandSpec = {
   sleeve: 0.12,
 };
 
-/** 换弹抓握弹匣的左手（Beer-Can Grip，按右手写、镜像）：四指平行包紧矩形弹匣前脊与右侧面，拇指贴压弹匣左侧壁。 */
+/** Switching to the left hand (Beer-Can Grip, right handwritten, mirror): a four-finger parallel to the front ridge and right side of the rectangular cartridge, with Asia's thumb on the left side of the cartridge. */
 export const SUPPORT_MAG_HAND: HandSpec = {
   side: 'left',
   fingers: [

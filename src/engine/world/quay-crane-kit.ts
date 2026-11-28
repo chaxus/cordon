@@ -1,10 +1,10 @@
 /**
- * 岸桥吊机的尺寸、颜色和几个造型小工具（world/quay-crane*.ts 共用）。
+ * Quay crane dimensions, colors and several styling gadgets (shared by world/quay-crane*.ts).
  *
- * 按一台支线岸桥（feeder STS）定：轨距跟着码头的两条轨道（world/quay.ts 的 QUAY.rails，10 m）；
- * 两侧门腿前后相距 19 m，门架下净空宽；主梁底高 33 m；臂架放平在工作位置，伸出海侧轨道 45 m；后伸 12 m；
- * A 形塔架顶高约 55 m。
- * 坐标：x 是世界的 x（臂架方向，越大越往海里），y 朝上，z 是世界的 z（每台吊机按它的中心 zc 摆）。
+ * Based on a feeder STS: the track gauge follows the two tracks of the terminal (QUAY.rails of world/quay.ts, 10 m);
+ * The distance between the front and rear door legs on both sides is 19 m, and the clearance under the door frame is wide; the bottom height of the main beam is 33 m; the boom is placed flat in the working position and extends 45 m out of the seaside track; the rear extension is 12 m;
+ * The top height of the A-shaped tower is approximately 55 m.
+ * Coordinates: x is the x of the world (the direction of the boom, the larger it is, the farther to the sea), y is upward, z is the z of the world (each crane swings according to its center zc).
  */
 import type { BufferGeometry } from '../three/binds';
 import { BufferAttribute, Matrix4, Vector3 } from '../three/binds';
@@ -12,19 +12,19 @@ import { box, cyl, type RGB, type V3 } from '../props/kit';
 import { propSpec } from '../props/runtime';
 import { QUAY } from './quay';
 
-/** 主尺度。 */
+/** Main scale. */
 export const CRANE = {
   land: QUAY.rails[0],
   sea: QUAY.rails[1],
-  /** 同一条轨道上两条腿离吊机中心多远（沿 z）。 */
+  /** How far are the two legs on the same track from the center of the crane (along z). */
   legZ: 9.5,
   railTop: QUAY.railTop,
-  /** 门腿：底部、顶部的截面边长；门腿顶（门架横梁底）高。 */
+  /** Door legs: the cross-sectional side lengths of the bottom and top; the height of the top of the door legs (bottom of the door frame beam). */
   leg: { bottom: 1.3, top: 1.0, topY: 31 },
-  /** 门架横梁（沿 z 连起同一轨道上的两条腿）的高；下横梁（沿 x 连起陆侧、海侧腿）的高。 */
+  /** The height of the mast beam (connecting the two legs on the same track along z); the height of the lower beam (connecting the land and sea side legs along x). */
   portalH: 2,
   lowTieY: 15,
-  /** 主梁：两根箱形梁中线离吊机中心的距离、宽、高、底高；后伸端、臂架铰点、臂架头的 x。 */
+  /** Main beam: the distance, width, height, and bottom height of the center line of the two box beams from the center of the crane; x of the rear extension end, hinge point of the boom, and boom head. */
   girder: {
     z: 2.8,
     w: 1.1,
@@ -34,45 +34,45 @@ export const CRANE = {
     hinge: QUAY.rails[1] + 1.2,
     tip: QUAY.rails[1] + 45,
   },
-  /** 臂架头的梁高（铰点以外往外渐细）。 */
+  /** The beam height of the boom head (it tapers outward beyond the hinge point). */
   tipH: 1.4,
-  /** A 形塔架：前腿、后腿脚的 x，顶的 x、y、半宽。 */
+  /** A-shaped tower: x of front and rear legs, x, y of top, half-width. */
   apex: { front: QUAY.rails[1], back: QUAY.rails[0] + 3.5, x: QUAY.rails[1] - 1.5, y: 55, z: 2.2 },
-  /** 小车停在货轮中线上方。 */
+  /** The car stopped above the center line of the freighter. */
   trolleyX: QUAY.shipX,
-  /** 吊具抓着的箱子的箱顶高。 */
+  /** The ceiling of the box held by the spreader is high. */
   boxTop: 22,
 } as const;
-/** 主梁顶（小车轨道底）高。 */
+/** The top of the main beam (bottom of the trolley track) is high. */
 export const GIRDER_TOP = CRANE.girder.y + CRANE.girder.h;
-/** 主梁外侧面离吊机中心多远。 */
+/** How far is the outer side of the main beam from the center of the crane. */
 export const GIRDER_OUT = CRANE.girder.z + CRANE.girder.w / 2;
-/** 主梁外侧走道的格栅面高（梁底以上 0.4 m）。 */
+/** The height of the grating surface of the walkway outside the main beam (0.4 m above the bottom of the beam). */
 export const WALK_Y = CRANE.girder.y + 0.4;
-/** 门腿脚（平衡梁顶）的高：两级台车、平衡梁叠起来比轨顶高 1.6 m。 */
+/** The height of the door legs (top of the balance beam): the stacked two-stage trolley and balance beam are 1.6 m higher than the top of the rail. */
 export const LEG_FOOT = CRANE.railTop + 1.6;
-/** 门腿在 y 高处的截面边长（按收分）。 */
+/** The length of the cross-section side of the door leg at height y (in points). */
 export const legWidth = (y: number) =>
   CRANE.leg.bottom +
   ((CRANE.leg.top - CRANE.leg.bottom) * (y - LEG_FOOT)) / (CRANE.leg.topY - LEG_FOOT);
 /**
- * 塔腿和拉杆落脚的耳板：在走道外面（走道外沿在 GIRDER_OUT + 0.95），中心离吊机中心 LUG_Z；
- * 离得够远，塔腿内侧升到小车车顶的高度时还在小车车架（±(girder.z + 0.45)）外面。
+ * The ear plates of the tower legs and tie rods: outside the walkway (the outer edge of the walkway is at GIRDER_OUT + 0.95), and the center is LUG_Z away from the center of the crane;
+ * Far enough away, when the inner side of the tower legs rises to the height of the car roof, it is still outside the car frame (±(girder.z + 0.45)).
  */
 export const LUG_Z = GIRDER_OUT + 1.65;
-/** 耳板中心的高（耳板坐在挑架顶上，挑架顶面就是走道格栅的底面）。 */
+/** The height of the center of the ear plate (the ear plate sits on the top of the overhang, and the top of the overhang is the bottom surface of the walkway grille). */
 export const LUG_Y = WALK_Y - 0.03 + 0.3;
-/** 40 尺箱的长、高、宽（道具的尺寸表）。 */
+/** The length, height, and width of the 40-foot box (dimension chart of the prop). */
 const [BOX_LEN, BOX_HEIGHT, BOX_W] = propSpec('container40');
 export const BOX = { len: BOX_LEN, h: BOX_HEIGHT, w: BOX_W };
-/** 小车：车轮半径，轮轴高（车轮压在 0.15 m 高的小车轨道上）；车架底就在轮轴高，起升钢丝绳从车架底垂下去。 */
+/** Car: wheel radius, wheel axle height (the wheels are pressed on the 0.15 m high car track); the bottom of the car frame is at the height of the wheel axle, and the lifting wire rope hangs from the bottom of the car frame. */
 export const TROLLEY = { wheelR: 0.3, axle: GIRDER_TOP + 0.15 + 0.3 };
-/** 吊具各层的高差：旋锁箱底到吊具主梁中心、主梁中心到上架底、上架底到上架滑轮中心。 */
+/** The height difference of each layer of the spreader: the bottom of the twist lock box to the center of the main beam of the spreader, the center of the main beam to the bottom of the upper shelf, and the bottom of the upper shelf to the center of the upper shelf pulley. */
 export const SPREADER = { lock: 0.43, head: 0.275, sheave: 0.8 };
 
 /**
- * 两台吊机：一台在船头那一带（四组台车落在码头缆桩之间：缆桩在 z −22、−12、−2、9），有碰撞；
- * 一台在同一条船的尾部、生活楼后面（围栏外面，不建碰撞，码头的轨道铺不到那里，吊机自己带一段）。
+ * Two cranes: one is in the bow area (four sets of trolleys fall between the dock bitts: the bitts are at z −22, −12, −2, and 9), there is a collision;
+ * One is at the stern of the same ship, behind the living building (outside the fence, no collision is built, the track of the dock cannot be laid there, so the crane has to bring its own section).
  */
 export const CRANE_SITES = {
   main: { zc: -7, id: 'QC 07', solid: true },
@@ -80,30 +80,30 @@ export const CRANE_SITES = {
 } as const;
 export type CraneSite = (typeof CRANE_SITES)[keyof typeof CRANE_SITES];
 
-/** 颜色和做旧。UNTINTED 是不另外染色（材质本身已经是深色钢、玻璃、警示纹）。 */
+/** Color and distressing. UNTINTED means no additional dyeing (the material itself is already dark steel, glass, and warning patterns). */
 export const STEEL_BLUE: RGB = [0.62, 0.72, 0.9];
 export const YELLOW: RGB = [1, 0.95, 0.85];
 export const WHITE: RGB = [0.95, 0.95, 0.96];
 export const GALV: RGB = [0.9, 0.9, 0.92];
 export const UNTINTED: RGB = [1, 1, 1];
 export const CLEAN = { ground: 0, streaks: 0.25 };
-/** 贴地的门腿、台车：贴地暗一点。 */
+/** Door legs and trolleys that are close to the floor: The ones that are close to the floor are darker. */
 export const LOW = { ground: 0.35, groundH: 1.5, streaks: 0.35 };
 
-/** 主梁在 x 处的梁高：铰点以内等高，臂架往外线性变细到臂架头。 */
+/** The beam height of the main beam at x: the same height within the hinge point, and the boom tapers linearly outward to the boom head. */
 export const girderH = (x: number) =>
   x <= CRANE.girder.hinge
     ? CRANE.girder.h
     : CRANE.girder.h +
       ((CRANE.tipH - CRANE.girder.h) * (x - CRANE.girder.hinge)) /
         (CRANE.girder.tip - CRANE.girder.hinge);
-/** 主梁在 x 处的梁底高。 */
+/** The base height of the main beam at x. */
 export const girderBottom = (x: number) => GIRDER_TOP - girderH(x);
 
 const UP = new Vector3(0, 1, 0);
 const ACROSS = new Vector3(1, 0, 0);
 
-/** 杆 a→c 的截面方向：side 水平（竖杆时沿 x），normal 垂直于 side 和杆。 */
+/** The cross-section direction of rod a→c: side is horizontal (along x when the rod is vertical), normal is perpendicular to side and rod. */
 export const beamBasis = (a: V3, c: V3) => {
   const dir = new Vector3(...c).sub(new Vector3(...a)).normalize(),
     side = new Vector3().crossVectors(dir, Math.abs(dir.y) > 0.999 ? ACROSS.clone().cross(UP) : UP);
@@ -112,7 +112,7 @@ export const beamBasis = (a: V3, c: V3) => {
   return { dir, side, normal: new Vector3().crossVectors(side, dir) };
 };
 
-/** 两点之间的方截面杆：截面 w 沿 beamBasis 的 side，d 沿 normal。 */
+/** Square section beam between two points: section w along side of beamBasis, d along normal. */
 export const beam = (a: V3, c: V3, w: number, d = w): BufferGeometry => {
   const { dir, side, normal } = beamBasis(a, c),
     from = new Vector3(...a),
@@ -125,8 +125,8 @@ export const beam = (a: V3, c: V3, w: number, d = w): BufferGeometry => {
 };
 
 /**
- * 竖着的方锥台（门腿）：底边 w0、顶边 w1、高 h，底面中心在 (x, y, z)。四个面是平的（法线按面算，不平滑）；
- * 贴图坐标按米（侧面 u 沿水平、v 沿高），和 box 一样，警示纹不会被拉长。
+ * Vertical square frustum (door leg): bottom side w0, top side w1, height h, and the bottom center is at (x, y, z). The four surfaces are flat (the normals are calculated according to the surface and are not smooth);
+ * The texture coordinates are in meters (u is horizontal along the side and v is high along the side). Like the box, the warning pattern will not be elongated.
  */
 export const taperBox = (w0: number, w1: number, h: number, [x, y, z]: V3): BufferGeometry => {
   const geo = cyl((w1 / 2) * Math.SQRT2, (w0 / 2) * Math.SQRT2, h, 4, false, 1)
@@ -148,12 +148,12 @@ export const taperBox = (w0: number, w1: number, h: number, [x, y, z]: V3): Buff
   return geo;
 };
 
-/** 吊具晃动的摆长：小车车架底到吊具上架滑轮中心。 */
+/** The swing length of the spreader is from the bottom of the trolley frame to the center of the upper pulley of the spreader. */
 export const ROPE_LEN =
   TROLLEY.axle - (CRANE.boxTop + SPREADER.lock + SPREADER.head + SPREADER.sheave);
 
 /**
- * 吊具晃动：按单摆的固有频率 √(g / L) 摆，摆幅随一阵阵的风慢慢变大变小；phase 让两台错开。返回绕 x、z 的转角。
+ * The spreader swings: it swings according to the natural frequency of a single pendulum √ (g / L), and the swing amplitude slowly increases and decreases with the gusts of wind; the phase staggers the two units. Returns the angle around x,z.
  */
 export const spreaderSway = (t: number, phase: number) => {
   const w = Math.sqrt(9.81 / ROPE_LEN),

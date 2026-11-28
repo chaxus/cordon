@@ -73,7 +73,7 @@ describe('berth4 mission layer', () => {
       expect(inside(relay.pos, terrain.min, terrain.max)).toBe(true);
     }
     expect(BERTH4_LEVEL.relays.find((r) => r.id === 'feed_b')?.zone).toBe('stacks');
-    // 桅杆在北端作业区里，离撤离点够远（撤离要跑一段）
+    // The mast is in the northern operating area, far enough away from the evacuation point (it takes a while to evacuate)
     const mast = BERTH4_LEVEL.mast!,
       works = zone('works')!;
     expect(inside([mast.at[0], 0, mast.at[1]], works.min, works.max)).toBe(true);
@@ -92,7 +92,7 @@ describe('berth4 mission layer', () => {
     for (const [x, y, z] of BERTH4_YARD_COVER) {
       if (y < 0.5) expect(onStack(x, z, 0.3), `${x},${z}`).toBe(false);
     }
-    // 积水坑 1.2 倍半径以内（还有一成多深的地方）不压在箱子下面
+    // Puddles within 1.2 times the radius (and more than 10% deep) will not be placed under the box
     const ring = [
       [0, 0],
       [1.2, 0],
@@ -109,7 +109,7 @@ describe('berth4 mission layer', () => {
         expect(onStack(x + u * rx, z + v * rz), `${x},${z}`).toBe(false);
       }
     }
-    // 制高点在 C1 箱顶上，楼梯脚在地面、楼梯南边
+    // The commanding point is on the top of C1 box, the foot of the stairs is on the ground, south of the stairs
     const [rx, ry, rz] = BERTH4_LEVEL.vantage.roof;
     expect(ry).toBeGreaterThan(2.5);
     expect(onStack(rx, rz)).toBe(true);
@@ -157,7 +157,7 @@ describe('railyard mission layer', () => {
     expect(level.relays.map((r) => r.prop)).toEqual(['keycard_case']);
     expect(level.hold?.seconds).toBeGreaterThan(0);
     const hold = level.hold!;
-    // 撤离点就在大门门洞，离控制柜的守点不远
+    // The evacuation point is right at the gate, not far from the guard point of the control cabinet.
     expect(
       Math.hypot(
         level.extraction.pos[0] - hold.gate.at[0],

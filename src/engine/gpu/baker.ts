@@ -1,6 +1,6 @@
 /**
- * 程序化材质烘焙（materials/index.ts bakeTextureSet 的 WebGPU 版）：
- * 表面着色器 → 3 张 rgba8 暂存（albedo / ORM / 高度）→ 解析成 albedo（sRGB）、ORM、法线三张带 mip 的贴图。
+ * Procedural material baking (WebGPU port of materials/index.ts bakeTextureSet):
+ * surface shader → 3 rgba8 scratch targets (albedo / ORM / height) → resolve to sRGB albedo, ORM, normal with mips.
  */
 
 import { BAKE_COPY_SHADER, BAKE_NORMAL_SHADER, bakeSurfaceShader } from './bake-shaders';
@@ -8,7 +8,7 @@ import type { TextureStore } from './textures';
 
 export type BakeRequest = {
   surface: string;
-  /** stamp.p，最多 4 个参数 */
+  /** stamp.p, up to 4 parameters */
   p: readonly number[];
   seed: number;
   size: number;
@@ -25,7 +25,7 @@ export const createBaker = (device: GPUDevice, textures: TextureStore): Baker =>
   const surfacePipelines = new Map<string, GPURenderPipeline>();
   const blitPipelines = new Map<string, GPURenderPipeline>();
   const scratch = new Map<number, GPUTexture[]>();
-  // 暂存目标只在烘焙时用（启动和预热时成批出现）：停下 4 秒就释放，不占整局的显存
+  // Scratch targets only used during baking (bursts at startup/warmup): release after 4 s idle, not for whole session
   const SCRATCH_IDLE_MS = 4000;
   let scratchTimer: ReturnType<typeof setTimeout> | undefined;
   const releaseScratchLater = (): void => {
@@ -35,7 +35,7 @@ export const createBaker = (device: GPUDevice, textures: TextureStore): Baker =>
       scratch.clear();
     }, SCRATCH_IDLE_MS);
   };
-  // 同 GL 暂存目标的 NearestFilter + RepeatWrapping（Sobel 取邻点要环绕）
+  // Same as GL scratch NearestFilter + RepeatWrapping (Sobel neighbors wrap)
   const nearestRepeat = device.createSampler({
     addressModeU: 'repeat',
     addressModeV: 'repeat',
@@ -118,7 +118,7 @@ export const createBaker = (device: GPUDevice, textures: TextureStore): Baker =>
       const pipeline = surfacePipeline(req.surface);
       const [s0, s1, s2] = scratchFor(size) as [GPUTexture, GPUTexture, GPUTexture];
       const enc = device.createCommandEncoder();
-      // BakeUniforms：uP vec4 @0，uSeed @16，uTexel @20（32 字节）
+      // BakeUniforms: uP vec4 @0, uSeed @16, uTexel @20 (32 bytes)
       const surfU = uniformBuffer(
         new Float32Array([
           req.p[0] ?? 0,

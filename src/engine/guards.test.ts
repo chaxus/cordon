@@ -146,12 +146,12 @@ describe('input polarity / viewmodel guards', () => {
     const gpu = read('./gpu/renderer.ts');
     expect(gpu).toMatch(/createGpuRenderer/);
     expect(gpu).toMatch(/createPost/);
-    // 画游戏模块搭出的场景图，不再画替身世界
-    // 渲染器只收每帧的数据（FrameInput）；场景图到数据的提取在 render/index.ts
+    // Draw game-built scene graph, not stub worlds
+    // Renderer consumes per-frame FrameInput; scene graph → data in render/index.ts
     expect(gpu).toMatch(/FrameInput/);
     expect(gpu).not.toMatch(/extractScene|traverse\(/);
     expect(read('./render/index.ts')).toMatch(/extractScene\(/);
-    // 几何体和贴图以 id 与打包好的内容交给渲染器：gpu/ 不读、不改场景对象的 needsUpdate
+    // Geometry/textures go as ids + packed payloads; gpu/ never reads or clears scene needsUpdate
     for (const f of [
       './gpu/renderer.ts',
       './gpu/scene-draw.ts',
@@ -162,7 +162,7 @@ describe('input polarity / viewmodel guards', () => {
     expect(gpu).not.toMatch(/buildGpuWorldFromLevel/);
     expect(gpu).toMatch(/shadowMap|CASCADE/);
     expect(gpu).toMatch(/encodeViewmodel/);
-    // 着色器文本在 gpu/wgsl/ 下（不是 .ts，按文件读）
+    // Shader sources live under gpu/wgsl/ (not .ts strings, loaded from files)
     const shaders = readCss('./gpu/wgsl/scene/draw.wgsl');
     expect(shaders).toMatch(/vs_skinned/);
     expect(shaders).toMatch(/vs_instanced/);
@@ -192,9 +192,9 @@ describe('input polarity / viewmodel guards', () => {
     expect(prelude).toMatch(/name:\s*'high'[\s\S]*?planar:\s*0\.5/);
     expect(prelude).toMatch(/name:\s*'high'[\s\S]*?rain:\s*1/);
     expect(prelude).toMatch(/name:\s*'ultra'[\s\S]*?planar:\s*1/);
-    // 平面反射在相机几乎不动时复用上一帧（world/mirror.ts）
+    // Planar reflections reuse previous frame when camera barely moves (world/mirror.ts)
     expect(read('./world/mirror.ts')).toMatch(/REUSE_FRAMES/);
-    // 雨丝条数随画质（quality.rain）走，远处雨丝提前丢弃（world/rain.ts、rain-streaks.wgsl）
+    // Rain streak count follows quality.rain; distant streaks culled early (world/rain.ts, rain-streaks.wgsl)
     expect(readCss('./gpu/wgsl/custom/rain-streaks.wgsl')).toMatch(/farDrop/);
     expect(read('./world/rain.ts')).toMatch(/Math\.round\(9e3 \* density\)/);
     const bank = read('./systems/fx-synth/bank.ts');
@@ -282,7 +282,7 @@ describe('input polarity / viewmodel guards', () => {
   });
 
   it('weapon maker stamp does not carry the original draft name', () => {
-    // 刻字的厂名在 markings.ts
+    // Stenciled factory names in markings.ts
     const markings = read('./systems/weapon/markings.ts');
     expect(markings).toMatch(/LINESMAN ARMS · K-LINE/);
     expect(markings).not.toMatch(/LONGSHORE|PAC-9/);
@@ -296,7 +296,7 @@ describe('input polarity / viewmodel guards', () => {
     expect(collect).toMatch(/isInstancedMesh/);
     const cone = read('./materials/telegraph-cone.ts');
     expect(cone).toMatch(/userData\['gpuSpec'\] = 'telegraph'/);
-    // 世界模块在 WebGPU 下不再走替身分支
+    // World modules no longer use stub branches under WebGPU
     for (const f of ['./world/level.ts', './world/backdrop.ts', './world/ground.ts']) {
       expect(read(f)).not.toMatch(/kind === 'webgpu'|createLevelGpu|gpuStandIn/);
     }
@@ -349,7 +349,7 @@ describe('input polarity / viewmodel guards', () => {
   it('prop builders: new kits registered from builders.ts', () => {
     const barrel = read('./props/builders.ts');
     expect(barrel).not.toMatch(/builders-structures/);
-    // 新写的道具按类在 props/portable、props/structures、props/machines，由 builders.ts 引入后注册
+    // Props register by category under props/portable, structures, machines via builders.ts imports
     for (const mod of [
       'portable/drums',
       'portable/wood',
@@ -407,7 +407,7 @@ describe('input polarity / viewmodel guards', () => {
     const fx = read('./systems/fx.ts');
     expect(fx).toMatch(/\bcreateFx\b/);
     expect(fx).not.toMatch(/fx-synth/);
-    // 音效直接从合成模块取，不经过特效模块
+    // Audio pulls from synth module directly, not through FX module
     expect(read('./systems/audio.ts')).toMatch(/from '\.\/fx-synth'/);
     expect(fx).not.toMatch(/const fxGenRifleShot\b/);
     expect(fx).not.toMatch(/const fxSoundBank\b/);

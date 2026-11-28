@@ -1,11 +1,11 @@
 /**
- * 撤离用的接应艇：一艘 7.5 m 级的救援硬底充气艇（RIB）。
+ * Evacuation response boat: a 7.5 m class rescue rigid bottom inflatable boat (RIB).
  *
- * 船形用解析式定义，不是一张站位表：平行中体以前按椭圆收成船头；龙骨从 x 1 m 往船头按幂函数抬起；船底底升角 24°。
- * 浮筒骑在甲板边外侧，直径 0.6 m，在船头中线上合拢，船尾伸出尾板外收成封闭的尖头。
- * 布局按常见的中控台救援艇：驾驶台靠前，上面一个铝管遮阳顶棚（雷达、桅灯、闪灯、天线都装在顶棚上），
- * 驾驶台后一个靠站架（带靠垫和储物箱座），船头一块锚舱盖，尾板正中一台大功率舷外机。
- * 局部坐标：x 朝船头，y 朝上（0 是吃水线），z 朝右舷。
+ * The shape of the ship is defined by an analytical formula, not a table of positions: the parallel midbody is folded into the bow according to an ellipse; the keel is lifted from x 1 m to the bow according to a power function; the bottom lift angle of the bottom is 24°.
+ * The pontoon rides on the outside of the deck edge and has a diameter of 0.6 m. It is closed on the center line of the bow and the stern extends beyond the stern plate to form a closed tip.
+ * The layout is based on a common center console rescue boat: the driving station is forward, and there is an aluminum tube sunshade ceiling (radar, mast light, flashlight, and antenna are all installed on the ceiling).
+ * There is a standing frame (with cushion and storage box seat) behind the bridge, an anchor hatch cover at the bow, and a high-power outboard motor in the middle of the stern.
+ * Local coordinates: x toward the bow, y toward the top (0 is the waterline), z toward starboard.
  */
 import type { GameContext } from '../context';
 import {
@@ -27,10 +27,10 @@ import type { Lamps } from './lamps';
 const WHITE: RGB = [1, 1, 1];
 const HULL_WHITE: RGB = [0.93, 0.94, 0.95];
 const ALU: RGB = [0.86, 0.87, 0.89];
-/** 做旧：船上没有"贴地"的暗（吃水线不是地面）。 */
+/** Distressing: There is no "ground" darkness on the ship (the waterline is not the ground). */
 const CLEAN = { ground: 0 };
 
-/** 船体主尺度：尾板、船头的 x，平行中体的半宽、它到哪里为止，底升角。 */
+/** Main dimensions of the hull: transom, x of the bow, half width of the parallel midbody, where it ends, angle of heel. */
 const HULL = {
   stern: -3.2,
   bow: 3.75,
@@ -38,14 +38,14 @@ const HULL = {
   parallelTo: 0.8,
   deadrise: (24 * Math.PI) / 180,
 };
-/** 浮筒半径、浮筒中心离甲板边的距离（往外、往上）、尾端伸出尾板外多长。 */
+/** The radius of the buoy, the distance between the center of the buoy and the edge of the deck (outward, upward), and how long the tail end extends beyond the stern plate. */
 const TUBE = { r: 0.3, out: 0.17, up: 0.17, tail: 0.55 };
-/** 甲板高（吃水线以上）。 */
+/** The deck is high (above the waterline). */
 const DECK_Y = 0.24;
-/** 缆绳、吊绳的半径（mooring.ts 用同一个粗细）。 */
+/** The radius of cables and slings (mooring.ts uses the same thickness). */
 export const ROPE_R = 0.016;
 
-/** 船体在 x 处的横截面：半宽 w、龙骨高、舭部高（船底在 0.85 w 处转到舷侧）、甲板边高。龙骨不高过舷边。 */
+/** Cross-section of the hull at x: half width w, keel height, bilge height (the bottom turns to the side at 0.85 w), deck side height. The keel is not higher than the gunwale. */
 const hullAt = (x: number) => {
   const { bow, half, parallelTo } = HULL,
     k = Math.max(0, (x - parallelTo) / (bow - parallelTo)),
@@ -60,20 +60,20 @@ const hullAt = (x: number) => {
     sheer,
   };
 };
-/** 船壳内侧在 y 高处的半宽（截面折线 龙骨 → 舭部 → 舷边 和水平线的交点）；y 在龙骨以下时是 0。 */
+/** The half-width of the inside of the hull at y height (the intersection of the section fold line keel → bilge → gunwale and the horizontal line); y is 0 below the keel. */
 const beamAt = (x: number, y: number) => {
   const { w, keel, chine, sheer } = hullAt(x);
   if (y <= keel) return 0;
   if (y <= chine) return (0.85 * w * (y - keel)) / Math.max(1e-6, chine - keel);
   return 0.85 * w + 0.15 * w * Math.min(1, (y - chine) / Math.max(1e-6, sheer - chine));
 };
-/** 沿船长取 24 个截面（船头密一些）。 */
+/** Take 24 sections along the length of the ship (the bow is denser). */
 const STATIONS = Array.from(
   { length: 24 },
   (_, i) => HULL.stern + (HULL.bow - HULL.stern) * (1 - (1 - i / 23) ** 1.4),
 );
 
-/** (rows + 1) × (cols + 1) 个顶点排成的网格，连成三角形。 */
+/** A grid of (rows + 1) × (cols + 1) vertices connected to form a triangle. */
 const grid = (pos: number[], uv: number[], rows: number, cols: number) => {
   const index: number[] = [];
   for (let i = 0; i < rows; i += 1) {
@@ -90,7 +90,7 @@ const grid = (pos: number[], uv: number[], rows: number, cols: number) => {
   return smooth(geo);
 };
 
-/** 一条带：沿 xs 的每个截面取 from、to 两个点，三角形朝 (to − from) × x 的那一侧（flip 翻过来）。 */
+/** A strip: take two points from and to along each section of xs, and the triangle faces the side of (to − from) × x (flip over). */
 const strip = (
   xs: readonly number[],
   from: (x: number) => V3,
@@ -107,7 +107,7 @@ const strip = (
   return grid(pos, uv, xs.length - 1, 1);
 };
 
-/** 船体：深色防污漆的船底、白色舷侧、尾板；甲板按船壳内侧收边，船头一块锚舱盖接到浮筒。 */
+/** Hull: dark antifouling paint on the bottom, white sides and stern; the deck is trimmed according to the inside of the hull, and an anchor hatch cover on the bow is connected to the pontoon. */
 const hull = (b: PropBuilder) => {
   for (const s of [-1, 1]) {
     const keel = (x: number): V3 => [x, hullAt(x).keel, 0],
@@ -150,7 +150,7 @@ const hull = (b: PropBuilder) => {
       ...CLEAN,
     },
   );
-  // 锚舱盖：从甲板前沿到船头，舷边高，盖住浮筒之间的口子（朝上：右舷一列在前）
+  // Anchor hatch cover: from the front edge of the deck to the bow, with high sides, covering the opening between the pontoons (upwards: the starboard side is in front)
   const lid = STATIONS.filter((x) => x >= deckXs.at(-1)! - 0.1);
   b.add(
     'paint_white',
@@ -165,21 +165,21 @@ const hull = (b: PropBuilder) => {
   );
 };
 
-/** 浮筒中心线在右舷（side 1）或左舷（−1）x 处：中心和半径。船头 x = bow 时两舷都落在中线上。 */
+/** The centerline of the pontoon is at starboard (side 1) or port (−1) x: center and radius. When x = bow, both sides of the ship fall on the center line. */
 const tubeAtX = (x: number, side: number): { p: V3; r: number } => {
   const h = hullAt(Math.max(HULL.stern, x)),
     z = side * (h.w + TUBE.out * Math.min(1, h.w / 0.3)),
     taper = Math.min(1, (x - (HULL.stern - TUBE.tail)) / TUBE.tail);
   return { p: [x, h.sheer + TUBE.up, z], r: TUBE.r * Math.sqrt(Math.max(0, taper)) };
 };
-/** 浮筒中心线：t 从 0（右舷尾端尖）经 0.5（船头）到 1（左舷尾端尖）；船头附近取点密一些。 */
+/** Centerline of the pontoon: t runs from 0 (starboard stern tip) through 0.5 (ship bow) to 1 (port port stern tip); points should be chosen closer together near the bow. */
 const tubeAt = (t: number) => {
   const u = t < 0.5 ? t * 2 : (1 - t) * 2,
     x0 = HULL.stern - TUBE.tail;
   return tubeAtX(x0 + (HULL.bow - x0) * (1 - (1 - u) ** 1.6), t < 0.5 ? 1 : -1);
 };
 
-/** 浮筒：沿中心线扫一圈圆截面（截面竖着，横向是水平面里朝外的法向），两头收成尖，船头在中线上合拢。 */
+/** Float: sweep a circular cross-section along the center line (the cross-section is vertical, and the transverse direction is the normal direction of the horizontal plane facing inward and outward), the two ends are pointed, and the bow is closed on the center line. */
 const tubes = (b: PropBuilder) => {
   const steps = 140,
     seg = 14,
@@ -206,7 +206,7 @@ const tubes = (b: PropBuilder) => {
   });
 };
 
-/** 浮筒上的模压扶手：两舷各五个黑色半圆把手，立在浮筒顶上、顺着浮筒的走向。 */
+/** Molded handrails on the pontoon: five black semicircular handles on each side, standing on the top of the pontoon and following the direction of the pontoon. */
 const HANDLE_XS = [-2.4, -1.3, -0.2, 0.9, 2.0];
 const handles = (b: PropBuilder) => {
   for (const x of HANDLE_XS) {
@@ -214,7 +214,7 @@ const handles = (b: PropBuilder) => {
       const { p, r } = tubeAtX(x, s),
         ahead = tubeAtX(x + 0.05, s).p,
         yaw = Math.atan2(-(ahead[2] - p[2]), ahead[0] - p[0]);
-      // 先竖起来（圆环面转到 xy），再按浮筒走向转
+      // First stand it up (turn the torus to xy), and then turn it according to the direction of the float.
       const loop = pose(ring(0.08, 0.016, 10, 5), { r: [Math.PI / 2, 0, 0] });
       b.add(
         'polymer_black',
@@ -226,10 +226,10 @@ const handles = (b: PropBuilder) => {
   }
 };
 
-/** 驾驶台的位置和尺寸（x 中心、沿 x 的深、沿 z 的宽、高）。 */
+/** Position and dimensions of the bridge (x center, depth along x, width along z, height). */
 const HELM = { x: 1.0, d: 0.9, w: 0.95, h: 1.1 };
 
-/** 驾驶台：台身、朝驾驶员斜的仪表板、三片往后包的低挡风玻璃，正面写 RESCUE。 */
+/** Driver's station: platform body, instrument panel slanted toward the driver, three low windshields wrapped back, and RESCUE written on the front. */
 const helmConsole = (b: PropBuilder) => {
   const { x, d, w, h } = HELM,
     top = DECK_Y + h;
@@ -266,7 +266,7 @@ const helmConsole = (b: PropBuilder) => {
   );
 };
 
-/** 舵和油门：方向盘装在驾驶台后壁上，转向轴垂直于后壁；油门是台身右舷侧壁上的一个侧装手柄。 */
+/** Rudder and throttle: The steering wheel is mounted on the rear wall of the bridge, and the steering axis is perpendicular to the rear wall; the throttle is a side-mounted handle on the starboard side wall of the platform. */
 const helmControls = (b: PropBuilder) => {
   const { x, d, w, h } = HELM,
     back = x - d / 2,
@@ -303,10 +303,10 @@ const helmControls = (b: PropBuilder) => {
   );
 };
 
-/** 遮阳顶棚：四根立柱的 x（前后）、z（左右）和顶高。 */
+/** Sunshade roof: x (front and rear), z (left and right) and top height of four columns. */
 const TTOP = { x0: 0.6, x1: 1.4, z: 0.42, y: 2.3 };
 
-/** 顶棚：四根铝立柱立在驾驶台台面四角，篷板往后伸过驾驶员头顶；篷板上雷达罩、桅杆、两根鞭状天线；后柱上挂救生圈。 */
+/** Ceiling: four aluminum columns stand at the four corners of the driver's platform, and the canopy extends back over the driver's head; the canopy has a radome, mast, and two whip antennas; a lifebuoy is hung on the rear column. */
 const tTop = (b: PropBuilder) => {
   const { x0, x1, z, y } = TTOP,
     foot = DECK_Y + HELM.h,
@@ -339,7 +339,7 @@ const tTop = (b: PropBuilder) => {
       CLEAN,
     );
   }
-  // 救生圈挂在左舷后柱外侧的托架上
+  // The lifebuoy is hung on the bracket on the outside of the port rear pillar.
   alu([x0, 1.75, -z], [x0, 1.75, -z - 0.12], 0.015);
   b.add(
     'paint_orange',
@@ -349,7 +349,7 @@ const tTop = (b: PropBuilder) => {
   );
 };
 
-/** 靠站架：驾驶员站着靠的软垫横在两根立管上，下面一个当座位用的储物箱，后面一道扶手。 */
+/** Standing frame: The soft cushion for the driver to stand on is placed across two risers, with a storage box used as a seat below and an armrest at the back. */
 const leaningPost = (b: PropBuilder) => {
   const x = -0.15,
     alu = (a: V3, c: V3, r = 0.022) => b.add('steel_galv', rod(a, c, r, 8), ALU, CLEAN);
@@ -378,7 +378,7 @@ const leaningPost = (b: PropBuilder) => {
   );
 };
 
-/** 舷外机：贴着尾板的夹板，整流罩、中段、齿轮箱；防蚀板和船底齐平，尾鳍、螺旋桨毂在它下面。尾板正中一台。 */
+/** Outboard motor: The plywood attached to the stern plate, fairing, middle section, and gear box; the anti-corrosion plate is flush with the bottom of the boat, and the skeg and propeller hub are below it. There is one in the middle of the tailgate. */
 const outboard = (b: PropBuilder) => {
   const ax = HULL.stern - 0.42,
     plate = hullAt(HULL.stern).keel + 0.02,
@@ -412,10 +412,10 @@ const outboard = (b: PropBuilder) => {
     );
   }
 };
-/** 船最低处（尾鳍底）在吃水线以下多深。 */
+/** How deep below the waterline is the lowest point of the boat (the base of the skeg). */
 export const BOAT_DRAFT = -(hullAt(HULL.stern).keel + 0.02 - 0.46);
 
-/** 浮筒上某处缆绳越过去的两个点：浮筒内肩（45° 处）和浮筒顶，都离浮筒表面一个绳的半径。 */
+/** There are two points on the buoy where the cable passes: the inner shoulder of the buoy (at 45°) and the top of the buoy, both of which are one rope radius from the surface of the buoy. */
 const overTube = (x: number, side: number, toward: number): V3[] => {
   const { p, r } = tubeAtX(x, side),
     k = r + ROPE_R + 0.005,
@@ -425,7 +425,7 @@ const overTube = (x: number, side: number, toward: number): V3[] => {
     [p[0], p[1] + k, p[2]],
   ];
 };
-/** 两根缆在船上的点（从系缆桩出发，越过浮筒）：船头缆从锚舱盖上的桩越过船头，船尾缆从右舷尾桩越过右舷浮筒。 */
+/** The points at which the two cables are on the ship (from the bitts and over the buoys): the bow cable passes over the bow from the pilings on the anchor hatch cover, and the stern cable passes from the starboard stern pile over the starboard buoy. */
 const bowTop = tubeAtX(HULL.bow, 1);
 export const BOAT_LINES = {
   bow: [
@@ -440,7 +440,7 @@ export const BOAT_LINES = {
   stern: [[-2.85, DECK_Y, 0.78] as V3, ...overTube(-2.85, 1, 1)],
 };
 
-/** 甲板上的系缆桩、尾部拖带桩，右舷（靠码头那侧）两个大护舷，吊在扶手上。 */
+/** The biting piles on the deck, the stern tow pile, and the two large fenders on the starboard side (the dock side) are hung from the handrail. */
 const fittings = (b: PropBuilder) => {
   const alu = (geo: BufferGeometry) => b.add('steel_galv', geo, ALU, CLEAN),
     cleat = ([x, y, z]: V3, yaw = 0) => {
@@ -469,16 +469,16 @@ const fittings = (b: PropBuilder) => {
       WHITE,
       CLEAN,
     );
-    // 吊绳从护舷顶拉到扶手（浮筒外上方），不穿浮筒
+    // The hanging rope is pulled from the top of the fender to the handrail (outside and above the buoy) without passing through the buoy.
     b.add('rope', rod(top, [x, p[1] + r * 0.75, p[2] + r * 0.75], 0.009, 4), WHITE, CLEAN);
   }
 };
-/** 护舷：半径、长。 */
+/** Fender: radius, length. */
 const FENDER = { r: 0.15, len: 0.6 };
-/** 船右舷最外沿（护舷外皮）离船中线多远：靠泊时要比这再离岸壁远一点。 */
+/** How far is the outermost edge of the starboard side of the ship (the fender skin) from the centerline of the ship: when berthing, it should be farther away from the shore wall than this. */
 export const BOAT_REACH = tubeAtX(0, 1).p[2] + TUBE.r + 2 * FENDER.r;
 
-/** 灯：顶棚桅杆上的白色桅灯（常亮），篷板后沿的琥珀色救援闪灯，驾驶台两侧的红绿舷灯。 */
+/** Lights: white mast light on the roof mast (always on), amber rescue flashing light on the rear edge of the canopy, red and green side lights on both sides of the bridge. */
 const boatLamps = (lamps: Lamps) => {
   const { x0, y } = TTOP,
     side = HELM.w / 2 + 0.005,
@@ -489,15 +489,15 @@ const boatLamps = (lamps: Lamps) => {
   lamps.add(dot([HELM.x + 0.2, DECK_Y + 0.95, side], 0.03), [0.6, 8, 2.4]);
 };
 
-/** 船的局部包围盒（碰撞用）：从舷外机到船头浮筒外皮，宽到浮筒外沿，高从吃水线下一点到甲板以上。 */
+/** The local bounding box of the ship (for collision): from the outboard motor to the outer skin of the bow pontoon, the width to the outer edge of the pontoon, and the height from a point below the waterline to above the deck. */
 export const BOAT_BOX = {
   min: [HULL.stern - TUBE.tail - 0.4, -0.1, -(HULL.half + TUBE.out + TUBE.r)] as V3,
   max: [HULL.bow + TUBE.r, 0.9, HULL.half + TUBE.out + TUBE.r] as V3,
 };
 
 /**
- * 建接应艇。返回 root（摆到场景里的那一层）和 hull（随浪起伏、摇摆的那一层，灯也挂在它下面）。
- * lamps 要给船单独一个批次（时间和远景的灯共用）。
+ * Build a response boat. Return the root (the layer that is placed into the scene) and the hull (the layer that undulates and sways with the waves, and the lights are hung below it).
+ * A separate batch of lamps is required for the ship (shared for time and perspective lights).
  */
 export const buildRescueBoat = (ctx: GameContext, lamps: Lamps) => {
   const b = new PropBuilder(ctx, 7_301);

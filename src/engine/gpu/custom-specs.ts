@@ -18,7 +18,7 @@ import particleSmokeWgsl from './wgsl/custom/particle-smoke.wgsl?raw';
 import particleGlowWgsl from './wgsl/custom/particle-glow.wgsl?raw';
 import muzzleWgsl from './wgsl/custom/muzzle.wgsl?raw';
 
-/** world/lamps.ts createLamps：远景里的灯，顶点色 × 按 aLamp(周期，相位，亮的比例) 算的亮度（MeshBasicMaterial）。 */
+/** world/lamps.ts createLamps: distant lamps, vertex color × brightness from aLamp (period, phase, lit fraction) — MeshBasicMaterial. */
 const lamps: CustomSpec = {
   key: 'lamps',
   uniforms: [['uTime', 'f32']],
@@ -27,7 +27,7 @@ const lamps: CustomSpec = {
   code: lampsWgsl,
 };
 
-/** world/seabirds.ts buildSeabirds：海鸥，航线和扇翅在顶点着色器里算（MeshBasicMaterial 纯色）。 */
+/** world/seabirds.ts buildSeabirds: seabirds, flight path and wing flap in vertex shader — solid MeshBasicMaterial. */
 const seabirds: CustomSpec = {
   key: 'seabirds',
   uniforms: [['uTime', 'f32']],
@@ -39,7 +39,7 @@ const seabirds: CustomSpec = {
   code: SEABIRD_WGSL + seabirdsWgsl,
 };
 
-/** world/rain.ts 的雨丝、滴水、水花共用的 uniform（新写的，见 rain-shared.wgsl）。 */
+/** Shared uniforms for world/rain.ts streaks, drips, splashes (see rain-shared.wgsl). */
 const RAIN_SHARED: CustomSpec['uniforms'] = [
   ['uTime', 'f32'],
   ['uRain', 'f32'],
@@ -56,7 +56,7 @@ const RAIN_SHARED: CustomSpec['uniforms'] = [
 ];
 const RAIN_SEED: CustomSpec['attributes'] = [['aSeed', 'float32x4']];
 
-/** world/rain.ts createRain：相机周围循环的雨丝（加法混合；新写的，见 rain-streaks.wgsl）。 */
+/** world/rain.ts createRain: looping rain streaks around the camera (additive blend; rain-streaks.wgsl). */
 const rain: CustomSpec = {
   key: 'rain',
   uniforms: [...RAIN_SHARED, ['uSky', 'vec4x8']],
@@ -65,7 +65,7 @@ const rain: CustomSpec = {
   code: rainSharedWgsl + rainStreaksWgsl,
 };
 
-/** world/rain.ts createRain：离相机最近几栋房子的屋檐滴水（新写的，见 rain-drips.wgsl）。 */
+/** world/rain.ts createRain: eaves drips on nearest buildings (rain-drips.wgsl). */
 const rainDrip: CustomSpec = {
   key: 'rainDrip',
   uniforms: [...RAIN_SHARED, ['uDrip', 'vec4x4']],
@@ -74,7 +74,7 @@ const rainDrip: CustomSpec = {
   code: rainSharedWgsl + rainDripsWgsl,
 };
 
-/** world/rain.ts createRain：雨滴落到地面、海面、屋顶溅起的水花（新写的，见 rain-splash.wgsl）。 */
+/** world/rain.ts createRain: splashes on ground, sea, roofs (rain-splash.wgsl). */
 const rainSplash: CustomSpec = {
   key: 'rainSplash',
   uniforms: [...RAIN_SHARED, ['uMaskRect', 'vec4'], ['uWater', 'vec4']],
@@ -89,7 +89,7 @@ const PARTICLE_ATTRIBUTES: CustomSpec['attributes'] = [
   ['aTint', 'float32x4'],
   ['aMeta', 'float32x4'],
 ];
-/** systems/particles/layer.ts：受光的烟、尘、水滴（新写的，见 particle-smoke.wgsl）。 */
+/** systems/particles/layer.ts: lit smoke, dust, droplets (particle-smoke.wgsl). */
 const particleSmoke: CustomSpec = {
   key: 'particleSmoke',
   uniforms: [
@@ -100,7 +100,7 @@ const particleSmoke: CustomSpec = {
   attributes: PARTICLE_ATTRIBUTES,
   code: particleWgsl + particleSmokeWgsl,
 };
-/** systems/particles/layer.ts：发光的火花、闪光（新写的，见 particle-glow.wgsl）。 */
+/** systems/particles/layer.ts: emissive sparks, flashes (particle-glow.wgsl). */
 const particleGlow: CustomSpec = {
   key: 'particleGlow',
   uniforms: [
@@ -112,7 +112,7 @@ const particleGlow: CustomSpec = {
   code: particleWgsl + particleGlowWgsl,
 };
 
-/** systems/weapon/reflex-lens.ts 红点镜片：分划、镀膜反光、雨天的水珠。 */
+/** systems/weapon/reflex-lens.ts red-dot lens: reticle, coating reflections, rain droplets. */
 const reflex: CustomSpec = {
   key: 'reflex',
   uniforms: [
@@ -127,7 +127,7 @@ const reflex: CustomSpec = {
   code: reflexWgsl,
 };
 
-/** systems/weapon/muzzle-flash.ts 枪口焰：前锥、制退器两侧和斜上方的火舌、核心、余热（aType 选形状，加法混合）。 */
+/** systems/weapon/muzzle-flash.ts muzzle flash: forward cone, brake side/top tongues, core, afterglow (aType selects shape, additive). */
 const muzzle: CustomSpec = {
   key: 'muzzle',
   uniforms: [
@@ -141,7 +141,7 @@ const muzzle: CustomSpec = {
   code: muzzleWgsl,
 };
 
-/** 全部自定义材质规格，按 key 查（哪个材质用哪个规格由 render/extract.ts 决定）。 */
+/** All custom material specs by key (material → spec mapping is in render/extract.ts). */
 export const CUSTOM_SPECS: readonly CustomSpec[] = [
   reflex,
   muzzle,

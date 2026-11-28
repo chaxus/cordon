@@ -1,6 +1,6 @@
 /**
- * 九号码头终局的零件：电源柜（两路电源，切断后桅杆的护板打开）和信号桅杆（终局要打掉的目标）。
- * 全部是
+ * Parts of the endgame at Pier 9: Power cabinet (two-way power supply, cut off the rear mast guard to open it) and signal mast (the target to be destroyed in the endgame).
+ * all
  */
 import type { GameContext } from '../context';
 import { type BufferGeometry, ConeGeometry, Group, Mesh, Vector3 } from '../three/binds';
@@ -25,8 +25,8 @@ import {
 } from './builders-rail';
 
 /**
- * 电源柜：混凝土底座上一台灰色配电柜，背后两根线管入地，正面一把旋转隔离开关。
- * 状态同交互点：'live'（绿灯，有电）、'cutting'（黄灯闪）、'cut'（红灯，开关转到断开）。
+ * Power supply cabinet: a gray power distribution cabinet on a concrete base, with two wire pipes on the back and a rotary isolation switch on the front.
+ * The status is the same as the interaction point: 'live' (green light, power supply), 'cutting' (yellow light flashing), 'cut' (red light, switch turned off).
  */
 const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts = {}) {
   const seed = seedOf(opts),
@@ -35,7 +35,7 @@ const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts =
   add('concrete', blockAt(1.1, 0.12, 0.7, [0, 0.06, 0], 0.02));
   add('paint_grey', blockAt(0.9, 1.55, 0.45, [0, 0.12 + 0.775, 0], 0.02));
   add('steel_dark', blockAt(0.96, 0.05, 0.5, [0, 1.69, 0], 0.01));
-  // 门缝、铰链、通风百叶
+  // Door gaps, hinges, ventilation louvers
   add('steel_dark', blockAt(0.006, 1.4, 0.006, [0.02, 0.9, 0.226], 0));
   for (const y of [0.45, 1.35]) {
     add('steel_dark', blockAt(0.03, 0.08, 0.02, [-0.44, y, 0.22], 0.004));
@@ -44,7 +44,7 @@ const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts =
     add('steel_dark', blockAt(0.3, 0.012, 0.01, [0.24, 0.36 + i * 0.05, 0.228], 0));
   }
   b.decal('hazard_voltage', 0.18, { p: [-0.22, 1.35, 0.229] });
-  // 背后两根线管入地，顶上一个接线盒
+  // Two wire pipes go into the ground at the back, and there is a junction box on top.
   for (const x of [-0.22, 0.22]) {
     add('steel_galv', cylAt(0.04, 0.04, 1.9, [x, 0.95, -0.28], 10));
   }
@@ -52,7 +52,7 @@ const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts =
   const group = finishProp(b, 'power_feed', [
     collider([-0.48, 0, -0.38], [0.48, 1.72, 0.25], 'metal'),
   ]);
-  // 隔离开关：圆座 + 横把手，切断时转 90°
+  // Isolating switch: round seat + horizontal handle, turn 90° when cutting off
   const handle = new PropBuilder(cx, seed + 1);
   handle.add(
     'paint_yellow',
@@ -87,8 +87,8 @@ const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts =
     const step = Math.min(dt || 0, 0.1);
     time += step;
     turn = state === 'cut' ? Math.min(1, turn + step * 4) : turn;
-    // 载入时动的部分挪到动态根下面、换成世界坐标（同 rail_gate 的门扇）：
-    // 构建时也会调一次 update，那时还是零件自己的坐标，所以等第一次真的要转时才记下朝向
+    // The moving part when loading is moved under the dynamic root and replaced with world coordinates (same as the door leaf of rail_gate):
+    // Update will also be called once during construction. At that time, it is still the coordinates of the part itself, so the orientation will not be recorded until it is really rotated for the first time.
     if (!turnBase && turn > 0) {
       turnBase = handleGroup.quaternion.clone();
       axis.set(0, 0, 1).applyQuaternion(turnBase);
@@ -108,7 +108,7 @@ const buildPowerFeed = function buildPowerFeed(cx: GameContext, opts: PropOpts =
   return group;
 };
 
-/** 桅杆的尺寸：塔身底宽、顶宽、高度，设备平台和核心的高度，探照灯的高度。 */
+/** Dimensions of the mast: bottom width, top width, height of the tower, height of the equipment platform and core, and height of the searchlight. */
 const MAST = {
   baseHalf: 0.95,
   topHalf: 0.38,
@@ -120,30 +120,30 @@ const MAST = {
 } as const;
 
 /**
- * 三颗核心的位置（零件自己的坐标）：设备平台上正面、左、右三面各一颗，半嵌在装甲舱的舱口里，
- * 伸在塔身碰撞体（塔身中线 ±0.55 m）外面，子弹打得到；舱口外面是两扇护板。
+ * The location of the three cores (the coordinates of the part itself): one on each of the front, left, and right sides of the equipment platform, half embedded in the hatch of the armored cabin,
+ * Stretching outside the tower collision body (tower center line ±0.55 m), bullets can hit it; outside the hatch are two guards.
  */
 export const SIGNAL_MAST_CORES: readonly (readonly [number, number, number])[] = [
   [0, MAST.coreY, 0.9],
   [-0.9, MAST.coreY, 0],
   [0.9, MAST.coreY, 0],
 ];
-/** 探照灯的位置（零件自己的坐标）。 */
+/** The position of the searchlight (the part's own coordinates). */
 export const SIGNAL_MAST_HEAD: readonly [number, number, number] = [0, MAST.headY, 0];
 
 /**
- * 信号桅杆：混凝土底座上一座四腿钢格构塔，5 m 处一圈设备平台，平台三面各一个装甲舱，舱里是发光的核心，
- * 塔顶一组板状天线、一盏可转的探照灯和红色航空障碍灯。
- * 状态：'armed'（护板关着，核心暗）、'exposed'（护板滑开，核心亮，探照灯照着 userData.aim）、'down'（全灭，灯头垂下）。
- * userData.setCore(i, alive) 打掉一颗核心；userData.aim = [yaw, pitch]（世界方向，pitch 正数朝下）。
+ * Signal mast: a four-legged steel lattice tower on a concrete base, a circle of equipment platform at 5 m, and an armored cabin on each side of the platform. Inside the cabin is a luminous core.
+ * There is a set of plate antennas, a rotatable searchlight and red aviation obstruction lights on the top of the tower.
+ * Status: 'armed' (the shield is closed, the core is dark), 'exposed' (the shield slides open, the core is on, and the searchlight shines on userData.aim), 'down' (all off, the lamp head hangs down).
+ * userData.setCore(i, alive) destroys a core; userData.aim = [yaw, pitch] (world direction, positive pitch number is downward).
  */
 const buildSignalMast = function buildSignalMast(cx: GameContext) {
   const b = new PropBuilder(cx, 0),
     add = (mat: string, geo: BufferGeometry) => b.add(mat, geo, WHITE, LIGHT_WEAR);
-  // 底座：混凝土台加一圈警示条
+  // Base: Concrete platform plus a warning strip
   add('concrete', blockAt(2.8, 0.5, 2.8, [0, 0.25, 0], 0.04));
   add('hazard_stripes', blockAt(2.82, 0.14, 2.82, [0, 0.42, 0], 0));
-  // 塔身：四条腿从底宽收到顶宽，每 2.6 m 一组交叉撑
+  // Tower body: four legs from bottom width to top width, with a set of cross braces every 2.6 m
   const half = (y: number): number =>
     MAST.baseHalf + (MAST.topHalf - MAST.baseHalf) * ((y - 0.5) / (MAST.height - 0.5));
   for (const sx of [-1, 1]) {
@@ -173,7 +173,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
       add('steel_galv', rod([bx * h0, y0, bz * h0], [ax * h1, y1, az * h1], 0.022, 5));
     }
   }
-  // 设备平台、栏杆，背面一架爬梯
+  // Equipment platform, railings, and a ladder on the back
   add('steel_dark', blockAt(2.7, 0.12, 2.7, [0, MAST.deckY, 0], 0.02));
   for (const [x, z, w, d] of [
     [0, 1.33, 2.7, 0.04],
@@ -190,7 +190,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
   for (let y = 0.8; y < MAST.deckY; y += 0.32) {
     add('steel_galv', blockAt(0.44, 0.025, 0.025, [0, y, -1.02], 0));
   }
-  // 装甲舱：三面各一个，舱口朝外，核心在舱口里
+  // Armored cabin: one on each side, hatch outwards, core in the hatch
   for (const [x, , z] of SIGNAL_MAST_CORES) {
     const yaw = Math.atan2(x, z),
       ox = Math.sin(yaw),
@@ -206,7 +206,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
       blockAt(0.97, 0.06, 0.02, [ox * 0.98, MAST.coreY - 0.68, oz * 0.98], 0, rot),
     );
   }
-  // 塔顶：一圈板状天线、一根细杆
+  // Top of the tower: a circle of plate antennas and a thin pole
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * PROP_PI * 2 + 0.5;
     add(
@@ -226,7 +226,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
     collider([-0.55, 0.5, -0.55], [0.55, MAST.height, 0.55], 'metal'),
   ]);
 
-  // 护板：每个舱口两扇，'exposed' 时向两侧滑开
+  // Guards: Two per hatch, slide sideways when 'exposed'
   const shutters: { group: Group; side: number; dir: Vector3; base: Vector3 | null }[] = [];
   SIGNAL_MAST_CORES.forEach(([x, , z], i) => {
     const yaw = Math.atan2(x, z);
@@ -244,11 +244,11 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
       shutters.push({ group: shutter, side, dir: new Vector3(), base: null });
     }
   });
-  // 核心：舱口里一根发光的柱子，每颗一个灯（单独换颜色、亮度）
+  // Core: A glowing pillar in the hatch, each with a light (change color and brightness individually)
   const cores = SIGNAL_MAST_CORES.map(([x, y, z]) =>
     makeStatusLamp(cx, [cylAt(MAST.coreR, MAST.coreR, 0.8, [x, y, z], 18)]),
   );
-  // 探照灯：轭架加灯筒，灯面发光，前面一束光锥
+  // Searchlight: yoke plus lamp tube, lamp surface emits light, and a light cone in front
   const head = new PropBuilder(cx, 7),
     headAdd = (mat: string, geo: BufferGeometry) => head.add(mat, geo, WHITE, NO_GROUND),
     facing: V3 = [PROP_PI / 2, 0, 0];
@@ -270,7 +270,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
   beam.castShadow = false;
   headGroup.add(lens.mesh, beam);
   headGroup.position.set(...SIGNAL_MAST_HEAD);
-  // 航空障碍灯：塔顶和平台各一盏
+  // Aviation obstruction lights: one on the top of the tower and one on the platform
   const aviation = makeStatusLamp(cx, [
     blockAt(0.12, 0.12, 0.12, [0.3, MAST.height + 2.45, 0.3], 0.03),
     blockAt(0.1, 0.1, 0.1, [1.3, MAST.deckY + 1.15, 1.3], 0.02),
@@ -308,8 +308,8 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
     const step = Math.min(dt || 0, 0.1);
     time += step;
     open = state === 'armed' ? 0 : Math.min(1, open + step / 1.6);
-    // 载入时护板挪到动态根下面、换成世界坐标（同 rail_gate 的门扇）：构建时也会调一次 update，
-    // 那时还是零件自己的坐标，所以等第一次真的要滑开时才记下位置和朝外滑的方向
+    // When loading, the guard is moved under the dynamic root and replaced with world coordinates (same as the door leaf of rail_gate): update will also be called when building.
+    // At that time, the coordinates of the part were still its own, so I didn’t write down the position and the direction of sliding outward until the first time it actually slid away.
     const eased = 1 - (1 - open) * (1 - open);
     for (const shutter of shutters) {
       if (!shutter.base && open > 0) {

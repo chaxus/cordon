@@ -1,6 +1,6 @@
 /**
- * 天空：主画面穹顶、环境捕获（旧版 makeSkyEnvMap：uEnv=1 渲染一次天空再 PMREM）与 GGX 预过滤立方体图。
- * 预过滤也给室内探针用（prefilter）。
+ * Sky: main-pass dome, environment capture (legacy makeSkyEnvMap: uEnv=1 render sky once then PMREM), GGX-prefiltered cubemap.
+ * Prefilter also used for interior probe (prefilter).
  */
 
 import { PREFILTER_SHADER, SKY_ENV_SHADER, SKY_SHADER } from './sky-shaders';
@@ -12,13 +12,13 @@ export type SkyParams = {
   horizon: readonly [number, number, number];
   horizonAway: readonly [number, number, number];
   flashDir: readonly [number, number, number];
-  /** 天气：[云量偏移, 阴天 0..1, 落日暖色倍数]。默认 [0, 0, 1]，天空和加这一项之前一样（wgsl/sky/common-uniforms.wgsl）。 */
+  /** Weather: [cloud offset, overcast 0..1, sunset warmth multiplier]. Default [0, 0, 1] matches pre-weather sky (wgsl/sky/common-uniforms.wgsl). */
   weather?: readonly [number, number, number];
-  /** 晴空部分的色调倍数，默认 [1, 1, 1]。 */
+  /** Clear-sky tint multiplier, default [1, 1, 1]. */
   tint?: readonly [number, number, number];
 };
 
-/** 预过滤立方体图的级数（128 → 4）；第 i 级 roughness = i / (ENV_LEVELS - 1)。 */
+/** Prefiltered cubemap levels (128 → 4); level i roughness = i / (ENV_LEVELS - 1). */
 export const ENV_LEVELS = 6;
 export const ENV_SIZE = 128;
 const ENV_FORMAT: GPUTextureFormat = 'rgba16float';
@@ -26,8 +26,8 @@ const PREFILTER_SAMPLES = 256;
 const SKY_BYTES = 192;
 
 /**
- * 立方体面 f（+X −X +Y −Y +Z −Z）的 (右, 上, 前)：方向 = 前 + ndc.x·右 + ndc.y·上。
- * 与 WebGPU 立方体采样、PREFILTER_SHADER cubeFaceDir 同约定；拍场景立方体图也按它摆相机（左手系，正面绕向反转）。
+ * Cubemap face f (+X −X +Y −Y +Z −Z) (right, up, forward): direction = forward + ndc.x·right + ndc.y·up.
+ * Same as WebGPU cubemap sampling and PREFILTER_SHADER cubeFaceDir; scene cubemap capture uses it (left-handed, front winding flipped).
  */
 export const CUBE_FACES: ReadonlyArray<readonly [number[], number[], number[]]> = [
   [
@@ -73,9 +73,9 @@ export type Sky = {
   encode(pass: GPURenderPassEncoder, slot?: 0 | 1 | 2, samples?: number): void;
   /** uEnv=1 捕获天空并预过滤；返回带 ENV_LEVELS 级 mip 的立方体图。 */
   captureEnvironment(): GPUTexture;
-  /** 把任意 rgba16float 立方体图（只用第 0 级）预过滤成 ENV_LEVELS 级。 */
+  /** Prefilter any rgba16float cubemap (level 0 only) to ENV_LEVELS mips. */
   prefilter(source: GPUTexture): GPUTexture;
-  /** 捕获室内探针时在立方体面里画天空用（env=1）。 */
+  /** Draw sky into cubemap faces when capturing interior probe (env=1). */
   encodeEnvFace(pass: GPURenderPassEncoder, face: number): void;
   dispose(): void;
 };
@@ -256,7 +256,7 @@ export const createSky = (
     const size = source.width;
     const levels = Math.floor(Math.log2(size)) + 1;
     const buffers: GPUBuffer[] = [];
-    // 源图补 mip（每级从上一级 2×2 取平均），预过滤按 pdf 选级
+    // Build source mips (each level 2×2 average from previous); prefilter samples level by pdf
     const src = cube(size, levels, 'env-src');
     const enc = device.createCommandEncoder();
     prefilterPass(

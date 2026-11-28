@@ -1,46 +1,46 @@
-# 架构（当前）
+# Architecture (current)
 
-目标：维护清晰、方便 agent 接手。路径相对 `src/engine/`。
+Goal: stay maintainable and easy for agents to pick up. Paths relative to `src/engine/`.
 
-## 模块与依赖方向
+## Modules and dependency direction
 
-| 目录                                                 | 职责                                                                            |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `gpu/`                                               | WebGPU 渲染器、WGSL、烘焙、后处理。只读 `RenderList`，不导入游戏代码            |
-| `math/` + `three/`                                   | three r180 语义的场景与数学 shim；`three` 别名指向它（对拍测用 `three-oracle`） |
-| `core/`                                              | 事件、RNG、质量档、`run-variations` 等跨层数据                                  |
-| `render/`                                            | `createRender`：场景图 → `RenderList` → gpu；资源 id 与打包                     |
-| `materials/` `physics/` `props/` `world/` `systems/` | 材质、物理、道具、关卡、玩法                                                    |
+| Directory                                            | Role                                                                                                       |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `gpu/`                                               | WebGPU renderer, WGSL, baking, post. Reads only `RenderList`; never imports game code                      |
+| `math/` + `three/`                                   | Scene graph and math shim matching three r180; `three` alias points here (oracle tests use `three-oracle`) |
+| `core/`                                              | Events, RNG, quality tiers, `run-variations`, and other cross-layer data                                   |
+| `render/`                                            | `createRender`: scene graph → `RenderList` → gpu; resource ids and packing                                 |
+| `materials/` `physics/` `props/` `world/` `systems/` | Materials, physics, props, levels, gameplay                                                                |
 
-硬规则（见 `AGENTS.md`）：
+Hard rules (see `AGENTS.md`):
 
-- `gpu/` 不读场景对象，不导入 `world` / `props` / `systems`（守卫测试锁定）
-- 自定义材质用 `material.userData.gpuSpec`，由 `render/extract.ts` 读取
-- `world/`、`props/` 不导入 `systems/`（守卫测试锁定）
-- 无 WebGL 回退；运行时不依赖 three
+- `gpu/` does not read scene objects; does not import `world` / `props` / `systems` (guard tests enforce)
+- Custom materials set `material.userData.gpuSpec`, read by `render/extract.ts`
+- `world/` and `props/` do not import `systems/` (guard tests enforce)
+- No WebGL fallback; no runtime three dependency
 
-## 已收敛的结构债
+## Structural debt already paid down
 
-- 材质选择靠名字 / uniform 嗅探 → `gpuSpec` 标记
-- 后处理双轨 GLSL + WGSL → 只留 WGSL
-- 无用 WebGL 桩（`WebGLRenderer` / `PMREMGenerator` / `ShaderChunk`）已删；`WebGLRenderTarget` 仍作反射贴图句柄
-- `GameContext.renderer` 为结构类型 `CanvasRenderer`；`readDefined` 在 `core/prelude`
-- `materials/` 2D 工具在 `materials/stencil.ts`，不依赖 `render/showcase`
-- world ↔ systems 环依赖已断（`run-variations` 在 `core/`）
-- `gpu/ → world/` 与 `props/ → systems/` 反向依赖已断（`seabird-spec`、`geometry-merge` 下沉到 `core/`），`systems/input` 与 `systems/audio` 解耦
+- Material selection by name / uniform sniffing → `gpuSpec` tags
+- Post-processing dual GLSL + WGSL → WGSL only
+- Dead WebGL stubs (`WebGLRenderer` / `PMREMGenerator` / `ShaderChunk`) removed; `WebGLRenderTarget` kept as reflection texture handle
+- `GameContext.renderer` is structural type `CanvasRenderer`; `readDefined` in `core/prelude`
+- `materials/` 2D utilities in `materials/stencil.ts`, no `render/showcase` dependency
+- world ↔ systems cycle broken (`run-variations` in `core/`)
+- `gpu/ → world/` and `props/ → systems/` reverse imports broken (`seabird-spec`, `geometry-merge` moved to `core/`); `systems/input` decoupled from `systems/audio`
 
-## 仍值得拆的大文件
+## Large files still worth splitting
 
-| 区域                                  | 方向                                         |
-| ------------------------------------- | -------------------------------------------- |
-| `props/` / `level-kit`                | 按物体 / 区域拆，名字对准物体而不是材质      |
-| `systems/game.ts`、`hud/`、`audio.ts` | 按领域切薄                                   |
-| `GameContext` 全可选服务定位器        | 分成必需服务与后绑定模块，减少 `readDefined` |
-| 调试 `window.__*`                     | 收到 `debug.ts`，仅 DEV 挂载                 |
+| Area                                      | Direction                                                   |
+| ----------------------------------------- | ----------------------------------------------------------- |
+| `props/` / `level-kit`                    | Split by object / region; names match objects not materials |
+| `systems/game.ts`, `hud/`, `audio.ts`     | Thin slices by domain                                       |
+| `GameContext` as optional service locator | Required vs late-bound modules, fewer `readDefined`         |
+| Debug `window.__*`                        | Move to `debug.ts`, DEV-only mount                          |
 
-## 测试
+## Testing
 
-- 强：shim 对拍；玩法意图 / 手感 / 关卡 / 按键；层级守卫；部分 e2e（含 `?shadercheck=1`）
-- 弱：巨型 builder 的确定性快照、截图金样、AI 回归仍靠评测台脚本
+- Strong: shim oracle; gameplay intent / feel / level / bindings; layer guards; partial e2e (including `?shadercheck=1`)
+- Weak: deterministic snapshots of giant builders, screenshot goldens, AI regression still on eval-bench scripts
 
-顺序：先加安全网（测试 / 截图），再动结构拆分。细节见 `performance-roadmap.md`、`design-notes.md`。
+Order: add safety nets (tests / screenshots) before structural splits. Details in `performance-roadmap.md`, `design-notes.md`.

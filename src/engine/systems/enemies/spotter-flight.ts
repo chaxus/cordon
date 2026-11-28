@@ -1,11 +1,11 @@
 /**
- * 探照机的飞行和开火（敌人 AI 9d-3）：每帧决定往哪飞、怎么避开墙和地面、朝哪看，以及什么时候亮预警、打一轮、往哪打。
- * 数值沿用既有数值（SPOTTER、FLIGHT 写明来源），9c 的战术（报点、躲准星、伤重躲开、看路）
- * 在 spotter-tactics.ts。
+ * Spotter flight and combat (enemy AI 9d-3): each frame picks where to fly, wall/ground avoidance, look direction, telegraph, burst timing, and aim.
+ * Tuning from SPOTTER / FLIGHT; 9c tactics (report, dodge crosshair, hurt dodge, pathing) in spotter-tactics.ts.
  *
- * fly：定飞行目标（交战绕着玩家飞，查看 / 搜绕着最后知道的位置，巡逻绕着家），算出转向力，加上避让，
- * 积分速度、逐轴挡墙、贴地，再转向要看的地方。返回这一帧的转向力和水平速度（机身倾斜、旋翼转速用，在 weapon/actors.ts）。
- * attack：空闲 → 预警 → 点射三段；弹的方向按玩家的速度往前带一点，再加散布。弹本身、枪口焰和开火事件由 world.fire 做。
+ * fly: flight goal (orbit player in combat, orbit last known pos when investigate/search, orbit home on patrol),
+ * steering force + avoidance, integrate velocity, per-axis wall block, ground clamp, then look yaw.
+ * Returns steering and horizontal speed (bank and rotor rate used in weapon/actors.ts).
+ * attack: idle → telegraph → burst; lead player velocity + spread. world.fire handles projectile, muzzle flash, and fire event.
  */
 import { Vector3 } from '../../three/binds';
 import type { SpotterState, WeaponPlayer } from '../weapon/types';
@@ -19,7 +19,7 @@ import {
   REPORT,
 } from './spotter-tactics';
 
-/** 探照机参数（决定难度）。 */
+/** Spotter parameter (decision difficulty).*/
 export const SPOTTER = {
   hp: 45,
   boltDamage: 7,
@@ -42,64 +42,64 @@ export const SPOTTER = {
   explodeDamage: 30,
 } as const;
 
-/** 数值表的形状（可以改：weapon/actors.ts 传进来的是一份可改的副本，开发时 TUNE 能实时调）。 */
+/** The shape of the numeric table (can be changed: a modified copy is sent in by a changeable copy, and TUNE can adjust in real time when developed).*/
 export type SpotterStats = {
   -readonly [K in keyof typeof SPOTTER]: (typeof SPOTTER)[K] extends readonly [number, number]
     ? readonly [number, number]
     : number;
 };
 
-/** 飞行参数。 */
+/** Flight parameters.*/
 export const FLIGHT = {
-  /** 伤重：血量低于这个比例，开火散布乘 damagedSpread，飞起来乱晃。 */
+  /** He was wounded: the blood mass was below that rate, and the fire was dispersed by damagedSpread, flying around.*/
   damagedBelow: 0.5,
   damagedSpread: 1.5,
-  /** 交战：每 flip 秒（范围）有 flipChance 的概率换绕飞方向，绕飞半径随机挪 ±flipRadius/2；绕飞的线速度（攻击时、平时）。 */
+  /** Combat: The probability of flipChance shifting in the direction of the flip second (range) and randomly moving ±flipradius/2 around the radius; the speed of the line by which the flip is rounded (when the attack occurs, normally).*/
   flip: [3, 8] as const,
   flipChance: 0.6,
   flipRadius: 6,
   orbitSpeed: { attacking: 0.9, cruising: 3.6 },
-  /** 看不见玩家多久（s）就飞向最后知道的位置（高出 lostLift 米）。 */
+  /** As long as you can't see the player (s) goes to the last known position (higher than lost Livet rice COMPANY).*/
   lostAfter: 1.5,
   lostLift: 1,
-  /** 查看 / 搜：速度、绕最后知道的位置转的角速度和半径、最高飞多高。 */
+  /** View / Search: Speed, corner velocity and radius around last known position, Exchange height.*/
   search: { speed: 5.5, turn: 0.5, radius: 4.5, maxAlt: 5.5 },
-  /** 巡逻绕家转的角速度。 */
+  /** Patrol the roundabout speed.*/
   patrolTurn: 0.28,
-  /** 飞行目标最低多高（悬停的除外）。 */
+  /** The lowest target Sustainability (except suspended)*/
   floor: 2.2,
-  /** 转向力：水平和竖直方向的位置增益、速度阻尼。 */
+  /** Shift forces: position gain, speed Approval.*/
   steer: { gain: 2.2, damp: 2.4, gainY: 5, dampY: 3.6 },
-  /** 墙：沿速度方向探 reach + 水平速度 × perSpeed 米，推开 push、抬高 lift（乘离墙多近）；近到 flipAt 以上就掉头。 */
+  /** Walls: rectangular + horizontal speed x perspeed rice, push away push, lift up lift (how close to the wall); turn around closer to the flipAt and above.*/
   wall: { minSpeed: 0.6, reach: 2.2, perSpeed: 0.5, push: 26, lift: 9, flipAt: 0.5, flipHold: 2.5 },
-  /** 地：往下探 reach 米，越近往上推得越狠（每米 push）。 */
+  /** Earth: Look down at rice, push harder up (push per metre).*/
   ground: { reach: 2.4, push: 10 },
-  /** 顶：每 every 秒（游戏时间乘 3 走）往上探 reach 米，飞行上限留 margin 米。 */
+  /** Top: Every every second (play time multiplied 3 by Share) goes up and leaves the upper limit for margin Resumed.*/
   ceiling: { every: 0.35, rate: 3, reach: 4, margin: 1.3 },
-  /** 避让力每秒衰减。 */
+  /** Avoidance weakens every second.*/
   avoidDecay: 6,
-  /** 伤重乱晃：水平、竖直的幅度。 */
+  /** Serious injuries: Already horizontal, vertical.*/
   wobble: { x: 5, z: 5, y: 3 },
-  /** 逐轴挡墙：水平、竖直留多少空隙（m），撞上了速度反弹几成、避让推多少。 */
+  /** Axle-by-axis wall: horizontally, vertically and vertically, how many gaps (m), bumps into speed, how many thrusts.*/
   clearance: { side: 0.62, up: 0.35 },
   bounce: 0.25,
   bump: 8,
-  /** 离地最低多高（m）。 */
+  /** How high is the lowest distance (m).*/
   minHeight: 1.1,
-  /** 转向：每秒最多转多少弧度；水平速度超过 faceSpeed 才按速度方向转。 */
+  /** Turn: how many radians per second; horizontally faster than faceSpeed before moving in the direction of speed.*/
   turnRate: 3.2,
   faceSpeed: 0.4,
-  /** 开火：朝向误差小于多少弧度才亮预警；预判玩家走位的比例（范围）；开一枪机身往后推多少。 */
+  /** Fire: early warning at less than radial error; predicting the percentage of player moving (range); pushing a Bolt back Municipalities.*/
   aimTolerance: 0.35,
   lead: [0.2, 0.85] as const,
   recoil: 0.35,
-  /** 弹瞄玩家离地多高。 */
+  /** How high is the aim player?*/
   aimHeight: 1.05,
-  /** 玩家每 m/s 让散布大多少。 */
+  /** Players get a lot of spread per m/s.*/
   spreadPerSpeed: 0.45,
 } as const;
 
-/** 飞行和开火要的外部世界（weapon/actors.ts 给）。 */
+/** The outer world of flying and firing (weapon/actors.ts from).*/
 export interface SpotterWorld {
   rng: () => number;
   player: () => WeaponPlayer | null;
@@ -111,25 +111,25 @@ export interface SpotterWorld {
   ) => { dist: number; normal: Vector3 } | null;
   lineOfSight: (from: Vector3, to: Vector3) => boolean;
   groundHeight: (x: number, z: number, hint: number) => number;
-  /** 报点（enemies/perception.ts 的 report）。 */
+  /** This post is part of our special coverage Global Voices 2011.*/
   report: (radius: number, target: Vector3, type: string, again: number) => void;
   requestToken: () => boolean;
   releaseToken: () => void;
   telegraph: (time: number) => void;
   flareRamp: () => number;
-  /** 玩家跑多快（m/s，散布用）。 */
+  /** How fast a player runs (m/s, scattered).*/
   playerSpeed: () => number;
-  /** 从枪口沿 dir 打一发：弹、枪口焰、开火事件。 */
+  /** One round was fired from the dir: a bullet, Marriage, fire.*/
   fire: (dir: Vector3) => void;
 }
 
-/** 这一帧飞出来的结果：给机身倾斜、旋翼、开火用。 */
+/** The result of this frame was a tilt towards the fuselage, a rotary wing and fire.*/
 export interface FlightResult {
   engaged: boolean;
   damaged: boolean;
-  /** 朝向还差多少（转之前，开火要它够小）。 */
+  /** What's the difference between direction and direction (the fire is small enough before turning).*/
   yawError: number;
-  /** 这一帧的转向力（m/s²），和水平速度（积分前）。 */
+  /** (c) The shift of this frame (m/s2), and horizontal velocity (before accumulation).*/
   steer: Vector3;
   groundSpeed: number;
 }
@@ -156,7 +156,7 @@ export const createSpotterFlight = (
     dir = new Vector3(),
     result: FlightResult = { engaged: false, damaged: false, yawError: 0, steer, groundSpeed: 0 };
 
-  /** 绕飞圆上 angle 处（玩家周围 orbitR 米、高 alt）看不看得见玩家的眼睛。 */
+  /** Whether or not you can see the player's eyes around angle (orbitR rice, high alt).*/
   const hiddenAt = (player: WeaponPlayer, angle: number) => {
     spot.set(
       player.pos.x + Math.cos(angle) * s.orbitR,
@@ -166,7 +166,7 @@ export const createSpotterFlight = (
     return !world.lineOfSight(spot, player.eye ?? player.pos);
   };
 
-  /** 9c 的战术：报点、躲准星、伤重躲开。 */
+  /** 9c Tactical: reporting point, flight from the stars, recovery from wounds.*/
   const tactics = (player: WeaponPlayer, attacking: boolean, damaged: boolean, dt: number) => {
     if ((s.reportT -= dt) <= 0 && s.los) {
       s.reportT = REPORT.interval;
@@ -187,7 +187,7 @@ export const createSpotterFlight = (
       s.aimedT = 0;
     }
     if (!damaged || attacking || s.cool <= BREAK_LOS.leaveCool || s.noSeeT > BREAK_LOS.maxBlind) {
-      // 不躲了：从躲的地方接着绕
+      // No more hiding: from the hiding place.
       if (s.hideA !== null) {
         s.orbitA = s.hideA;
         s.hideA = null;
@@ -200,7 +200,7 @@ export const createSpotterFlight = (
     s.hideA = pickHideAngle(s.orbitA, (a) => hiddenAt(player, a));
   };
 
-  /** 这一帧往哪飞（写进 target），速度上限多少。 */
+  /** Where Ibid., at this speed limit.*/
   const target = (
     out: Vector3,
     player: WeaponPlayer | null,
@@ -221,7 +221,7 @@ export const createSpotterFlight = (
         );
       }
       if (s.hideA !== null) {
-        // 伤重躲着：停在绕飞圆上看不见玩家的那个角度
+        // He's in hiding: the angle where he can't see a player on the circle.
         out.set(
           player.pos.x + Math.cos(s.hideA) * s.orbitR,
           player.pos.y + s.alt,
@@ -264,7 +264,7 @@ export const createSpotterFlight = (
     return stats.patrolSpeed;
   };
 
-  /** 三帧轮流探一个方向：沿速度（墙，交战时再往目标看一眼）、往下（地）、往上（顶）。 */
+  /** The three frames rotate in one direction: along speed (walls, with a second glance at the target during combat), down (ground), up (top).*/
   const feel = (to: Vector3, engaged: boolean, groundSpeed: number, dt: number) => {
     s.feeler = (s.feeler + 1) % 3;
     if (s.feeler === 0 && groundSpeed > FLIGHT.wall.minSpeed) {
@@ -308,7 +308,7 @@ export const createSpotterFlight = (
     }
   };
 
-  /** 速度沿三个轴各走一步前看一眼：撞上了就反弹、推开，太近了退回来。 */
+  /** The speed is one step ahead of each of the three axes: it bounces back, pushes back, it's too close.*/
   const collide = (dt: number) => {
     for (let axis = 0; axis < 3; axis += 1) {
       const v = s.vel.getComponent(axis);
@@ -326,14 +326,14 @@ export const createSpotterFlight = (
   };
 
   return {
-    /** 飞一帧：定目标、转向力、避让、速度、挡墙、贴地、转向。 */
+    /** Flying in one frame: targeting, power of diversion, evasiveness, speed, blocking of walls, slamming, turning.*/
     fly(dt: number): FlightResult {
       const player = world.player(),
         time = world.time(),
         engaged = s.mode === 'engage',
         damaged = s.hp < stats.hp * FLIGHT.damagedBelow;
       if (!engaged) {
-        // 躲和闪只在交战时有效；下次交战从头算
+        // Hiding and flashing will only be effective at the time of the war; the next battle will have to run from scratch
         s.hideA = null;
         s.dodgeT = 0;
       }
@@ -371,7 +371,7 @@ export const createSpotterFlight = (
           if (s.vel.y < 0) s.vel.y = 0;
         }
       }
-      // 交战、查看、搜时转向玩家或最后知道的位置；巡逻时转向飞的方向
+      // Move to player or last known 40.
       let wantYaw = s.yaw;
       if ((engaged || s.mode === 'search' || s.mode === 'investigate') && player) {
         const look = engaged && s.noSeeT < FLIGHT.lostAfter ? player.pos : s.lastKnown;
@@ -388,7 +388,7 @@ export const createSpotterFlight = (
       return result;
     },
 
-    /** 开火一帧：空闲时条件都够就拿名额亮预警；预警完打一轮；打完冷却。s.muzzle 要先放好。 */
+    /** One frame of fire: an open-air warning when available; a round after warning; and a cooling. S.muzle needs to put it down first.*/
     attack(dt: number, flight: FlightResult) {
       const player = world.player();
       s.cool -= dt;
@@ -424,14 +424,14 @@ export const createSpotterFlight = (
         return;
       }
       if (s.atk !== 'burst') return;
-      // 点射：每 burstGap 秒一发
+      // Eject: one shot per burstGap second
       s.atkT -= dt;
       s.flare = 1;
       if (s.atkT > 0) return;
       s.atkT = stats.burstGap;
       s.shots -= 1;
       if (player) {
-        // 弹飞到玩家要 t 秒：往玩家走的方向带 lead × t 秒
+        // Fly Governing to Player t seconds: Lead x t seconds to Applying Player
         const t = s.muzzle.distanceTo(player.pos) / stats.boltSpeed;
         aimAt.set(
           player.pos.x + player.vel.x * t * s.lead,

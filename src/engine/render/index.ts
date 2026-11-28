@@ -40,15 +40,15 @@ import {
   Vector3,
 } from '../three/binds';
 
-/** 旧 WebGL 版的相机参数（959ba11^ legacy-webgl-render.ts:188-193）。 */
+/** Legacy WebGL camera params (959ba11^ legacy-webgl-render.ts:188-193). */
 const MAIN_NEAR = 0.08;
 const MAIN_FAR = 900;
 const VIEW_NEAR = 0.01;
 const VIEW_FAR = 10;
-/** 旧版天空 IBL 强度（render/post.ts envIntensityOutdoors）与视图模型补光（api.viewFill 默认）。 */
+/** Legacy sky IBL strength (render/post.ts envIntensityOutdoors) and viewmodel fill (api.viewFill default). */
 const ENV_INTENSITY_OUTDOORS = 2.4;
 const VIEW_FILL = 1.35;
-/** 完全阴天（overcast = 1）时太阳光、天光、地平线暖光各减掉多少，太阳光的颜色往中性灰拉多少；按截图调的。 */
+/** At full overcast (=1): how much sun, skylight, and horizon glow are cut; sun color lerps toward neutral gray (tuned from captures). */
 const OVERCAST_SUN_CUT = 0.9;
 const OVERCAST_ENV_CUT = 0.35;
 const OVERCAST_GLOW_CUT = 0.65;
@@ -75,14 +75,14 @@ type RenderApi = {
   exposure: number;
   resolution: Vector2;
   interiorEnv: null;
-  /** 短暂的点光源（light-pool.ts）：weapon、fx、enemies 用它打枪口火光和爆炸火光。 */
+  /** Ephemeral point lights (light-pool.ts): weapon, fx, enemies use for muzzle and explosion flashes. */
   lightPool: ReturnType<typeof createLightPool>;
-  /** 程序化材质烘焙：返回登记到 GPU 的 shim 贴图（materials/index.ts 调用）。 */
+  /** Procedural surface bake: returns GPU-registered shim textures (materials/index.ts). */
   bakeSurface: (req: BakeSurfaceRequest) => { albedo: Texture; orm: Texture; normal: Texture };
   onLevelReady: () => void;
-  /** 每帧主画面之前调用（旧版 addPrePass：平面反射在这里更新反射图）。 */
+  /** Called before the main frame (legacy addPrePass: planar reflections update reflection maps here). */
   addPrePass: (pass: PrePass) => void;
-  /** 用 cam 把世界画进 target（旧版 renderWorld）；画好的 GPU 贴图登记为 target.texture。slot：渲染器的反射槽位（0 或 1）。 */
+  /** Render world with cam into target (legacy renderWorld); GPU texture registered on target.texture. slot: reflection slot 0 or 1. */
   renderWorld: (
     cam: PerspectiveCamera,
     target: { width: number; height: number; texture: Texture },
@@ -95,7 +95,7 @@ type RenderApi = {
   dispose: () => void;
 };
 
-/** 游戏模块往这里 add 根节点；每帧提取成 RenderList 交给渲染器（render/extract.ts）。 */
+/** Game modules add roots here; each frame extract builds RenderList for the renderer (render/extract.ts). */
 type SceneRoot = {
   add: (...objs: unknown[]) => void;
   remove: (...objs: unknown[]) => void;
@@ -112,7 +112,7 @@ type PrePass = (
   camera: PerspectiveCamera,
 ) => void;
 
-/** 相机对象 → 渲染器要的数据（调用前先 updateMatrixWorld）。 */
+/** Camera object → renderer camera data (call updateMatrixWorld first). */
 const cameraData = (cam: PerspectiveCamera): CameraData => ({
   world: cam.matrixWorld.elements,
   view: cam.matrixWorldInverse.elements,
@@ -131,8 +131,8 @@ export type BakeSurfaceRequest = {
 };
 
 /**
- * 把关卡的光照写进 sunConfig、skyPalette（原地改）：粒子、远景、视图模型这些直接读它们的模块随后才创建，
- * 一起拿到新值。一页只跑一个关卡（换地图会重新载入），不用改回去。
+ * Write level lighting into sunConfig / skyPalette (in place). Particles, backdrop, viewmodel modules
+ * are created later and read the same globals. One level per page load (map change reloads); no restore needed.
  */
 const applyLevelLighting = (lighting: LevelLightingDef | undefined): void => {
   if (!lighting) {
@@ -160,12 +160,12 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   const params = raw.params ?? {};
   const levelLighting = resolveLevelDef(params).lighting;
   applyLevelLighting(levelLighting);
-  // 这一局的天气：阴天时太阳光被云挡掉大半，天光也暗一些（天空本身在 gpu/sky.ts 里变）
+  // Run weather: overcast blocks most direct sun and dims skylight (sky itself changes in gpu/sky.ts)
   const { cloudCover, overcast } = runVariations.mood;
   sunConfig.intensity *= 1 - OVERCAST_SUN_CUT * overcast;
-  // 云下的光没有落日那种暖色：往中性灰拉
+  // Cloudy light loses sunset warmth: pull toward neutral gray
   sunConfig.color.lerp(OVERCAST_SUN_COLOR, OVERCAST_SUN_GREY * overcast);
-  // 地平线的暖光也给体积雾的逆光用（gpu/wgsl/post/vol.wgsl）：阴天时一起压暗，雾里不再透出太阳
+  // Horizon glow feeds volumetric backlight (gpu/wgsl/post/vol.wgsl): dim together when overcast
   skyPalette.horizon.multiplyScalar(1 - OVERCAST_GLOW_CUT * overcast);
   const canvas = document.getElementById('view');
   if (!(canvas instanceof HTMLCanvasElement)) {
@@ -208,12 +208,12 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       children.forEach(visit);
     },
   };
-  // 提取的 CPU 耗时（指数平滑，进 __stats().cpuMs.extract）
+  // Extract CPU ms (EMA → __stats().cpuMs.extract)
   let extractMs = 0;
   const aspect = canvas.width / Math.max(1, canvas.height);
   const camera = new PerspectiveCamera(playerDims.fov, aspect, MAIN_NEAR, MAIN_FAR);
   camera.rotation.order = 'YXZ';
-  // 视图模型（手臂 / 枪）：自己的 fov 与近远平面，视图矩阵沿用主相机
+  // Viewmodel (arms/gun): own fov and clip planes; view matrix follows main camera
   const viewCamera = new PerspectiveCamera(playerDims.viewFov, aspect, VIEW_NEAR, VIEW_FAR);
   const syncQualityToGpu = (
     q:
@@ -237,7 +237,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   // 质量档的 MSAA 与后处理档位（high / ultra 4×，low 关）
   syncQualityToGpu(raw.quality);
   let qualityName = (raw.quality as { name?: string } | undefined)?.name;
-  // 旧版自动降档：ultra → high → medium → low，并通知游戏（quality:auto）
+  // Legacy auto downshift: ultra → high → medium → low, emit quality:auto
   const dropTo: Record<string, keyof typeof qualityPresets> = {
     ultra: 'high',
     high: 'medium',
@@ -273,8 +273,8 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
     skyWeather: [cloudCover, overcast, levelLighting?.skyWarmth ?? 1],
     skyTint: levelLighting?.skyTint ?? [1, 1, 1],
   });
-  // 枪口火光、爆炸火光用的 6 盏点光（迁移前就有，WebGPU 版漏了）。先于关卡加进场景，
-  // 所以点光超过 16 盏时这几盏排在前面，不会被关卡的灯挤掉
+  // Six pool point lights for muzzle/explosion flashes (pre-migration had them; WebGPU port missed). Added before level
+  // so when >16 point lights exist, these stay first and are not displaced by level lights
   const poolLights: PointLight[] = [];
   for (let i = 0; i < 6; i += 1) {
     const light = new PointLight(0xffffff, 0, 12, 2);
@@ -282,7 +282,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
     scene.add(light);
   }
   const lightPool = createLightPool(poolLights);
-  // 旧版雷电：天空云层里的片状闪光（render/index.ts thunder，345d959）
+  // Legacy thunder: sheet flashes in sky clouds (render/index.ts thunder, 345d959)
   const thunder = { t: 99, power: 0, value: 0 };
   raw.events?.on?.(GameEvents.Thunder, (payload: unknown): void => {
     const ev = payload as { intensity?: number } | undefined;
@@ -364,7 +364,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
     },
     resize: (): void => {
       gpu.resize();
-      // 内部渲染尺寸（旧版同样把 resolution 设成 hdr 目标的尺寸；平面反射按它定大小）
+      // Internal render size (legacy set resolution to HDR target size; planar reflections size from this)
       const [rw, rh] = gpu.renderSize();
       api.resolution.set(rw, rh);
       lastCanvas = [canvas.width, canvas.height];
@@ -381,7 +381,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         log.warn(`[render] reflection slot ${slot} out of range (0–${MAX_REFLECTIONS - 1})`);
         return;
       }
-      // 此刻可见、要进反射的物体（预处理已藏起反射面自身），轻量遍历不再做全量提取
+      // Owners visible for reflection this frame (pre-pass hid the mirror surface itself)
       cam.updateMatrixWorld();
       const owners = collectVisibleOwners(children, resources, reflOwners[slot]!);
       const tex = gpu.renderWorld(cameraData(cam), owners, target.width, target.height, slot);
@@ -391,7 +391,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       }
     },
     frame: (dt: number): void => {
-      // 窗口 / 全屏尺寸变化时相机宽高比跟上（hud 的 resize 监听不调用 api.resize）
+      // Keep camera aspect in sync on window/fullscreen change (HUD resize listener does not call api.resize)
       gpu.resize();
       const [rw, rh] = gpu.renderSize();
       if (
@@ -436,7 +436,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       extractMs = extractMs ? extractMs * 0.9 + t * 0.1 : t;
       gpu.updateResources(resources.take());
       gpu.frame(dt, { list, main: cameraData(camera), viewmodel: cameraData(viewCamera) });
-      // 画完这一帧再衰减：刚打的闪光至少按峰值画一帧，帧率低时也看得见
+      // Decay lights after the frame: fresh flashes render at least one frame at peak
       lightPool.update(dt);
     },
     stats: () => {

@@ -1,10 +1,10 @@
 /**
- * 探照机打出的弹：看得见的慢速能量弹，每帧往前飞一段，撞墙出弹着点，擦到玩家就扣血。
+ * Shots fired by spotter: visible slow-speed energy bomb, flying forward at each frame Contemporary, Rate of impact on the wall, and slashing the player's blood.
  *
- * LIFE、BODY（命中）、LOOK（外观）、光棒的 6 个侧面、EPS。外观在 9c 重做探照机时带对比图重定。
+ * LIFE, BODY, LOOK, 6 sides of the bat, EPS. Appearance is reset with Registries when 9c Competencies are redone.
  *
- * 一发弹这一帧扫过的线段，和玩家身体（从腰到头的一根竖线段，粗 HIT_RADIUS）之间的最近距离小于身体的粗细，就算打中。
- * 弹画成一根拉长的光棒（一个实例化网格），长度随刚飞出去的距离长到 MAX_LEN。
+ * The nearest distance between the frame and the player ' s body (a vertical section from the waist to Claimants, thick HIT RADIUS) is less than the thickness of the body, if any.
+ * It is painted as a stretching light bar (an example grid) with a length of up to MAX LEN as it just Transjects.
  */
 import {
   CylinderGeometry,
@@ -38,18 +38,18 @@ interface WallHit {
   surface?: string;
 }
 
-/** 一发弹最多飞多久（s，再远就散了）。 */
+/** How long does a single bullet last (s, far away) fly?*/
 const LIFE = 1.3;
-/** 玩家身体：从脚往上多高到多高（m，站着、蹲着），粗多少（m，半径）。 */
+/** Player body: From feet up to height (m, standing, crouching) and thick (m, radius).*/
 const BODY = { from: 0.35, stand: 1.5, crouch: 1, radius: 0.36 } as const;
-/** 光棒的粗细（m，尾、头）、最长（m）、最短（相对 1 m 的比例，刚出膛时不会缩成一个点）。 */
+/** Thickness (m, end, 249 m), maximum (m), minimum (in Consciousness of 1 m ratio, does not shrink to a point when loaded).*/
 const LOOK = { tail: 0.016, head: 0.03, maxLen: 1.5, minScale: 0.2 } as const;
 
 const EPS = 1e-9;
 
 /**
- * 两条线段 p0–p1、q0–q1 之间最近距离的平方。按 Ericson《Real-Time Collision Detection》§5.1.9
- * ClosestPtSegmentSegment 的推导写的；EPS 是"线段退化成点 / 两线平行"的判定阈值。
+ * squared the nearest distance between p0-p1, q0-q1. § 5.1.9 of Ericson's Real-Time Collision Protection
+ * ClosestPtSegmentSegment; EPS is the threshold for determination of the "degraded segment to point / parallel line".
  */
 export const segmentGap2 = (p0: Vector3, p1: Vector3, q0: Vector3, q1: Vector3) => {
   const ux = p1.x - p0.x,
@@ -77,7 +77,7 @@ export const segmentGap2 = (p0: Vector3, p1: Vector3, q0: Vector3, q1: Vector3) 
     s = clamp(-d / a);
   } else {
     const den = a * c - b * b;
-    // 先取 p 上的参数（两线平行时取 0），再求 q 上的，超出端点时回头重算 p 上的
+    // First take the parameters on p (take 0 when the two lines are parallel Moratorium) and then ask for q, and then recalculate Meetings on p when exceeding the end point
     s = den > EPS ? clamp((b * e - c * d) / den) : 0;
     t = (b * s + e) / c;
     if (t < 0) {
@@ -100,7 +100,7 @@ export const createBolts = (deps: {
   damage: number;
   player: () => Player | null;
   raycast: (origin: Vector3, dir: Vector3, dist: number) => WallHit | null;
-  /** 打在墙上、地上。 */
+  /** On the wall, on the floor.*/
   impact: (hit: WallHit, dir: Vector3) => void;
 }) => {
   const bolts: Bolt[] = Array.from({ length: POOLS.bolts }, () => ({
@@ -119,7 +119,7 @@ export const createBolts = (deps: {
     stretch = new Vector3(),
     matrix = new Matrix4(),
     alongZ = new Vector3(0, 0, 1);
-  // 光棒沿 −z 从原点往后长（头在弹的位置上，尾巴拖在后面）
+  // Light rod follows -z long from origin (head on in bullet position, in back)
   geo.rotateX(Math.PI / 2);
   geo.translate(0, 0, -0.5);
   const mesh = new InstancedMesh(geo, deps.material, POOLS.bolts);
@@ -128,7 +128,7 @@ export const createBolts = (deps: {
   mesh.count = 0;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
 
-  /** 这一帧弹从 b.pos 飞到 end，擦没擦到玩家。 */
+  /** This frame bomb flew from b.pos to end, wiped it off the player.*/
   const grazes = (b: Bolt, p: Player) => {
     hipAt.set(p.pos.x, p.pos.y + BODY.from, p.pos.z);
     headAt.set(p.pos.x, p.pos.y + (p.crouching ? BODY.crouch : BODY.stand), p.pos.z);

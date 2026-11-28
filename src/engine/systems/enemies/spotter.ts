@@ -1,7 +1,7 @@
 /**
- * 探照机（Spotter）本体：组装骨骼与材质、生命周期（出生/退场/受伤/击杀/残骸坠毁）、
- * 球体命中判定、悬停姿态/旋翼/航行灯/云台/探照灯表现更新。
- * 飞行决策与开火逻辑在 `./spotter-flight.ts`。
+ * Spatter Drone (Spotter) Body: Bones and materials assembled, life cycle (birth/release/injury/kill/wreck crash),
+ * Spherical impact determination, suspension posture/swing/navigation lamps, cloud towers/detection Closer performance.
+ * Flight decision-making and firing logic at `./spotter-flight.ts ' .
  */
 import { Mesh, PlaneGeometry, Vector3 } from '../../three/binds';
 import type { ShaderMaterial } from 'three';
@@ -41,8 +41,8 @@ function wrapAngleDelta(target: number, current: number): number {
 }
 
 /**
- * 探照机的可调数值副本：boot.ts 每局开始按这一局的预警表改 telegraph，
- * 开火亮预警时从这里读。
+ * Spotterdone's truncable copy: Boots.ts began to rephrase the telegraph table of this game Normally, it's not possible to use the telegraph.
+ * Read from here when firing on telegraph.
  */
 export const spotterStats: SpotterStats = { ...SPOTTER };
 
@@ -223,7 +223,7 @@ export function createSpotter(
     spotter.active = true;
     spotter.alive = true;
     spotter.hp = spotterStats.hp;
-    // 精英由 game.ts 在出生后再套上（applyElite）
+    // # Elite by game.ts #
     spotter.elite = null;
     spotter.speedMul = 1;
     spotter.passive = Boolean(opts.passive);

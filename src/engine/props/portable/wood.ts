@@ -1,5 +1,5 @@
 /**
- * 木头的道具：托盘、托盘垛、木箱、木箱垛、电缆盘。
+ * Wood props: pallets, pallet stacks, wooden boxes, wooden box stacks, cable trays.
  */
 import type { GameContext } from '../../context';
 import { registerPropPhysics } from '../../physics';
@@ -30,7 +30,7 @@ const WOOD_WEAR: Wear = {
   grain: 0.1,
 };
 
-/** 一块木料的颜色：新木偏黄，旧木偏灰。age 0..1。 */
+/** The color of a piece of wood: new wood is yellowish, old wood is grayish. age 0..1. */
 const woodTone = (rand: () => number, age: number): RGB => {
   const v = 0.86 + rand() * 0.22,
     grey = age * (0.6 + rand() * 0.4);
@@ -38,8 +38,8 @@ const woodTone = (rand: () => number, age: number): RGB => {
 };
 
 /**
- * 1200 × 1000 的四向进叉托盘，高 144 mm：底板 3 条、9 个垫块、3 条纵梁、面板 7 条（两边和中间宽，其余窄）。
- * 每块板子颜色、位置有一点差异；broken 时少一条面板、另一条断了半截。
+ * 1200 × 1000 four-way access pallet, 144 mm high: 3 base plates, 9 spacers, 3 longitudinal beams, 7 panels (wide on both sides and in the middle, narrow on the rest).
+ * The color and position of each board are slightly different; when broken, one panel is missing and the other is broken in half.
  */
 const addPallet = (
   b: PropBuilder,
@@ -49,7 +49,7 @@ const addPallet = (
   dx = 0,
   dz = 0,
   yaw = 0,
-  // 垛里看不到棱的托盘用不带倒角的方块，省三角形
+  // For pallets with no visible edges in the stack, use squares without chamfers and save triangles.
   bevelled = true,
 ) => {
   const plank = (w: number, h: number, d: number, r: number) =>
@@ -95,7 +95,7 @@ const addPallet = (
       return;
     }
     if (broken && i === 5) {
-      // 断掉的板：只剩一半，断口那头往下耷拉
+      // Broken board: only half of it is left, and the broken end is hanging down
       wood(
         place(
           pose(plank(w, 0.022, 0.52, 0.003), { p: [0, 0, -0.24], r: [0.05, 0, 0] }),
@@ -108,7 +108,7 @@ const addPallet = (
     }
     wood(place(plank(w, 0.022, 1.0, 0.003), x, 0.133, 0));
   });
-  // 右前角垫块朝外那面的烙印（IPPC 熱處理、去皮標記），新托盘才看得清
+  // The branding (IPPC heat treatment, peeling mark) on the side of the right front corner spacer facing outward can only be seen clearly on the new pallet.
   if (age < 0.7) {
     const lx = 0.525 + 0.0725 + 0.002,
       lz = 0.45;
@@ -136,7 +136,7 @@ const buildPallet = (ctx: GameContext, variant: number) => {
   return b.build([1.2, PALLET_H, 1], [collider([-0.6, 0, -0.5], [0.6, PALLET_H, 0.5], 'wood')]);
 };
 
-/** 托盘垛：八个托盘摞起来，新旧混着，位置和角度都有一点错开。 */
+/** Pallet stacking: Eight pallets are stacked up, old and new are mixed, and the positions and angles are slightly staggered. */
 const buildPalletStack = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 13 + 5),
     n = 8;
@@ -158,8 +158,8 @@ const buildPalletStack = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 运输木箱（w × h × d）：两条底橇，箱板是横的木条，外面一圈框条（四角竖条、上下横条），长边加一根斜撑，
- * 顶盖木条上有两根横条；上面四个角包钢角码。正面喷 "THIS SIDE UP" 和箭头，侧面喷编号。
+ * Transport wooden box (w × h × d): two sleds, the box boards are horizontal wooden bars, a circle of frame bars on the outside (four corner vertical bars, upper and lower horizontal bars), and a diagonal brace on the long side.
+ * There are two horizontal strips on the top wooden strips; the four corners above are covered with steel corner codes. Print "THIS SIDE UP" and arrow on the front, and number on the side.
  */
 const addCrate = (
   b: PropBuilder,
@@ -178,14 +178,14 @@ const addCrate = (
     t = 0.02,
     bt = 0.022,
     bw = 0.08;
-  // 底橇
+  // sled
   for (const z of [-d / 2 + 0.1, d / 2 - 0.1]) {
     wood(pose(bevelBox(w, skid, 0.09, 0.006), { p: [0, skid / 2, z] }));
   }
   const y0 = skid,
     bodyH = h - skid,
     planks = Math.max(3, Math.round(bodyH / 0.15));
-  // 四面箱板：横木条，条之间留 4 mm 缝
+  // Four-sided box panels: horizontal wooden strips, leaving 4 mm gaps between strips
   const wall = (len: number, normal: number, along: 'x' | 'z', out: number) => {
     for (let i = 0; i < planks; i += 1) {
       const ph = bodyH / planks - 0.004,
@@ -202,7 +202,7 @@ const addCrate = (
   wall(w, -1, 'x', d / 2 - t / 2);
   wall(d - 2 * t, 1, 'z', w / 2 - t / 2);
   wall(d - 2 * t, -1, 'z', w / 2 - t / 2);
-  // 顶盖
+  // top cover
   const lidPlanks = Math.max(3, Math.round(d / 0.16));
   for (let i = 0; i < lidPlanks; i += 1) {
     const pw = d / lidPlanks - 0.004;
@@ -213,7 +213,7 @@ const addCrate = (
   for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) {
     wood(pose(bevelBox(bw, bt, d, 0.004), { p: [x, h + bt / 2, 0] }));
   }
-  // 框条：长边（±z 面）四周一圈加斜撑；短边（±x 面）竖条
+  // Frame strips: add diagonal braces around the long side (±z plane); vertical strips on the short side (±x plane)
   for (const s of [-1, 1]) {
     const z = s * (d / 2 + bt / 2);
     for (const y of [y0 + bw / 2, h - bw / 2]) {
@@ -227,7 +227,7 @@ const addCrate = (
       len = Math.hypot(dx, dy);
     wood(
       pose(bevelBox(len - 0.02, bw * 0.9, bt, 0.004), {
-        // 斜撑钉在框条外面一层，不和框条共面
+        // The diagonal bracing is nailed to the outer layer of the frame and is not coplanar with the frame.
         p: [0, y0 + bodyH / 2, z + s * bt],
         r: [0, 0, s * Math.atan2(dy, dx)],
       }),
@@ -237,7 +237,7 @@ const addCrate = (
       wood(pose(bevelBox(bt, bodyH, bw, 0.004), { p: [x, y0 + bodyH / 2, zz] }));
     }
   }
-  // 钢角码
+  // Steel angle code
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const p: [number, number, number] = [
@@ -259,8 +259,8 @@ const addCrate = (
       );
     }
   }
-  // 喷涂：正面（+z）的字和箭头，侧面编号
-  // 字喷在框条之间的箱板上
+  // Spray painting: words and arrows on the front (+z), numbering on the side
+  // The words are spray-painted on the box board between the frames
   const faceZ = d / 2 + 0.003,
     onFace = (x: number, y: number, z: number, yaw: number) => ({
       p: [
@@ -270,13 +270,13 @@ const addCrate = (
       ] as const,
       r: [0, at.yaw + yaw, 0] as const,
     });
-  // 正面：上方的搬运说明，左下的箭头（两根竖框条之间、斜撑上面）
+  // Front: Moving instructions above, arrows on the lower left (between two mullion bars, above the diagonal brace)
   b.label('HANDLE WITH CARE', Math.min(0.07, h * 0.07), onFace(0, y0 + bodyH * 0.78, faceZ, 0), {
     color: 'black',
     distress: 0.3,
   });
   b.decal('arrow', Math.min(0.14, h * 0.15), onFace(-w * 0.3, y0 + bodyH * 0.3, faceZ, 0));
-  // 右侧面（+x）：货号
+  // Right side (+x): item number
   b.label(tag, Math.min(0.08, h * 0.08), onFace(w / 2 + 0.003, y0 + bodyH * 0.55, 0, Math.PI / 2), {
     color: 'black',
     distress: 0.3,
@@ -290,8 +290,9 @@ const buildCrate = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 木箱垛：底下一个大箱，上面一个小箱居中放着，一根橙色捆带从底箱底橇上方起，沿两侧上来、翻过小箱的顶，
- * 把两个箱子勒在一起。捆带的折点按两个箱子的外框（箱子半宽 + 框条厚）算。
+ * Crate stack: large box on the bottom, smaller box centred on top; orange strap from the bottom skid,
+ * up both sides and over the small box to cinch them together. Strap bend points use each box outer frame
+ * (half width plus frame thickness).
  */
 const buildCrateStack = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 23 + 7),
@@ -314,7 +315,7 @@ const buildCrateStack = (ctx: GameContext, variant: number) => {
     zs = 0.16,
     bx = big.w / 2 + frame,
     sx = small.w / 2 + frame,
-    // 小箱的底橇在大箱顶盖两根横条之间，直接落在盖板上
+    // The sled of the small box is between the two horizontal bars of the top cover of the large box and falls directly on the cover.
     top = big.h + small.h + lidRail + 0.004,
     ledge = big.h + lidRail + 0.004;
   const pts: [number, number][] = [
@@ -343,7 +344,7 @@ const buildCrateStack = (ctx: GameContext, variant: number) => {
       { ground: 0.2 },
     );
   }
-  // 棘轮扣：捆带上一块小钢件
+  // Ratchet: A small piece of steel on a strap
   b.add(
     'steel_bare',
     pose(bevelBox(0.03, 0.11, 0.07, 0.006), { p: [bx + 0.014, 0.45, zs] }),
@@ -360,8 +361,8 @@ const buildCrateStack = (ctx: GameContext, variant: number) => {
 };
 
 /**
- * 电缆盘：直径 1.3 m、宽 0.8 m，轴沿 z。两片侧板是竖木板拼的圆，外面钉两根十字撑；中间绕满黑色电缆，
- * 一根电缆螺旋地绕满盘芯，线头从一边垂到地上。侧板上喷型号和滚动方向的箭头。
+ * Cable drum: diameter 1.3 m, width 0.8 m, axis along z. The two side panels are circles made of vertical wooden boards, with two cross braces nailed to the outside; the middle is wrapped with black cables.
+ * A cable is spirally wound around the core of the coil, with the ends hanging from one side to the ground. The side panel is sprayed with model number and scrolling direction arrows.
  */
 const buildCableReel = (ctx: GameContext, variant: number) => {
   const b = new PropBuilder(ctx, variant * 29 + 1),
@@ -370,7 +371,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
     plank = 0.04,
     cy = R,
     age = 0.3 + b.rand() * 0.5;
-  // 侧板：七块竖木板，每块按圆裁边
+  // Side panels: seven vertical wooden boards, each with circular edges
   const boards = 7;
   for (const s of [-1, 1]) {
     for (let i = 0; i < boards; i += 1) {
@@ -394,7 +395,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
         WOOD_WEAR,
       );
     }
-    // 外侧十字撑和中心的钢轴套
+    // Outer cross brace and central steel bushing
     for (const a of [0, Math.PI / 2]) {
       b.add(
         'wood_dark',
@@ -414,7 +415,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
         ground: 0,
       },
     );
-    // 四颗螺栓，穿过十字撑（撑在 45° 和 135° 方向，外表面在 W/2 + 0.04）
+    // Four bolts through cross braces (braces at 45° and 135°, outer surface at W/2 + 0.04)
     for (let k = 0; k < 4; k += 1) {
       const a = Math.PI / 4 + (k * Math.PI) / 2;
       b.add(
@@ -428,7 +429,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
       );
     }
   }
-  // 电缆：螺旋绕在盘芯上 —— 底下一层实心圆柱，表面一根沿螺旋线走的电缆（从一边绕到另一边）
+  // Cable: spirally wound on the core - a solid cylinder at the bottom and a cable running in a spiral on the surface (from one side to the other)
   const inner = W - 2 * plank,
     outer = 0.38 + (variant % 3) * 0.03,
     cable = 0.016,
@@ -455,7 +456,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
     }
     prev = p;
   }
-  // 线头：从盘芯一侧拉出来，从两片侧板之间垂到地上
+  // Thread: Pull it out from one side of the disc core and hang it from between the two side plates to the ground.
   const end: [number, number, number][] = [
     [outer, cy, inner / 2 - cable],
     [outer + 0.12, cy - 0.2, inner / 2 - 0.04],
@@ -477,7 +478,7 @@ const buildCableReel = (ctx: GameContext, variant: number) => {
       ground: 0,
     },
   );
-  // 侧板（+z 那面）上的字：型号在上、长度和盘号在下，十字撑盖住的地方被撑挡着
+  // The words on the side panel (+z side): the model number is on the top, the length and plate number are on the bottom, and the area covered by the cross brace is blocked.
   const face = W / 2 + 0.003;
   b.label(
     ['H07RN-F 5G6', 'NYCWY 4X50', 'N2XSY 1X240'][variant % 3]!,

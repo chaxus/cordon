@@ -43,7 +43,7 @@ import { createMastFight, type MastLevel } from './finale';
 import { DEFAULT_LEVEL_ID, mergeMissionFlow, type LevelMissionDef } from '../world/levels';
 
 import { log } from '../core/log';
-/** 出生点超过这个距离开始扣分：敌人的视距和听枪声的距离都是 45 m（systems/enemies/tuning.ts 的 SIGHT.range、HEARING.gunshot）。 */
+/** The point of birth exceeded this distance by the point of deduction: both the enemy ' s vision distance and the distance from which the shots were heard were 45 m (systems/enemes/turning.ts SIGHT.range, HEA 30.gunshot).*/
 const SPAWN_MAX_DIST = 45;
 
 interface GamePost {
@@ -83,14 +83,14 @@ interface GameLevel {
   cinematicPath?: CineNode[];
   playerStart?: { pos: Vector3 } | null;
   extraction?: { pos: Vector3; radius?: number } | null;
-  /** 交互点都完成后、撤离前的守点（LevelDef.hold）；gate 是在充能的大门。 */
+  /** After all the interactive points have been completed, the pre-evacuation guard (LevelDef.hold); the gate is full of power.*/
   hold?: {
     pos: Vector3;
     radius: number;
     seconds: number;
     gate: { userData: { setState?: (state: string) => void; charge?: number } };
   } | null;
-  /** 终局的信号桅杆（LevelDef.mast）：交互点都完成后打核心，打掉后限时撤离。 */
+  /** Last-end signal mast (LevelDef.mast): Hit the core after all the interactive points have been completed and remove the late exit time limit.*/
   mast?: MastLevel | null;
   enemySpawns?: GameSpawn[];
   mission?: LevelMissionDef | null;
@@ -171,9 +171,9 @@ interface GameHost {
     autostart?: string;
     mutations?: string;
     daily?: string;
-    /** 评测台：关导演增援，只按脚本补怪（scripts/ai-eval.mjs）。 */
+    /** Evaluation stations: The director is reinforced by scripts (scripts/ai-eval.mjs).*/
     aieval?: string;
-    /** 评测台聚焦的敌种：默认 lurcher，可写 spotter。 */
+    /** I'll be able to write a spotter.*/
     aifocus?: string;
   };
   rng: () => number;
@@ -189,13 +189,13 @@ interface GameHost {
   pickups?: { reset?: () => void };
   weapon?: { reserve?: number; fireMode?: string };
   ground?: { rainLevel?: number };
-  /** 这一局的变异卡（pickups 按它翻倍）。 */
+  /** This game's picups double.*/
   mutations?: { ids: readonly MutationId[] };
-  /** 这一局的步枪改装和剩下的榴弹（部署时定下）。 */
+  /** The rifles of this station are modified and the remaining grenades ( Currently scheduled for deployment).*/
   loadout?: { suppressor: boolean; ap: boolean; launcher: boolean; grenades: number; emps: number };
-  /** 导演的当前状态，调试和探针读。 */
+  /** Director's current state, debugging and probe reading.*/
   director?: { tension: number; phase: string };
-  /** 子弹能打的关卡目标（终局桅杆的核心），combat.ts 读。 */
+  /** Target of the level of the bullet (core of the final mast), commbat.ts reading.*/
   targets?: { raycast: ReturnType<typeof createMastFight>['raycast'] } | null;
 }
 interface RunRelay {
@@ -207,15 +207,15 @@ interface RunRelay {
   cutting: boolean;
 }
 
-/** 变异卡的数值，见 docs/design-notes.md。 */
+/** For the value of the variable card, see docs/design-notes.md.*/
 const GLASS_HEALTH = 60,
   GLASS_DAMAGE = 1.4,
   SWARM_SPOTTER_HP = 0.6,
   PATROL_ELITES = 2,
   DOWNPOUR_STEP_GAIN = 0.35;
-/** 多近的交战敌人算进导演的紧张度，米。 */
+/** How close is the enemy of war to the director's tension, rice.*/
 const DIRECTOR_NEAR_M = 15;
-/** 挑战解锁的开局装备的数值（challenges.ts 的 LOADOUT）。 */
+/** The value Diseases of the equipment that Nutritions to Unlock.*/
 const EXTRA_MAG_ROUNDS = 30,
   MED_POUCH_HEALTH = 20,
   GRIP_SPREAD = 0.85;
@@ -226,7 +226,7 @@ function createGame(raw: GameContext) {
     player = ctx.player,
     level = ctx.level,
     hud = ctx.hud,
-    // 变异卡改动的原值，换一局不带卡时恢复
+    // The original value of the mutated card will be restored at the same time as the original value of the original.
     baseMaxHealth = ctx.player.maxHealth,
     baseRain = ctx.ground?.rainLevel ?? 0.6,
     input = ctx.input,
@@ -292,9 +292,9 @@ function createGame(raw: GameContext) {
     queue: { type: string; pos: Vector3; at: number; tries?: number }[];
     waveHot: number;
     alertT: number;
-    /** 没触发警报就切断的中继数（评级的"隐蔽"一项）。 */
+    /** Repeated numbers cut without triggering the alarm (a "hidden" rating).*/
     quietRelays: number;
-    /** 这一次尝试受到的伤害总和（评级的"受伤"一项）。 */
+    /** The sum of the injuries suffered in this attempt (a rating of "injury").*/
     damage: number;
     pursuitT: number;
     pursuitLeft: number;
@@ -304,12 +304,12 @@ function createGame(raw: GameContext) {
     boarding: boolean;
     boardT: number;
     boardSaid: boolean;
-    /** 守点：进行中、已守的秒数、守点期间已经压上来的波数、离开圈子提醒的冷却。 */
+    /** Sites: In progress, number of seconds already/105, number of waves that have been pressed during the stakes, cooling out of the circle.*/
     holding: boolean;
     holdT: number;
     holdWaves: number;
     holdHint: number;
-    /** 终局：撤离时间到了没上艇（阵亡页的说法不同）。 */
+    /** Finally: the time of evacuation has come to the point Reporting the lack of access to the boat. (Death pages differ).*/
     escapeFailed: boolean;
     intensity: number;
     used: Map<object, number>;
@@ -405,28 +405,28 @@ function createGame(raw: GameContext) {
       score: number;
       multiplier: number;
       mutations: MutationId[];
-      /** 记成绩时的压力档位；结算页按它显示，不再读当前的。 */
+      /** Pressure slots for recording results; the settlement page displays it and no longer reads the current/7/. Decreases*/
       pressure: string;
     } | null = null;
-  /** 每日一局的 UTC 日期；平时是 null。 */
+  /** UTC date for one round a day; normally nuld.*/
   const dailyRun = isDailyDate(ctx.params['daily']) ? ctx.params['daily'] : null;
-  /** 评测台：关导演增援，开局只放聚焦的那种敌人（scripts/ai-eval.mjs）。 */
+  /** Evaluation stations: closed director reinforcements, starting only with focused enemies (scripts/ai-eval.mjs).*/
   const aiEval = isAiEval(ctx.params),
     aiFocus = aiEvalFocus(ctx.params);
-  /** 记一局的成绩。评测台的局只比较不存档：关了导演的局不该进纪录。 */
+  /** Take one score. The director's office should not be recorded.*/
   const saveRun: typeof recordRun = aiEval ? (key, r) => applyRun({}, key, r).outcome : recordRun;
-  // 挑战要用的这一局情况（开了几枪、近战击杀……）
+  // It's a challenge.
   const runFacts = createRunFacts(
     ctx.events,
     () => run.time,
     () => ctx.weapon?.fireMode,
   );
-  /** 飞行中的榴弹。 */
+  /** Howitzer in flight.*/
   const flying: { g: GrenadeState; mesh: Object3D | null; kind: 'he' | 'emp' }[] = [],
     grenadeFrom = new Vector3(),
     grenadeDir = new Vector3(),
     grenadeTo = new Vector3();
-  /** AI 导演（director.ts）和这一帧攒下的伤害、击杀。 */
+  /** AI director (director.ts) and per-frame damage/kill tallies. */
   let director: DirectorState = initialDirector(),
     directorDamage = 0,
     directorKills = 0,
@@ -437,11 +437,11 @@ function createGame(raw: GameContext) {
     }
   });
   let mutations: MutationId[] = [],
-    /** 稳定握把装着时，装之前的散布；null = 没装。 */
+    /** Stable grips are dressed, and the ex-dispersion; Null = not.*/
     gripSpreadBefore: { hip: number; ads: number } | null = null,
-    /** 这一局带的开局装备（部署时定下）。 */
+    /** Start-up equipment Designation Stakeholders*/
     runGear: LoadoutId[] = [],
-    /** 玻璃大炮开着时，开之前的枪伤害；null = 没开。 */
+    /** When the glass cannon went off, it was shot before it went off; null = not.*/
     glassDamageBefore: number | null = null,
     downpourOn = false;
   const scratchPos = new Vector3(),
@@ -453,7 +453,7 @@ function createGame(raw: GameContext) {
         return missionFlow();
       },
       run: run,
-      /** 终局桅杆的状态（没有终局的关卡是 null），探针读。 */
+      /** State of the final mast (no final level is nulla), probe reading.*/
       mast: mastFight,
       menus: menus,
       start(options: { skipIntro?: boolean; quick?: boolean } = {}): void {
@@ -481,12 +481,12 @@ function createGame(raw: GameContext) {
     if (next !== prevState) {
       game.state = next;
       stateTime = 0;
-      // 死了、撤离、回标题：空中的榴弹不再更新，直接清掉，免得冻在半空
+      // Dead, evacuated, heading back: no more IDEAs in the air and clears it before freezing Welcoming.
       if (next === 'dead' || next === 'complete' || next === 'title') {
         clearGrenades();
       }
-      // 回到标题画面：这一局的变异卡效果都撤掉（暴雨、玻璃大炮不留到下一局开始前）
-      // 回到标题：雨回到这一局天气的原样（导演按紧张度调过）
+      // Back to the title image:◦ all the mutations of this game are removed.
+      // Back to the headline: The rain returns to the XVIII weather.
       if (next === 'title' && !hasMutation('downpour')) {
         callOptional(ctx.ground, 'setRain', baseRain);
         lastRain = -1;
@@ -650,7 +650,7 @@ function createGame(raw: GameContext) {
     directorDamage = directorKills = 0;
     lastRain = -1;
     const gear = runGear;
-    // 急救包：生命上限 +20（在变异卡之后加，玻璃大炮时是 80）
+    // First aid kit: life cap +20 (after mutation plus 80 for glass cannon)
     if (gear.includes('med_pouch')) {
       player.maxHealth += MED_POUCH_HEALTH;
     }
@@ -658,18 +658,18 @@ function createGame(raw: GameContext) {
     clearGrenades();
     if (ctx.loadout) {
       ctx.loadout.grenades = ctx.loadout.launcher ? GRENADE.rounds : 0;
-      // EMP 人人都有，不用解锁
+      // Everyone's got it. No unlocks.
       ctx.loadout.emps = EMP.count;
     }
     player.reset(level.playerStart);
     if (hud.reset) {
       hud.reset();
     }
-    // 补给短缺：开局备弹减半（weapon.reset 在前面已经把备弹恢复成满的）
+    // Supply shortfall: halved start-up response (weapon.reset has returned to full before)
     if (ctx.weapon && hasMutation('scarce')) {
       ctx.weapon.reserve = Math.floor((ctx.weapon.reserve ?? 0) / 2);
     }
-    // 多带一个弹匣
+    // Bring an extra Magazine40).
     if (ctx.weapon && gear.includes('extra_mag')) {
       ctx.weapon.reserve = (ctx.weapon.reserve ?? 0) + EXTRA_MAG_ROUNDS;
     }
@@ -740,8 +740,8 @@ function createGame(raw: GameContext) {
   }: { skipIntro?: boolean; quick?: boolean; keepRetries?: boolean } = {}): void {
     if (!keepRetries) {
       run.retries = 0;
-      // 新的一局才重新抽变异卡；死了重来沿用这一局的卡
-      // 每日一局：卡也由日期决定（单独的随机序列，每次部署都一样）；平时看设置开关
+      // It's a new game to retweet the mutation cards; it's a new game to use.
+      // One round per day: the cards are also determined by the date (separate random sequence is the same for each deployment); the switch is set on a regular basis
       mutations = dailyRun
         ? drawMutations(createRng(dailySeed(dailyRun) + 1))
         : ctx.params['mutations']
@@ -751,9 +751,9 @@ function createGame(raw: GameContext) {
             : [];
       ctx.mutations = { ids: mutations };
       menus.setMutations(mutationNames(mutations));
-      // 装备在部署时定下，死了重来不变（暂停时在面板里改了，下一局才生效）
+      // The equipment is set at the time of deployment, and it's no change at all.
       runGear = equippedLoadout();
-      // 步枪改装：combat、weapon、hud 从 ctx.loadout 读
+      // Rifles modified: Commbat, Waapon, Hud read from tx.loadout
       ctx.loadout = {
         suppressor: runGear.includes('suppressor'),
         ap: runGear.includes('ap_rounds'),
@@ -809,7 +809,7 @@ function createGame(raw: GameContext) {
       });
     }
   });
-  /** 撤离成功时检查挑战，记下新完成的；返回这一局新完成的、新解锁的装备和总完成数。 */
+  /** Check challenges and record newly completed when evacuation is successful; return to newly completed, newly unlocked equipment and total number of completed cases.*/
   function recordChallenges(
     stats: { shots: number; hits: number },
     grades: RunGrades,
@@ -850,7 +850,7 @@ function createGame(raw: GameContext) {
       total: all.length,
     };
   }
-  /** 结算页的得分一行：分数、变异倍率、这一局的卡名。 */
+  /** The closing page is divided into one line: Handbook scores, variable multipliers, and the name of the card in this bureau.*/
   function scoreInfo(debrief: { score: number; multiplier: number; mutations: MutationId[] }) {
     return {
       score: debrief.score,
@@ -861,7 +861,7 @@ function createGame(raw: GameContext) {
   function mutationNames(ids: readonly MutationId[]): string {
     return ids.map((id) => translate(`ui.mut.${id}` as const)).join(' · ');
   }
-  /** 结算页四项分档的字母。 */
+  /** Letter of four tranches on the settlement page.*/
   function gradeLetters(grades: RunGrades) {
     return {
       time: GRADE_LETTERS[grades.time],
@@ -870,7 +870,7 @@ function createGame(raw: GameContext) {
       damage: GRADE_LETTERS[grades.damage],
     };
   }
-  /** 结算页的最好成绩一栏：这张图、这个压力档位的最快用时和最高评级。 */
+  /** The best results column of the settlement page: this chart, the most efficient time and highest rating for this pressure slot.*/
   function bestInfo(record: RecordOutcome, pressure: string) {
     return {
       kicker: dailyRun
@@ -886,12 +886,12 @@ function createGame(raw: GameContext) {
       rating: ratingLabel(record.entry.bestTier),
       score: record.entry.bestScore,
       newScore: record.prev !== null && record.newScore,
-      // 第一次通关不算"刷新"纪录，只显示成绩
+      // First clearance doesn't count as a "upload" record. It shows only results.
       newTime: record.prev !== null && record.newTime,
       newTier: record.prev !== null && record.newTier,
     };
   }
-  /** 总评：字母加一个词，0 = D … 4 = S（grading.ts）。 */
+  /** General comment: Letter and one word, 0 = D 4 Each = S (grading.ts).*/
   function ratingLabel(grade: number): string {
     const word =
       [
@@ -921,7 +921,7 @@ function createGame(raw: GameContext) {
     if (run.allCut) {
       return translate(levelKey('ui.objBoat'));
     }
-    // 守点的进度在提示条上（每次改目标文字都会重新打字、闪一下，不放倒计时）
+    // The pointer's progress is on the note.
     if (run.holding) {
       return translate(levelKey('ui.objHold'));
     }
@@ -1009,7 +1009,7 @@ function createGame(raw: GameContext) {
         game.state !== 'title' ||
         menus.panelOpen ||
         (event.code !== 'Enter' && event.code !== 'NumpadEnter') ||
-        // 按住不放时的自动重复不算（入场时按 Enter 跳过，一直按着也不该接着开局）
+        // Hold on to the automatic repetition when you enter.
         event.repeat ||
         (event.target instanceof HTMLElement && event.target.closest('button, r-button'))
       )
@@ -1092,7 +1092,7 @@ function createGame(raw: GameContext) {
         distance >= minDist
           ? 2 + Math.min(1, (distance - minDist) / 30) * 0.5
           : -(minDist - distance) / 4;
-      // 地图变大后，太远的出生点要很久才能接敌：超出敌人的视听距离就扣分
+      // When the map gets bigger, it takes too Informatics a long time to reach the enemy: points are adviseable beyond the enemy's audio-visual distance.
       if (distance > SPAWN_MAX_DIST) {
         score -= (distance - SPAWN_MAX_DIST) / 8;
       }
@@ -1157,12 +1157,12 @@ function createGame(raw: GameContext) {
     } catch (error: unknown) {
       log.error('[game] enemies.spawn threw', error);
     }
-    // 鸥机群：每只鸥机血少四成
+    // Gulls: 40% less blood per gull.
     const spawned = enemy as { hp?: number } | null;
     if (type === 'spotter' && hasMutation('swarm') && spawned && typeof spawned.hp === 'number') {
       spawned.hp *= SWARM_SPOTTER_HP;
     }
-    // 精英：按压力和已切断的中继数掷一次（港务长巡逻的精英另外指定，见 spawnPatrols）
+    // Elite: one to be thrown by pressure and cut relays (otherly designated by the elite of the Port Chief Patrol; see spawn MAtrols)
     const affix =
       spawned && !forceElite
         ? rollElite(type, eliteChance(runVariations.pressure.profile, run.cut), () => ctx.rng())
@@ -1172,10 +1172,10 @@ function createGame(raw: GameContext) {
     }
     return enemy;
   };
-  /** 这一局的变异卡效果；不在卡里的都恢复原样（同一页面里上一局可能开过）。 */
+  /** The effect of this game's mutacards, not all of Kari's (the previous one may have been mustered on the same page).*/
   /**
-   * 这一局的变异卡效果。只在某张卡开或关的那一刻改动，关掉时还原成开之前的值，
-   * 不碰没变的东西（调试时用 __patchHandfeel 改过的伤害不会被每次部署冲掉）。
+   * The effect of this game's mutated cards. Only at the moment when a card is turned on or off Treaties are returned to the value before the opening.
+   * I don't touch anything that hasn't changed.
    */
   function applyMutations(): void {
     player.maxHealth = hasMutation('glass') ? GLASS_HEALTH : baseMaxHealth;
@@ -1194,11 +1194,11 @@ function createGame(raw: GameContext) {
       callOptional(ctx.audio, 'setStepGain', downpour ? DOWNPOUR_STEP_GAIN : 1);
     }
   }
-  /** 挑战解锁的开局装备；每日一局里不带，大家一样。 */
+  /** Challenge-unlocked starting loadout; empty on daily runs so everyone matches. */
   function equippedLoadout(): LoadoutId[] {
     return dailyRun ? [] : loadChallengeState().equipped;
   }
-  /** 稳定握把：散布 −15%；只在装上、卸下的那一刻改，卸下时还原。 */
+  /** Stabilized grips: scattered - 15%; modified only at the moment when loaded, unloaded, unloaded.*/
   function applyGrip(on: boolean): void {
     if (on && gripSpreadBefore === null) {
       gripSpreadBefore = { hip: handfeel.weapon.spreadHip, ads: handfeel.weapon.spreadAds };
@@ -1215,7 +1215,7 @@ function createGame(raw: GameContext) {
       gripSpreadBefore = null;
     }
   }
-  /** 导演走一帧：喂这一帧的伤害、击杀、附近交战的敌人；刚到高潮时打一声雷；雨跟着紧张度。 */
+  /** The director took a frame: fed the frame Comptroller ' s injuries, killed and fought the enemy in the vicinity; struck a thunderbolt at the beginning of his orgasm; the rain followed the stress.*/
   function updateDirector(dt: number): void {
     if (aiEval) {
       director = { tension: 0, phase: 'relax', phaseT: 0 };
@@ -1244,9 +1244,9 @@ function createGame(raw: GameContext) {
     if (step.peaked) {
       ctx.events.emit(GameEvents.Thunder, { intensity: 0.9 });
     }
-    // 暴雨时雨已经最大，不再调
+    // It's already the worst rain in the storm.
     if (!hasMutation('downpour')) {
-      // 只往上加，不比这局原本的雨小
+      // It's not less rain than this.
       const rain = Math.min(1, baseRain * (1 + 0.4 * director.tension));
       if (Math.abs(rain - lastRain) > 0.03) {
         lastRain = rain;
@@ -1254,7 +1254,7 @@ function createGame(raw: GameContext) {
       }
     }
   }
-  /** 下挂榴弹：从眼睛位置沿视线发射，弹道和碰撞见 grenades.ts。 */
+  /** Howitzer 107*/
   function launchGrenade(): void {
     const loadout = ctx.loadout;
     if (!loadout?.launcher || loadout.grenades <= 0 || !player.alive) {
@@ -1262,7 +1262,7 @@ function createGame(raw: GameContext) {
     }
     loadout.grenades -= 1;
     const dir = player.forward;
-    // 贴着墙开火：枪口到出膛点之间就有墙，这一发是哑弹（不然会从墙里穿过去）
+    // Fire against the wall: there's a wall between the/90 and the loading point, this is a dud.
     if ((ctx as unknown as GrenadeHost).physics.raycast(player.eye, dir, 0.7)) {
       ctx.events.emit(GameEvents.WeaponLaunch, { pos: player.eye });
       return;
@@ -1273,7 +1273,7 @@ function createGame(raw: GameContext) {
         y: player.eye.y + dir.y * 0.6 - 0.1,
         z: player.eye.z + dir.z * 0.6,
       },
-      // 沿准星方向出膛，之后只受重力下坠（12 m 处约低 0.9 m）
+      // Loading in the direction of the star and then falling only by gravity (12 m at approximately 0.9 m)
       vel: { x: dir.x * GRENADE.speed, y: dir.y * GRENADE.speed, z: dir.z * GRENADE.speed },
       travelled: 0,
       age: 0,
@@ -1332,14 +1332,14 @@ function createGame(raw: GameContext) {
       shot.mesh?.position.set(step.to.x, step.to.y, step.to.z);
     }
   }
-  /** 抛出一个 EMP：比榴弹慢、抛得高，碰到东西或到时间就放电。 */
+  /** Throws an EMP: Slower than a grenade, throws high, hits something or discharges at the time.*/
   function throwEmp(): void {
     const loadout = ctx.loadout;
     if (!loadout || loadout.emps <= 0 || !player.alive) {
       return;
     }
     loadout.emps -= 1;
-    // 贴着墙扔：出手点之前就有墙，这个 EMP 直接在手边放电，不会穿墙
+    // Throw it against the wall: There's a wall before the hand, and this EMP, it's a direct light on the hand, it's not going through the wall.
     if ((ctx as unknown as GrenadeHost).physics.raycast(player.eye, player.forward, 0.5)) {
       empBlast(player.eye.clone());
       return;
@@ -1366,7 +1366,7 @@ function createGame(raw: GameContext) {
     }
     flying.push({ g, mesh, kind: 'emp' });
   }
-  /** EMP 放电：范围内的鸥机断电掉下来，犬机定住几秒；不伤玩家。 */
+  /** EMP power discharge: a range of girdles are out of power and canine sets for a few seconds; no harm to the player.*/
   function empBlast(at: Vector3): void {
     let spotters = 0,
       lurchers = 0;
@@ -1374,7 +1374,7 @@ function createGame(raw: GameContext) {
       if (!enemy.alive || !enemy.pos || enemy.pos.distanceTo(at) > EMP.radius) {
         continue;
       }
-      // 隔着墙的不受影响（同 combat.explode，看的是敌人身体中间）
+      // No impact across the wall (with commbat.explode, in the middle of the enemy)
       if (!ctx.physics.lineOfSight(at, grenadeTo.copy(enemy.pos).setY(enemy.pos.y + 0.5))) {
         continue;
       }
@@ -1406,7 +1406,7 @@ function createGame(raw: GameContext) {
       };
     };
     host.fx?.sparks?.(at, null, 60);
-    // 一道蓝光
+    // A blue light
     host.render?.lightPool?.flash(at, 0x66aaff, 90, EMP.radius * 1.6, 0.35);
     ctx.events.emit(GameEvents.EmpBlast, { pos: at, spotters, lurchers });
   }
@@ -1428,7 +1428,7 @@ function createGame(raw: GameContext) {
   }
   function spawnPatrols(): void {
     const origin = (level.playerStart && level.playerStart.pos) ?? player.pos;
-    // 评测台：固定只放聚焦的那种，导演和变异卡的增援都关掉，出怪时机只跟脚本种子走
+    // The station: the one focused on, the director and the mutated card were shut down, and the odd timing was just scrip seeds. Come on.
     if (aiEval) {
       for (let i = 0; i < AI_EVAL_PATROL; i += 1) {
         spawnEnemy(aiFocus, pickSpawn(aiFocus, { minDist: 18, from: origin }), {
@@ -1438,7 +1438,7 @@ function createGame(raw: GameContext) {
       return;
     }
     const patrol = runVariations.pressure.patrol;
-    // 港务长巡逻：多一对精英犬机，血多六成
+    // Portmaster patrol: 60% more blood than an extra pair of elite dogs
     if (hasMutation('patrol')) {
       const affixes = affixesFor('lurcher');
       for (let i = 0; i < PATROL_ELITES; i += 1) {
@@ -1492,13 +1492,13 @@ function createGame(raw: GameContext) {
     }
   };
   const drainSpawnQueue = function drainSpawnQueue(dt: number): void {
-    // 评测台：队列一律清空，只靠脚本玩家的 KEEP 补怪（同种子、按游戏时间）
+    // Evaluation station: Queue all empty, only Effectiveness by Script Player 's KEEP (same seeds, by game time)
     if (aiEval) {
       run.queue.length = 0;
       return;
     }
-    // 导演的喘息期：排着的增援先不放，整体往后挪，间隔不变；追击照常排进队列（也一起等着），
-    // 所以总数不少；登船时照常
+    // The director's breathing period: the queued reinforcements were set aside, the whole body was moved back and back, and the follow-up was always lined up (also waiting).
+    // So it' Suppresses them all.
     const holding = holdSpawns(director) && !run.boarding;
     if (holding) {
       for (const entry of run.queue) {
@@ -1689,7 +1689,7 @@ function createGame(raw: GameContext) {
       updateHold(dt, level.hold);
     }
     if (mastFight) {
-      // 只在人站在撤离点上、正在上艇时停表（离开后 boardT 还在往回退，那段时间不算）
+      // Only when people stand at the extraction point and are on board.
       const exit = level.extraction,
         onBoard =
           run.boarding &&
@@ -1766,7 +1766,7 @@ function createGame(raw: GameContext) {
     relay.cutting = false;
     relay.t = 1;
     run.cut += 1;
-    // 没触发警报：最近没有敌人发现你、没有挨打（alertT 已经降到 0），场上也没有正在交战的敌人
+    // No alarms: no enemy has recently found you, no assault (alertt has been down to 0), no enemy on the field is at war.
     if (
       run.alertT <= 0 &&
       !ctx.enemies.list.some((enemy) => enemy.alive && enemy.mode === 'engage')
@@ -1804,7 +1804,7 @@ function createGame(raw: GameContext) {
     hud.setObjective(objectiveText());
     refreshMarkers();
   }
-  /** 交互点和守点都完成：开始追击，等撤离。 */
+  /** Both the interface and the stakeout were completed: pursuit started, waiting for evacuation.*/
   function finishObjectives(): void {
     run.allCut = true;
     run.pursuitLeft = runVariations.pressure.pursuitExtra;
@@ -1824,7 +1824,7 @@ function createGame(raw: GameContext) {
     }
   }
   /**
-   * 守点：站在圈里才往上涨，离开按一半的速度往回退；守到 1/3、2/3 时各再压一波（接着交互点之后的波次）。
+   * Sites: stand in circles and move back at half speed; one third and two/3 Initial wave (and then wave after interactive point).
    */
   function updateHold(dt: number, hold: NonNullable<GameLevel['hold']>): void {
     if (!player.alive) {
@@ -1840,13 +1840,13 @@ function createGame(raw: GameContext) {
       run.holdWaves += 1;
       queueWave(run.cut - 1 + run.holdWaves);
     }
-    // 进度在大门控制柜的指示条上；人离开圈子、充好的电在往回掉时提醒一句（隔几秒最多一次）
+    // Progress is on Pilates from the gate control cabinets; people leave the circle and charge a warning when they fall back (more than once in seconds).
     run.holdHint = Math.max(0, run.holdHint - dt);
     if (!inside && run.holdT > 0 && run.holdHint <= 0) {
       run.holdHint = 6;
       hud.message(translate(levelKey('ui.holdLeft')), 2.5);
     }
-    // 只在圈里发进度：人不在圈里时让无线电的"卡住了"提醒照常起作用
+    // Only Actual in the Circle: When people are not in the Circle, the radio robbed the alarm.
     if (inside) {
       ctx.events.emit(GameEvents.ObjectiveProgress, { id: 'hold', t: share });
     }
@@ -1933,7 +1933,7 @@ function createGame(raw: GameContext) {
       kills: stats.kills || 0,
       retries: run.retries,
       tier: tier,
-      // 每日一局单独记，不和平时的混
+      // Every day, it's a game.
       record: saveRun(
         dailyRun
           ? `daily:${dailyRun}`
@@ -2044,7 +2044,7 @@ function createGame(raw: GameContext) {
           })(),
           !run.lowSaid &&
             player.alive &&
-            // 按生命上限的三成算：玻璃大炮把上限降到 60 时，30 就成了一半
+            // 30% of the ceiling: when the glass cannon drops to 60, 30 is half.
             player.health < player.maxHealth * 0.3 &&
             ((run.lowSaid = true), hud.radio && hud.radio(hudRadioLines().low, 3)),
           true

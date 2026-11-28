@@ -1,6 +1,6 @@
 /**
- * 道具工厂（ctx.props）：按名字建道具，名字没有建模就按 physics 尺寸表给一个占位方块。
- * 还有道具展示页（?showcase=props）的摆法。
+ * Prop factory (ctx.props): Create props by name. If the name is not modeled, give it a placeholder block according to the physics size table.
+ * There is also a way to place the props display page (?showcase=props).
  */
 import { log } from '../core/log';
 import type { GameContext } from '../context';
@@ -9,7 +9,7 @@ import { propSizes, physicsXg } from '../physics';
 import { asModule, matsOf, propRowExists, propSpec, type PropOpts } from './runtime';
 import { box, collider } from './kit';
 
-/** 引擎注册表里道具模块的位置（registry.ts 往里填 create / showcase）。 */
+/** The location of the prop module in the engine registry (fill in create / showcase in registry.ts). */
 export const propsModule = {};
 
 export const createProps = (ctx: GameContext) => ({
@@ -30,7 +30,7 @@ export const createProps = (ctx: GameContext) => ({
     if (!propRowExists(name)) {
       log.warn(`[props] ${name} is not in the size table`);
     }
-    // 占位：尺寸表里的外形，底面在地上
+    // Placeholder: the shape in the dimension table, with the bottom on the ground
     const [w, h, d, mat, surface] = propSpec(name),
       group = new Group(),
       mesh = new Mesh(box(w, h, d, Infinity).translate(0, h / 2, 0), matsOf(ctx).get(mat));
@@ -45,8 +45,8 @@ export const createProps = (ctx: GameContext) => ({
 });
 
 /**
- * 道具展示页：所有道具（或 ?names= 列出的）按行排开，一行最长 30 m，道具之间 1.25 m、行之间 2 m；
- * 返回相机的位置和看向：站在最后一排后面、稍高处，看向整片的中心。集装箱的门半开，能看到箱里。
+ * Prop display page: All props (or those listed with ?names=) are arranged in rows, with a maximum length of 30 m in a row, 1.25 m between props, and 2 m between rows;
+ * Return to the camera's position and direction: Stand behind the last row, slightly higher, and look toward the center of the piece. The door of the container is half open, and you can see into the box.
  */
 export const showcaseProps = (ctx: GameContext) => {
   const names = ctx.params?.['names']?.split(',') ?? Object.keys(propSizes),

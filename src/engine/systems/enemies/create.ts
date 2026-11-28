@@ -1,14 +1,14 @@
 /**
- * 建敌人模块（ctx.enemies）：两种敌人（探照机 spotter、扑击机 lurcher）的对象池、出生、射线命中、动静、每帧推进。
+ * Enemies module (ctx.enemies): object pool, birth, radio impact, motion, per frame of advance for two enemy (Spotter Drone Spotter, Lurcher Drone lurcher).
  *
- * 下面的数值也沿用既有数值：材质的颜色亮度（LOOK）、帧长上限 MAX_DT、玩家速度的跟随 PLAYER_SPEED_FOLLOW、默认种子、
- * 残骸开始下沉的初值、射线默认最远 300 m、弹着点默认的表面 concrete、id 从 2 开始。行为的重新设计在 9b–9d，
- * LOOK 在 9d 重做模型时带对比图重定。射线粗筛的包围球是这个仓库从命中体推的（reach.ts）。
+ * The following values also follow the same values: colour brightness of materials (LOOK), frame length upper limit MAX DT, player speed following PL Account Optional FOLLOW, default feed
+ * The starting value of the wreck starts to sink, the radial default is as far as 300 m, the default surface of impact is concrete, id starts from 2. The re-engineering of behavior in 9b-9d,
+ * LOOK resets the 9d remodel with a contrast. The radium-scrutinised encirclement ball was pushed from the site (reach.ts).
  *
- * - 共用的感知和心思在 perception.ts，开火的名额在 tokens.ts，探照机的弹在 bolts.ts，探照灯在 searchlight.ts，
- *   调参在 tuning.ts；
- * - 每种敌人自己怎么动、怎么打在 ./spotter.ts（createSpotter）与 ./lurcher.ts（createLurcher），它们通过这里给的
- *   host（weapon/types.ts 的 EnemyHost）用共用的部分。
+ * - Shared senses and thoughts at tokens.ts, Spotter Drone at Bolts.ts, searchlights at searchlight.ts,
+ *   (a) Participation at the turn.ts;
+ * - How each enemy moves itself, how does it hit . .  detain Spotter and . / lurcher.ts (createLurcher)?
+ *   A common part for host(weapon/typs.ts)
  */
 import { Color, DoubleSide, Group, MeshBasicMaterial, Vector3 } from '../../three/binds';
 import type { BufferGeometry, Material } from 'three';
@@ -28,7 +28,7 @@ import { createSpotter, spotterStats } from './spotter';
 import { createTokens } from './tokens';
 import { HEARING, POOLS } from './tuning';
 
-/** 两种敌人各自的可调参数；共用的（感知、名额、对象池）在 `./tuning.ts`。 */
+/** Arguable parameters for each of the two enemies; shared (perceptions, quotas, target pool) at `./ts ' . */
 export const enemyTune = {
   spotter: spotterStats,
   lurcher: lurcherStats,
@@ -72,23 +72,23 @@ interface EnemiesCtx {
   camera?: { position: Vector3 };
   render?: { lightPool?: { acquire?: () => PooledLight | null } };
 }
-/** 一发射线打中了哪个敌人的哪个部位（最近的那个）。 */
+/** Which part of the enemy was hit by a firing line (the nearest one). */
 type Hit = { dist: number; point: Vector3; normal: Vector3; enemy: Actor | null; part: string };
 
-/** 帧时长最多按多少算（s），卡了一下以后别一步跳过去穿墙。 */
+/** The maximum length of Plans is (s) and it's Traditional. */
 const MAX_DT = 0.05;
-/** 玩家速度的跟随快慢（/s）：探照机按玩家这一阵跑多快放宽散布。 */
+/** Player speed follows slow (/s): How fast does Spotter Drone move by player? */
 const PLAYER_SPEED_FOLLOW = 6;
-/** 没给种子时敌人用的随机种子。 */
+/** No random seeds for the enemy. */
 const DEFAULT_SEED = 9_001;
-/** 两种敌人共用的几种材质：镜头（橙，6 倍亮）、旋翼的虚影（暗、半透明）、弹（橙红，14 倍亮）。 */
+/** Several materials shared by the two enemies: lenses (Orange, six times bright), shadows of rotary wings (Dark, semi-transparent), bullets (Orange red, 14 times bright). */
 const LOOK = {
   lens: { color: 0xffa040, intensity: 6 },
   disc: { color: 0x0c0d0f, opacity: 0.42 },
   bolt: { color: 0xff6a2a, intensity: 14 },
 } as const;
 
-/** 材质库给的发光材质如果不是 MeshBasicMaterial（测试、展示页里的替身），就自己建一个。 */
+/** The material itself is built if the material given by the material bank is not MeshBasicMaterial. */
 const basicOr = (m: EmissiveMaterial | undefined, color: number, intensity: number) =>
   m && m.isMeshBasicMaterial
     ? m
@@ -103,7 +103,7 @@ const createMaterials = (ctx: EnemiesCtx) => {
   glow.color.setRGB(1, 1, 1);
   glow.vertexColors = true;
   glow.needsUpdate = true;
-  // 先建镜头再取外壳、金属：和既有的创建次序一样（材质 id 决定同深度时的绘制先后）
+  // Build lenses before extracting shell, metal: the same order as the one in which it was created.
   const lensBase = basicOr(
     ctx.mats.emissive(LOOK.lens.color, LOOK.lens.intensity),
     LOOK.lens.color,
@@ -129,7 +129,7 @@ const createMaterials = (ctx: EnemiesCtx) => {
   };
 };
 
-/** 探照机的弹：打在墙上、地上时发一个 Impact（复用同一个事件对象）。 */
+/** Spatter Drone's bullet: an Impact (repeated with the same object of the event) hit on the wall and on the ground. */
 const createEnemyBolts = (ctx: EnemiesCtx) => {
   const impactEvent = {
     point: new Vector3(),
@@ -162,7 +162,7 @@ const createEnemyBolts = (ctx: EnemiesCtx) => {
   });
 };
 
-/** 射线打敌人：先用 BROAD 粗筛，再让每个敌人自己的 _raycast 算准，留最近的。 */
+/** Radials against the enemy: First use the54 BROAD filter, then let each enemy's own  raycast be accurate and close. */
 const raycastEnemies = (
   live: readonly Actor[],
   origin: Vector3,
@@ -192,8 +192,8 @@ const raycastEnemies = (
 };
 
 /**
- * 听：玩家开枪（装了消音器听得见的范围小得多）、爆炸，附近的敌人去查看；回到标题页时清空。
- * 返回每帧推进的 tick（枪声的冷却按游戏时间走）。
+ * Listen: Players shoot (suppressor can hear much less), explodes and nearby enemies look; when they return to the title page, they clear up.
+ * Returns the pick per frame (the cooling of the gunshot follows game time).
  */
 const listen = (
   ctx: EnemiesCtx,
@@ -205,7 +205,7 @@ const listen = (
     const fire = payload as
       | { origin?: Vector3; muzzle?: Vector3; suppressed?: boolean }
       | undefined;
-    // 连射时不是每发都通报一次
+    // Not every single shot.
     if (cooldown > 0) return;
     cooldown = HEARING.cooldown;
     const at = fire?.origin ?? fire?.muzzle ?? ctx.player?.pos;
@@ -223,7 +223,7 @@ const listen = (
   };
 };
 
-/** 给每种敌人的 host（weapon/types.ts 的 EnemyHost）：它们读写的字段（G 是游戏的 ctx，t 是总时间）和调用的方法。 */
+/** Host for each enemy (unemyHost for waterpon/ types.ts): They read and write fields (G is the game's Workingx, t is the total time) and how to call. */
 const createHost = (
   world: WeaponWorld,
   rng: ReturnType<typeof createRng>,
@@ -243,7 +243,7 @@ const createHost = (
     list: live,
     t: 0,
     playerSpeed: 0,
-    // 模型的部件都是同一种属性布局，合并不会失败
+    // The components of the model are the same attribute layout, and the merger will not fail.
     mergeSimple: (geos: BufferGeometry[]) => mergeGeometries(geos, false) as BufferGeometry,
     requestToken: (e: object) => tokens.request(e as Actor),
     releaseToken: (e: object) => tokens.release(e as Actor),
@@ -252,7 +252,7 @@ const createHost = (
     report: (e: object, radius: number, target: Vector3, type: string, again: number) =>
       perception.report(asSenser(e), radius, target, type, host.t, again),
     fireBolt: (origin: Vector3, dir: Vector3) => bolts.fire(origin, dir),
-    /** 留一具残骸；太多了让最早的沉下去。 */
+    /** Leave a wreck; too much to sink the earliest. */
     addWreck(e: object) {
       wrecks.push(e as Actor);
       while (wrecks.length > POOLS.wrecks) {
@@ -260,7 +260,7 @@ const createHost = (
         if (oldest?.active) oldest.sink = 0.001;
       }
     },
-    /** 收回对象池（残骸沉完、坠毁炸完）。 */
+    /** Recover the target pool (deposition, crash). */
     retire(e: object) {
       const actor = e as Actor;
       actor._deactivate();
@@ -273,7 +273,7 @@ const createHost = (
   return host;
 };
 
-/** 每帧推进：帧长封顶，跟上玩家的速度，倒着更新每个敌人（中途有被收回的不会跳过后面的），再推进 after（听、弹、探照灯）。 */
+/** Each frame Comprehensive: the frame lengths, follows the player's speed, renews each enemy upside-down (the one that is recovered will not skip Likewise) and pushes after. */
 const stepper =
   (
     ctx: EnemiesCtx,
@@ -294,7 +294,7 @@ const stepper =
     after(dt);
   };
 
-/** 两种敌人的对象池：模型各建一份，每个敌人一套骨骼挂在 group 下。 */
+/** The target pool of each of the two enemies: a model with one set of bones hanging under the group. */
 const createPools = (
   host: ReturnType<typeof createHost>,
   materials: EnemyMaterials,
@@ -319,7 +319,7 @@ const createPools = (
   };
 };
 
-/** 出生：从对象池拿一个空的；扑击机的池满了，就收回最早的残骸再用。 */
+/** Birth: Take an empty one from the subject pool; Lucer Drone's pool is full and the earliest remains are recovered for reuse. */
 const spawner = (
   ctx: EnemiesCtx,
   pools: { spotters: Actor[]; lurchers: Actor[] },
@@ -357,7 +357,7 @@ export const createEnemies = async function createEnemies(raw: GameContext) {
     living = () => live.reduce((n, e) => n + (e.alive ? 1 : 0), 0);
   group.name = 'enemies';
   ctx.scene.add(group);
-  // 名额读 host.t（总时间）；host 在下面建，名额要到每帧推进时才有人要
+  // Quota reading host.t (total time); host set below, slots are not required until each frame advances
   const tokens = createTokens(living, () => host.t),
     perception = createPerception({
       rand: rng,

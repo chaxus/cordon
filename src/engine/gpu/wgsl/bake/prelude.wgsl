@@ -1,22 +1,22 @@
 
-// 统一缓冲 32 字节：offset 0 uP(vec4f)，16 uSeed(f32)，20 uTexel(f32)，24..32 为结构体对齐填充
+// Uniform buffer 32 bytes: offset 0 uP(vec4f), 16 uSeed(f32), 20 uTexel(f32), 24..32 struct padding
 struct BakeUniforms { uP: vec4f, uSeed: f32, uTexel: f32 }
 @group(0) @binding(0) var<uniform> U: BakeUniforms;
-// GLSL 的 out o0/o1/o2 由 emit() 写入，fs_main 最后统一返回
+// GLSL out o0/o1/o2 written by emit(); fs_main returns them at end
 var<private> o0: vec4f;
 var<private> o1: vec4f;
 var<private> o2: vec4f;
 const TAU: f32 = 6.28318530718;
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
-// GLSL mod 是 x - y*floor(x/y)（结果与 y 同号），WGSL 的 % 是截断取余，负数时不同
+// GLSL mod is x - y*floor(x/y) (same sign as y); WGSL % truncates — differs for negatives
 fn glmod(x: f32, y: f32) -> f32 { return x - y * floor(x / y); }
 fn glmod2(x: vec2f, y: vec2f) -> vec2f { return x - y * floor(x / y); }
-// OV 宏：原宏直接改调用处的局部变量 nt / ta，这里用指针参数做同样的事
+// OV macro: original mutated nt/ta locals; pointer params do the same here
 fn OV(nt: ptr<function, vec3f>, ta: ptr<function, f32>, D: vec3f, k: f32) {
   let k_ = sat(k); *nt = mix(*nt, D, k_); *ta = mix(*ta, 0.0, k_);
 }
 fn L(r: f32, g: f32, b: f32) -> vec3f { return pow(vec3f(r, g, b), vec3f(2.2)); }
-// u32 乘加在 WGSL 里同样按 2^32 回绕，与 GLSL uint 一致
+// u32 multiply-add wraps at 2^32 in WGSL, same as GLSL uint
 fn pcg3(v0: vec3u) -> vec3u {
   var v = v0 * 1664525u + 1013904223u;
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
@@ -24,8 +24,8 @@ fn pcg3(v0: vec3u) -> vec3u {
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return v;
 }
-// glmod 之后 c >= 0（最多是 -1e-6 量级的舍入），+0.5 后为正，u32() 截断与 GLSL uint() 相同；
-// s + uSeed 若为负，GLSL 结果未定义，WGSL 钳到 0
+// After glmod c >= 0 (rounding to ~−1e-6); +0.5 then positive, u32() truncates like GLSL uint();
+// negative s + uSeed is undefined in GLSL; WGSL clamps to 0
 fn h3(c0: vec2f, per: vec2f, s: f32) -> vec3f {
   let c = glmod2(c0, per);
   return vec3f(pcg3(vec3u(u32(c.x + 0.5), u32(c.y + 0.5), u32(s + U.uSeed)))) * (1.0 / 4294967296.0);
@@ -84,7 +84,7 @@ fn chipsF(uv: vec2f, f: vec2f, s: f32, dens: f32, rmax: f32) -> f32 {
   return step(v.z, dens) * smoothstep(r, r * 0.55, v.x + e * 0.6);
 }
 // chip: 0 = intact paint .. 1 = through to substrate; stain: thin oxide halo; run: rust run below damage (-V is down)
-// GLSL 的 out 参数 → ptr<function, f32>
+// GLSL out parameter → ptr<function, f32>
 fn paintDmg(uv: vec2f, amt: f32, chip: ptr<function, f32>, stain: ptr<function, f32>, run: ptr<function, f32>) {
   let wearN = fbm(uv, vec2f(3.0), 6, 21.0);
   let zone = smoothstep(0.58, 0.82, fbm(uv, vec2f(2.0), 3, 22.0));

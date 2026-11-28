@@ -1,11 +1,11 @@
 /**
- * 第一人称模型（步枪、手）共用的小工具：给几何体写顶点色、合并成一个几何。
+ * Shared helpers for first-person models (rifle, hands): vertex colors and geometry merge.
  */
 import { BufferAttribute, BufferGeometry } from '../../three/binds';
 
 export type RGB = readonly [number, number, number];
 
-/** 小的确定性噪声（0..1），给顶点色一点不均匀，免得大面看起来像塑料。 */
+/** Small deterministic noise 0..1 for vertex color variation so large flats do not look like plastic. */
 const hash = (x: number, y: number, z: number): number => {
   const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43_758.545_3;
   return s - Math.floor(s);

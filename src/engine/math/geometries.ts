@@ -1,5 +1,5 @@
-// 移植自 three.js r180 src/geometries/（MIT License, Copyright © 2010-2025 three.js authors）。
-// 顶点、法线、uv、索引与分组的生成顺序和 three 逐行一致：旧游戏代码按下标改顶点，顺序就是契约。
+// Ported from three.js r180 src/geometries/ (MIT License, Copyright © 2010-2025 three.js authors).
+// Vertex/normal/uv/index/group generation order matches three line-by-line—legacy game mutates vertices by index.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -10,8 +10,8 @@ import {
 import { MathUtils, Vector2, Vector3 } from './vector';
 
 /**
- * 照 three 的 setIndex：任一下标 >= 65535 才用 Uint32，否则 Uint16。
- * 不直接把数组交给 shim 的 setIndex，因为它按数组长度而不是最大下标挑类型。
+ * Like three setIndex: Uint32 only if any index >= 65535 else Uint16.
+ * Do not pass array straight to shim setIndex—it picks type by length not max index.
  */
 const indexAttribute = (indices: number[]): BufferAttribute => {
   for (let i = indices.length - 1; i >= 0; i -= 1) {
@@ -106,7 +106,7 @@ export interface BoxGeometryParameters {
 
 type Axis = 'x' | 'y' | 'z';
 
-/** three r180 BoxGeometry：六个面依次 px nx py ny pz nz，每面一个分组。 */
+/** three r180 BoxGeometry: faces px nx py ny pz nz in order, one group each. */
 export class BoxGeometry extends BufferGeometry {
   parameters: BoxGeometryParameters;
 
@@ -258,7 +258,7 @@ export class SphereGeometry extends BufferGeometry {
     for (let iy = 0; iy <= heightSegments; iy++) {
       const verticesRow: number[] = [];
       const v = iy / heightSegments;
-      // 极点那一圈的 uv 往中间挪半格
+      // Nudge pole ring uv inward by half a texel
       let uOffset = 0;
       if (iy === 0 && thetaStart === 0) {
         uOffset = 0.5 / widthSegments;
@@ -311,7 +311,7 @@ export interface CylinderGeometryParameters {
   thetaLength: number;
 }
 
-/** three r180 CylinderGeometry：分组 0 侧面、1 顶盖、2 底盖。类型参数只为让 ConeGeometry 换掉 parameters 的形状。 */
+/** three r180 CylinderGeometry: group 0 side, 1 top, 2 bottom. Type param lets ConeGeometry change parameters shape. */
 export class CylinderGeometry<
   P extends object = CylinderGeometryParameters,
 > extends BufferGeometry {
@@ -407,7 +407,7 @@ export class CylinderGeometry<
       const radius = top ? radiusTop : radiusBottom;
       const sign = top ? 1 : -1;
 
-      // 每个扇形各有一个圆心顶点，uv 才不会在圆心处扭在一起
+      // One center vertex per sector so uv does not pinch at center
       for (let x = 1; x <= radialSegments; x++) {
         vertices.push(0, halfHeight * sign, 0);
         normals.push(0, sign, 0);
@@ -469,7 +469,7 @@ export interface ConeGeometryParameters {
   thetaLength: number;
 }
 
-/** three r180 ConeGeometry：顶半径为 0 的圆柱。 */
+/** three r180 ConeGeometry: cylinder with top radius 0. */
 export class ConeGeometry extends CylinderGeometry<ConeGeometryParameters> {
   constructor(
     radius = 1,
@@ -702,7 +702,7 @@ export interface CapsuleGeometryParameters {
   heightSegments: number;
 }
 
-/** three r180 CapsuleGeometry（r180 自己的实现，不再基于 LatheGeometry）。 */
+/** three r180 CapsuleGeometry (native r180, not Lathe-based). */
 export class CapsuleGeometry extends BufferGeometry {
   parameters: CapsuleGeometryParameters;
 
@@ -810,7 +810,7 @@ export interface LatheGeometryParameters {
   phiLength: number;
 }
 
-/** three r180 LatheGeometry：把 XY 平面上的轮廓绕 Y 轴旋转。 */
+/** three r180 LatheGeometry: revolve XY profile about Y. */
 export class LatheGeometry extends BufferGeometry {
   parameters: LatheGeometryParameters;
 
@@ -847,7 +847,7 @@ export class LatheGeometry extends BufferGeometry {
     const last = points.length - 1;
     const pt = (j: number): { x: number; y: number } => points[j] as { x: number; y: number };
 
-    // 先算轮廓上每个点的法线（相邻两段法线的平均），旋转时再绕 Y 轴转
+    // Profile point normals (average of adjacent segments), rotated about Y
     for (let j = 0; j <= last; j++) {
       if (j === 0) {
         dx = pt(j + 1).x - pt(j).x;
@@ -906,7 +906,7 @@ export class LatheGeometry extends BufferGeometry {
       }
     }
 
-    // three 在这里先设 uv 再设 normal，attributes 的键顺序跟着一致
+    // three sets uv before normal here; attribute key order matches
     this.setIndex(indexAttribute(indices));
     this.setAttribute('position', new Float32BufferAttribute(vertices, 3));
     this.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
@@ -932,7 +932,7 @@ export interface PolyhedronDetailParameters {
   detail: number;
 }
 
-/** three r180 PolyhedronGeometry：无索引，每个三角形三个独立顶点；类型参数只为让子类换掉 parameters 的形状。 */
+/** three r180 PolyhedronGeometry: non-indexed, three verts per tri; type param for subclass parameters. */
 export class PolyhedronGeometry<
   P extends object = PolyhedronGeometryParameters,
 > extends BufferGeometry {
@@ -1022,7 +1022,7 @@ export class PolyhedronGeometry<
         uvBuffer[stride] = azi / 2 / Math.PI + 0.5;
       }
     };
-    // 跨接缝的三角形 u 会从 1 跳回 0，按三角形重心的方位角修正
+    // Triangles across seam jump u 1→0; fix by centroid azimuth
     const correctUVs = (): void => {
       const a = new Vector3();
       const b = new Vector3();
@@ -1304,7 +1304,7 @@ export class TorusKnotGeometry extends BufferGeometry {
 
     for (let i = 0; i <= tubularSegments; ++i) {
       const u = (i / tubularSegments) * p * Math.PI * 2;
-      // 取曲线上相邻两点近似切线，再叉乘出副法线与法线
+      // Tangent from adjacent curve points, then binormal/normal via cross
       calculatePositionOnCurve(u, P1);
       calculatePositionOnCurve(u + 0.01, P2);
       T.subVectors(P2, P1);

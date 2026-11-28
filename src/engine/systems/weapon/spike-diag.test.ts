@@ -76,7 +76,7 @@ describe('viewmodel near-plane needles', () => {
       root.updateMatrixWorld(true);
       return hand;
     };
-    // 同 create.ts 里两只手的朝向和握点
+    // With the two hands in the line.ts.
     const qTrig = viewmodelEulerToQuat(-0.24, 0, 0).multiply(
       viewmodelEulerToQuat(0, 0, -Math.PI / 2),
     );
@@ -106,7 +106,7 @@ describe('viewmodel near-plane needles', () => {
   it('builds a trigger finger whose open and curled copies line up vertex for vertex', () => {
     const [open, curl] = buildHand(TRIGGER_HAND, TRIGGER_INDEX).index!;
     expect(open.getAttribute('position')!.count).toBe(curl.getAttribute('position')!.count);
-    // 扣下时指尖往掌心（−y）走
+    // When you're pulling your finger, go to the palm.
     const box = (g: BufferGeometry) =>
       new Box3().setFromBufferAttribute(g.getAttribute('position') as never);
     expect(box(curl).min.y).toBeLessThan(box(open).min.y - 0.02);
@@ -122,7 +122,7 @@ describe('viewmodel near-plane needles', () => {
   });
 
   it('faces every glove triangle outward on both hands', () => {
-    // 每个三角形按顶点顺序算出的面法线要和存的顶点法线同向：绕向错了，单面材质会把它剔掉
+    // Each triangle is calculated in vertex sequence to Adopt the same direction as the vertex: 2004-2006 is wrong, and the single-faced material will pick it up. Drop it.
     const outward = (geo: BufferGeometry): number => {
       const pos = geo.getAttribute('position')!,
         nrm = geo.getAttribute('normal')!,

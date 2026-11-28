@@ -1,6 +1,6 @@
 /**
- * 货轮甲板上的东西：舱口围板和舱盖，甲板上的集装箱，绑扎桥和绑扎杆，艏楼上的防浪板、锚机、带缆绞车、
- * 双柱缆桩、导缆孔、前桅，舷边栏杆，两舷的锚。
+ * Things on the cargo ship deck: hatch coamings and hatch covers, containers on the deck, lashing bridges and lashing poles, wave breakers on the forecastle, windlasses, cable winches,
+ * Double bitts, fairleads, foremast, side rails, anchors on both sides.
  */
 import {
   bevelBox,
@@ -35,11 +35,11 @@ import {
 const deckGear = (b: PropBuilder, geo: BufferGeometry, color: RGB = [0.55, 0.6, 0.58]) =>
   b.add('paint_grey', geo, color, WEATHERED);
 const ALONG_X = { r: [0, 0, Math.PI / 2] as V3 };
-/** 电机的蓝漆；桅杆的白漆。 */
+/** Blue paint for the motor; white paint for the mast. */
 const MOTOR_BLUE: RGB = [0.6, 0.65, 0.8];
 const MAST_WHITE: RGB = [0.9, 0.9, 0.88];
 
-/** 一段栏杆沿着一串点：每隔约 2 m 一根立柱，扶手、中横杆。 */
+/** A section of railing follows a series of points: an upright post every approximately 2 m, a handrail, a central crossbar. */
 export const railAlong = (b: PropBuilder, pts: readonly V3[]) => {
   let run = 0;
   pts.forEach((p, i) => {
@@ -55,7 +55,7 @@ export const railAlong = (b: PropBuilder, pts: readonly V3[]) => {
   });
 };
 
-/** 双柱缆桩：底板上两根短柱，柱顶一圈帽檐挡缆；坐在 u 处、离中线 x − SHIP.x 的甲板面上。 */
+/** Double-column bollard: two short columns on the bottom plate, with a hat brim on the top to retain the cable; sitting on the deck surface at u, x − SHIP.x from the center line. */
 export const bitts = (b: PropBuilder, x: number, u: number, alongZ = true) => {
   const y = deckTop(u, x - SHIP.x),
     z = zOf(u);
@@ -71,8 +71,8 @@ export const bitts = (b: PropBuilder, x: number, u: number, alongZ = true) => {
 };
 
 /**
- * 导缆孔（巴拿马导缆孔）：舷墙上一个沿船长拉长的椭圆钢环，环面贴着船壳（跟着船头的斜度转），
- * 环身穿过 0.14 m 厚的舷墙，里外两面都露出来。
+ * Fairlead (Panama Fairlead): An elliptical steel ring on the bulwark elongated along the length of the ship, with the ring surface close to the hull (turning with the slope of the bow).
+ * The ring body passes through a 0.14 m thick bulwark and is exposed on both the inside and outside.
  */
 export const chock = (b: PropBuilder, u: number, y: number, s: number) => {
   const { p, ry } = onHull(u, y, s, -0.07);
@@ -85,7 +85,7 @@ export const chock = (b: PropBuilder, u: number, y: number, s: number) => {
   );
 };
 
-/** 带缆绞车：底座上一个卷筒（缠着缆）、一个绞缆筒、一台电机；坐在 u 处的甲板面上。 */
+/** Cable winch: a drum (cable wrapped), a winch drum and a motor on the base; sitting on the deck at u. */
 export const winch = (b: PropBuilder, x: number, u: number) => {
   const y = deckTop(u, x - SHIP.x),
     z = zOf(u);
@@ -107,7 +107,7 @@ export const winch = (b: PropBuilder, x: number, u: number) => {
   );
 };
 
-/** 箱子的颜色：各家船公司常见的那几种，都偏旧。 */
+/** The color of the box: the ones commonly seen by various shipping companies, all of which are older. */
 const BOX_COLORS: RGB[] = [
   [0.22, 0.05, 0.035],
   [0.035, 0.09, 0.16],
@@ -120,10 +120,10 @@ const BOX_COLORS: RGB[] = [
   [0.27, 0.22, 0.06],
   [0.13, 0.06, 0.08],
 ];
-/** 箱子：宽 2.44，长 12.19（40 尺）或 6.06（20 尺），高 2.59 或 2.9（高箱）。 */
+/** Box: Width 2.44, Length 12.19 (40') or 6.06 (20'), Height 2.59 or 2.9 (Tall Box). */
 const BOX = { w: 2.44, h: 2.59, hc: 2.9, len40: 12.19, len20: 6.06 };
 
-/** 一只箱子：瓦楞钢板的箱体，朝船尾的箱门上四根锁杆和门缝，顶上四角的角件。 */
+/** A box: a corrugated steel box body, four locking rods and door gaps on the door facing the stern, and four corner pieces on the top. */
 const container = (b: PropBuilder, x: number, y: number, z: number, len: number, h: number) => {
   const color = BOX_COLORS[Math.floor(b.rand() * BOX_COLORS.length)]!;
   b.add('container_steel', pose(box(BOX.w, h, len, Infinity), { p: [x, y + h / 2, z] }), color, {
@@ -146,21 +146,21 @@ const container = (b: PropBuilder, x: number, y: number, z: number, len: number,
 };
 
 /**
- * 每个舱位甲板上最多几层。驾驶台眼高约 21 m（cargo-ship-house.ts 的 STOREYS），SOLAS 要求从驾驶台往前看，
- * 船头前面看不见的水面不超过两倍船长（240 m）：紧挨着生活楼的第一个舱位四层，往前三层，最前面两个舱位两层。
- * QC 08 正在装的那个位置空着。
+ * Maximum number of decks per cabin. The bridge eye height is about 21 m (STOREYS of cargo-ship-house.ts), SOLAS requires looking forward from the bridge,
+ * The invisible water surface in front of the bow does not exceed twice the length of the ship (240 m): the first cabin next to the living building has four floors, three floors forward, and the first two cabins have two floors.
+ * The position being loaded by QC 08 is empty.
  */
 const STACK_TIERS = [4, 3, 3, 3, 2, 2];
 const WORKING = { bay: 1, row: 3 };
-/** 有 rows 列的舱位里，第 r 列箱子中心的 x。 */
+/** In the cabin with rows column, the x of the center of the box in column r. */
 const rowX = (r: number, rows: number) => SHIP.x + (r - (rows - 1) / 2) * HATCH.pitch;
-/** 舱盖顶面的高。 */
+/** The height of the top surface of the hatch cover. */
 export const hatchTop = (u: number) => deckAt(u) + HATCH.coaming + HATCH.cover;
-/** 一个舱位的箱子最高能到多高（每层都按高箱算）：碰撞盒和船占的范围用它。 */
+/** The maximum height a box in a cabin can reach (each level is calculated as a tall box): Use this for the collision box and the range occupied by the ship. */
 export const stackCeiling = (bay: number) =>
   hatchTop(BAYS[bay]!.u) + STACK_TIERS[bay]! * (BOX.hc + 0.01);
 
-/** 一个舱位的一列箱子：随机一点少一层，40 尺的位置有时放两只 20 尺；返回这一列的层数。 */
+/** A row of boxes in a cabin: one less layer is randomly added, sometimes two 20-foot boxes are placed at the 40-foot position; the number of layers in this row is returned. */
 const stack = (b: PropBuilder, bay: number, r: number) => {
   const { u, len, rows } = BAYS[bay]!,
     outer = r === 0 || r === rows - 1 ? 1 : 0,
@@ -180,7 +180,7 @@ const stack = (b: PropBuilder, bay: number, r: number) => {
   return tiers;
 };
 
-/** 舱口围板（底边埋进甲板 0.1 m，舷弧处不悬空）和三块一组的舱盖板（板之间留缝）。 */
+/** Hatch coaming (the bottom edge is buried 0.1 m into the deck, and the sheer is not suspended) and hatch cover plates in groups of three (leaving gaps between the plates). */
 const hatch = (b: PropBuilder, u: number, len: number, rows: number) => {
   const y = deckAt(u),
     w = rows * HATCH.pitch;
@@ -203,7 +203,7 @@ const hatch = (b: PropBuilder, u: number, len: number, rows: number) => {
     );
 };
 
-/** 绑扎桥：两个舱位之间，一层箱高的平台（立柱从甲板立起、格栅、栏杆），往两边两层以上的箱列拉 X 形绑扎杆。sides：[朝哪边, 那边每列的层数]。 */
+/** Lashing bridge: Between the two cabins, there is a one-story box-height platform (columns rising from the deck, grilles, railings), and X-shaped lashing rods are pulled to the boxes two or more levels above on both sides. sides: [which side to face, the number of layers in each column on that side]. */
 const lashingBridge = (
   b: PropBuilder,
   u: number,
@@ -240,7 +240,7 @@ const lashingBridge = (
     });
 };
 
-/** 货舱：每个舱位的围板、舱盖、箱子，舱位之间的绑扎桥。 */
+/** Cargo hold: coamings, hatch covers, boxes for each hold, and lashing bridges between holds. */
 const cargo = (b: PropBuilder) => {
   const tiers = BAYS.map(({ u, len, rows }, bay) => {
     hatch(b, u, len, rows);
@@ -256,12 +256,12 @@ const cargo = (b: PropBuilder) => {
   }
 };
 
-/** 防浪板：艏楼甲板后部一道 V 形挡板（尖朝船头），背面一排撑板。 */
+/** Breaker: A V-shaped baffle at the rear of the forecastle deck (with the tip toward the bow) and a row of stays on the back. */
 const breakwater = (b: PropBuilder) => {
   const apex = 109.6,
     endU = 107.2,
     half = halfBreadth(endU, deckAt(endU)) - 0.3,
-    // 板底按两头低的那一头放（舷边比中线低一个梁拱），中间那头埋进甲板
+    // The bottom of the board is placed at the lower end of the two ends (the side is one beam arch lower than the center line), and the middle end is buried in the deck.
     y = deckTop(endU, half),
     h = 2.2 + deckTop(apex, 0) - y;
   for (const s of [-1, 1]) {
@@ -293,10 +293,10 @@ const breakwater = (b: PropBuilder) => {
   }
 };
 
-/** 锚机、锚链筒、船壳上锚的位置（u）：链从锚机的链轮往前进甲板上的锚链筒，再斜着往前、往下穿到船壳上的锚穴。 */
+/** The position of the anchor on the windlass, hawse chain tube and ship hull (u): The chain goes from the sprocket of the windlass to the hawse chain tube on the forward deck, and then passes diagonally forward and down to the anchor hole on the hull. */
 const ANCHOR = { windlass: 112.6, pipe: 114.8, pocket: 115.6, y: 6.2 };
 
-/** 锚机：底座、链轮、刹车带、电机；锚链往前到甲板上的锚链筒。 */
+/** Anchor windlass: base, sprocket, brake belt, motor; anchor chain forward to the anchor chain barrel on the deck. */
 const windlass = (b: PropBuilder, x: number, s: number) => {
   const y = deckTop(ANCHOR.windlass, x - SHIP.x),
     z = zOf(ANCHOR.windlass);
@@ -327,7 +327,7 @@ const windlass = (b: PropBuilder, x: number, s: number) => {
   }
 };
 
-/** 锚：无杆锚（锚柄、锚冠、锚冠两头各一片锚爪）收在锚穴下面，顺着外飘的船壳斜靠着；锚穴是一圈深色的圆。 */
+/** Anchor: A poleless anchor (an anchor claw at each end of the anchor handle, anchor crown, and anchor crown) is collected under the anchor hole and leans along the floating hull; the anchor hole is a dark circle. */
 const anchor = (b: PropBuilder, s: number) => {
   const { pocket: u, y } = ANCHOR,
     top = onHull(u, y + 0.9, s, 0.24),
@@ -349,7 +349,7 @@ const anchor = (b: PropBuilder, s: number) => {
   }
 };
 
-/** 前桅：艏楼甲板上一根桅杆，横桁，桅顶的甲板照明灯座（灯在 cargo-ship-berth.ts 里点）。 */
+/** Foremast: a mast on the forecastle deck, a beam, and a deck lighting holder on the masthead (the lights are lit in cargo-ship-berth.ts). */
 export const FOREMAST = { u: 114.6, top: 16.2 };
 const foremast = (b: PropBuilder) => {
   const { u, top } = FOREMAST,
@@ -364,7 +364,7 @@ const foremast = (b: PropBuilder) => {
   dark(b, pose(cyl(0.12, 0.12, 0.3, 8, false, 1), { p: [SHIP.x, top + 0.15, z] }));
 };
 
-/** 艏楼上的东西：防浪板、两台锚机、两台带缆绞车、缆桩、导缆孔、前桅、两舷的锚。 */
+/** Things on the forecastle: breakers, two windlasses, two winches with cables, bitts, fairleads, foremast, and anchors on both sides. */
 const forecastle = (b: PropBuilder) => {
   breakwater(b);
   for (const s of [-1, 1]) {
@@ -379,10 +379,10 @@ const forecastle = (b: PropBuilder) => {
   foremast(b);
 };
 
-/** 舷梯口：右舷主甲板栏杆在这段（u）断开，舷梯从这里下去。 */
+/** Gangway entrance: The starboard main deck railing is disconnected at this section (u), and the gangway goes down from here. */
 export const GANGWAY_U = [23.5, 25.2] as const;
 
-/** 主甲板两舷的栏杆：上层建筑前面到艏楼后壁；右舷在舷梯口断开。 */
+/** Railings on both sides of the main deck: from the front of the superstructure to the rear wall of the forecastle; the starboard side is disconnected at the gangway opening. */
 const sideRails = (b: PropBuilder) => {
   const us: number[] = [];
   for (let u = HOUSE.u1 + 0.5; u < SHIP.forecastle.from - 0.2; u += 2) us.push(u);
@@ -400,8 +400,8 @@ const sideRails = (b: PropBuilder) => {
 };
 
 /**
- * 船壳上贴着的东西：两舷一道护舷材（半圆钢，u 20 到 104，挨码头的那一大段），主甲板边上每 6 m 一个排水口，
- * 右舷几个排水口下面挂着锈水痕。
+ * Things attached to the hull: a fender on both sides (semi-circular steel, u 20 to 104, the large section next to the pier), a drainage outlet every 6 m on the side of the main deck,
+ * There were rust stains hanging under several drains on the starboard side.
  */
 const sideFittings = (b: PropBuilder) => {
   for (const s of [-1, 1]) {
@@ -419,7 +419,7 @@ const sideFittings = (b: PropBuilder) => {
   }
 };
 
-/** 甲板上的东西（不含上层建筑）。 */
+/** Things on deck (excluding superstructure). */
 export const buildDeck = (b: PropBuilder) => {
   cargo(b);
   forecastle(b);

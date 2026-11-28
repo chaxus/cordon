@@ -1,26 +1,27 @@
-# Changelogs：过程记录
+# Changelogs: process log
 
-这里记录 Cordon 每一段工作的**过程**：当时怎么想、怎么评估、怎么做的、遇到什么问题、怎么解决、还剩什么。
-结果在代码和 git 历史里，过程写在这里。人和 agent 接手前先读这里，再读 `docs/`。
+This records Cordon work **as it happened**: how we thought about it, how we evaluated options, what we did, what broke, how we fixed it, and what remains.
+Outcomes live in code and git history; process lives here. Humans and agents should read here first, then `docs/`.
 
-## 命名
+## Naming
 
-`YYYY-MM-DD-<英文短横线摘要>.md`，日期是工作完成（合并）的那天。
-文件名排序只保证日期顺序；同一天内的先后看下面索引表。
+`YYYY-MM-DD-<short-english-slug>.md`; date is when the work landed (merged).
 
-## 每篇的结构
+File names sort by date only; order within a day is in the index table below.
 
-1. **背景**：为什么做，起点是什么状态
-2. **思考与评估**：考虑过哪些路线，为什么选这一条（含被否决的）
-3. **做法**：改了哪里，关键设计
-4. **问题与解决**：踩的坑、根因、怎么修的（写到 `file` 级别）
-5. **验证**：跑了什么、数字是多少、哪些没验证
-6. **遗留**：没做完的、已知差异、下一步
+## Structure per entry
 
-只写事实和当时的判断；推测要标出来。数字写清楚测量条件（DPR、是否封顶 60、无头还是有头）。
+1. **Context**: why we did it, starting state
+2. **Thinking and evaluation**: options considered, why this path (including rejected ones)
+3. **Approach**: what changed, key design choices
+4. **Problems and fixes**: pitfalls, root cause, fix (file-level detail)
+5. **Verification**: what we ran, numbers, what we did not verify
+6. **Leftovers**: unfinished work, known gaps, next steps
 
-## 索引
+Facts and judgments at the time only; mark speculation explicitly. State measurement conditions clearly (DPR, capped at 60 or not, headless vs headed).
 
-| 日期       | 文件                                                                           | 一句话                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| 2026-11-28 | [2026-11-28-audit-and-optimizations.md](2026-11-28-audit-and-optimizations.md) | 全项目体检与三阶段优化：音频/物理/启动 Bug 修复、层边界与显存释放、构建/SW 瘦身、GPU/CPU 热路径全面优化 |
+## Index
+
+| Date       | File                                                                           | One-liner                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-28 | [2026-11-28-audit-and-optimizations.md](2026-11-28-audit-and-optimizations.md) | Full-project audit and 3-batch optimizations: audio/player/boot bug fixes, layer boundaries & GPU disposal, bundle/SW slimming, and GPU/CPU hot-path optimizations |

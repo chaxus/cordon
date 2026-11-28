@@ -37,7 +37,7 @@ fn directAll(wpos: vec3f, N: vec3f, V: vec3f, diffuse: vec3f, spec: vec3f, rough
   }
   return acc;
 }
-// three RE_IndirectSpecular_Physical（无 AO 贴图）：返回 (间接漫反射，间接高光)
+// three RE_IndirectSpecular_Physical (no AO map): returns (indirect diffuse, indirect specular)
 fn indirect(N: vec3f, V: vec3f, diffuse: vec3f, spec: vec3f, rough: f32, irradiance: vec3f, radiance: vec3f) -> Split {
   var o: Split;
   let dotNV = clamp(dot(N, V), 0.0, 1.0);

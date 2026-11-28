@@ -1,7 +1,9 @@
 /**
- * 自定义材质桥：游戏里带自定义着色的材质（WebGL 版是 ShaderMaterial / onBeforeCompile 补丁：雨、溅水、粒子、闪烁灯、海鸥、海面、湿地面）
- * 各有一份 WGSL 规格（哪个材质用哪份由 render/extract.ts 认）。uniform 按名字从 material.uniforms（或材质的 userData.shaderUniforms）逐帧读，
- * 打包布局与 customHeader 生成的 WGSL 结构同出一份列表。
+ * Custom material bridge: game materials with custom shading (WebGL era used ShaderMaterial /
+ * onBeforeCompile patches for rain, splashes, particles, blinking lamps, seabirds, sea surface, wet ground).
+ * Each has a WGSL spec (which material uses which spec is resolved in render/extract.ts). Uniforms are read
+ * per frame by name from material.uniforms (or userData.shaderUniforms); packing layout matches the WGSL
+ * struct from customHeader, from a single generated list.
  */
 
 export type UniformType = 'f32' | 'vec2' | 'vec3' | 'vec4' | 'mat4' | `vec4x${number}`;
@@ -9,15 +11,15 @@ export type AttributeFormat = 'float32' | 'float32x2' | 'float32x3' | 'float32x4
 
 export type CustomSpec = {
   key: string;
-  /** uniform 名与类型；数组写 vec4xN（vec3 数组也按 vec4 存，着色器取 .xyz）。 */
+  /** Uniform name and type; arrays use vec4xN (vec3 arrays stored as vec4, shader uses .xyz). */
   uniforms: ReadonlyArray<readonly [string, UniformType]>;
-  /** 存贴图的 uniform 名；每张配一个按贴图自己的 wrap / 各向异性建的采样器 <名>Samp（three 的采样状态）。 */
+  /** Uniform names that hold textures; each gets a sampler <name>Samp built from that texture's wrap / anisotropy (three sampling state). */
   textures: ReadonlyArray<string>;
-  /** 额外顶点 / 实例属性，依次占 location 4、5…（逐实例与否看几何体里的属性）。 */
+  /** Extra vertex / instance attributes at locations 4, 5, … (instanced or not depends on geometry attributes). */
   attributes: ReadonlyArray<readonly [string, AttributeFormat]>;
-  /** 片元与顶点入口（vs_main / fs_main），可用 SCENE_LIGHTING_WGSL 与 customHeader 声明的一切。 */
+  /** Fragment and vertex entry points (vs_main / fs_main); may use everything declared in SCENE_LIGHTING_WGSL and customHeader. */
   code: string;
-  /** 投影：默认不投、不收（这些都是半透明或自发光效果）；湿地面 / 海面收阴影由着色器自己算。 */
+  /** Shadows: default cast none, receive none (these are translucent or emissive); wet ground / sea receive shadows in-shader. */
 };
 
 const typeSize = (t: UniformType): number => {
@@ -49,7 +51,7 @@ const wgslType = (t: UniformType): string =>
             ? 'mat4x4f'
             : `array<vec4f, ${Number(t.slice(5))}>`;
 
-/** 每个成员 16 字节对齐：偏移（字节）与总大小。 */
+/** 16-byte alignment per member: byte offsets and total size. */
 export const uniformLayout = (
   uniforms: CustomSpec['uniforms'],
 ): { offsets: number[]; size: number } => {
@@ -63,11 +65,11 @@ export const uniformLayout = (
   return { offsets, size: Math.max(16, Math.ceil(o / 16) * 16) };
 };
 
-/** 自定义材质的完整着色器：公共光照 + 按规格生成的 uniform / 贴图声明 + 规格自己的 WGSL。 */
+/** Full shader for a custom material: shared lighting + spec-generated uniform / texture decls + spec WGSL. */
 export const customShaderSource = (spec: CustomSpec, lighting: string): string =>
   `${lighting}\n${customHeader(spec)}\n${spec.code}`;
 
-/** 第 2 组：binding 0 uniform，之后每张贴图占两个 binding（贴图、它的采样器 <名>Samp）。 */
+/** Group 2: binding 0 uniform; each texture uses two bindings (texture, its <name>Samp sampler). */
 export const customHeader = (spec: CustomSpec): string => {
   const members = spec.uniforms.map(([n, t]) => `  @align(16) ${n}: ${wgslType(t)},`).join('\n');
   const tex = spec.textures

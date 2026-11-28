@@ -1,6 +1,6 @@
 /**
- * 拾取物放在哪：不依赖 three，方便单测。
- * 从掩体点里随机挑，避开开局点和撤离点，彼此隔开。
+ * Pickup placement: no three dependency for unit tests.
+ * Random cover points, avoiding spawn and extract, spaced apart.
  */
 
 export type PickupKind = 'ammo' | 'med';
@@ -12,13 +12,13 @@ export type PickupSpot = PickupPoint & { readonly kind: PickupKind };
 export type PickupRules = {
   readonly ammo: number;
   readonly med: number;
-  /** 两个拾取物之间的最小水平距离，米。 */
+  /** Minimum horizontal spacing between pickups, meters. */
   readonly spacing: number;
-  /** 这些圆里不放（开局点、撤离点）。 */
+  /** Exclusion circles (spawn, extract). */
   readonly avoid: ReadonlyArray<{ readonly x: number; readonly z: number; readonly r: number }>;
 };
 
-/** 按 rand 洗牌后依次挑，满足距离条件的留下；掩体点不够时少放几个，不报错。弹药和医疗包交替放。 */
+/** Shuffle with rand, greedily pick points that satisfy spacing; fewer if cover points run out. Alternate ammo and med. */
 export const choosePickupSpots = (
   points: ReadonlyArray<PickupPoint>,
   rules: PickupRules,

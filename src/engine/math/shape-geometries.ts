@@ -1,6 +1,6 @@
 /**
- * 由形状和曲线生成的几何体：照 three r180 的 ShapeGeometry、ExtrudeGeometry、TubeGeometry 逐行移植（MIT）。
- * 顶点顺序、索引与分组和 three 一致，改动前先跑 shape-geometries.parity.test.ts。
+ * Geometry from shapes and curves: ported line-by-line from three r180 ShapeGeometry, ExtrudeGeometry, TubeGeometry (MIT).
+ * Vertex order, indices, and groups match three—run shape-geometries.parity.test.ts before edits.
  */
 import { Curve, QuadraticBezierCurve3, Shape, ShapeUtils } from './curves';
 import { BufferGeometry, Float32BufferAttribute } from './stubs';
@@ -87,7 +87,7 @@ export class ShapeGeometry extends BufferGeometry {
 
 // ---------- ExtrudeGeometry ----------
 
-/** 自定义 UV 生成器（顶面 3 个点，侧墙 4 个点），默认 WorldUVGenerator。 */
+/** Custom UV generator (3 pts cap, 4 pts side); default WorldUVGenerator. */
 export interface ExtrudeUVGenerator {
   generateTopUV(
     geometry: ExtrudeGeometry,
@@ -158,7 +158,7 @@ export const WorldUVGenerator: ExtrudeUVGenerator = {
   },
 };
 
-/** 沿 z 轴（或 extrudePath）挤出形状；分组 0 是顶底盖，分组 1 是侧墙；非索引几何，法线由 computeVertexNormals 生成。 */
+/** Extrude shape along z (or extrudePath); group 0 caps, group 1 sides; non-indexed, normals via computeVertexNormals. */
 export class ExtrudeGeometry extends BufferGeometry {
   override type = 'ExtrudeGeometry';
   parameters: { shapes: Shape | Shape[]; options: ExtrudeGeometryOptions };
@@ -192,7 +192,7 @@ export class ExtrudeGeometry extends BufferGeometry {
   }
 }
 
-/** 合并相邻重合点（阈值随坐标量级缩放），照 three 就地修改数组。 */
+/** Merge coincident neighbors (threshold scales with coords), mutates arrays like three. */
 function mergeOverlappingPoints(points: Vector2[]): void {
   const THRESHOLD = 1e-10;
   const THRESHOLD_SQ = THRESHOLD * THRESHOLD;
@@ -224,7 +224,7 @@ function scalePt2(pt: Vector2, vec: Vector2 | undefined, size: number): Vector2 
   return pt.clone().addScaledVector(vec!, size);
 }
 
-/** 倒角方向：沿两条邻边各自外移单位距离后交点的位移，过长时压到 √2 以内。 */
+/** Bevel direction: offset along adjacent edges to intersection, clamp length to √2. */
 function getBevelVec(inPt: Vector2, inPrev: Vector2, inNext: Vector2): Vector2 {
   let v_trans_x: number;
   let v_trans_y: number;
@@ -318,7 +318,7 @@ function addExtrudedShape(
   if (extrudePath) {
     extrudePts = extrudePath.getSpacedPoints(steps);
     extrudeByPath = true;
-    // 沿路径挤出不支持倒角（同 three）
+    // Bevel not supported along extrude path (same as three)
     bevelEnabled = false;
     splineTube = extrudePath.computeFrenetFrames(steps, false);
   }
@@ -401,7 +401,7 @@ function addExtrudedShape(
   const flen = faces.length;
   const bs = bevelSize + bevelOffset;
 
-  // 底面（第 0 层）
+  // Bottom (layer 0)
   for (let i = 0; i < vlen; i++) {
     const vert = bevelEnabled ? scalePt2(vertices[i]!, verticesMovements[i], bs) : vertices[i]!;
     if (!extrudeByPath) {
@@ -518,7 +518,7 @@ function addExtrudedShape(
     }
   };
 
-  // 顶底盖
+  // Top and bottom caps
   {
     const start = verticesArray.length / 3;
     if (bevelEnabled) {
@@ -545,7 +545,7 @@ function addExtrudedShape(
     scope.addGroup(start, verticesArray.length / 3 - start, 0);
   }
 
-  // 侧墙
+  // Side walls
   {
     const start = verticesArray.length / 3;
     let layeroffset = 0;
@@ -562,7 +562,7 @@ function addExtrudedShape(
 
 // ---------- TubeGeometry ----------
 
-/** 沿 3D 曲线的管子；tangents / normals / binormals 是 computeFrenetFrames 的结果，同 three 暴露在实例上。 */
+/** Tube along 3D curve; tangents/normals/binormals from computeFrenetFrames, exposed on instance like three. */
 export class TubeGeometry extends BufferGeometry {
   override type = 'TubeGeometry';
   parameters: {
@@ -626,7 +626,7 @@ export class TubeGeometry extends BufferGeometry {
     for (let i = 0; i < tubularSegments; i++) {
       generateSegment(i);
     }
-    // 闭合时最后一圈复用第 0 圈的位置，但 uv 仍是 1（接缝需要独立顶点）
+    // Closed loop: last ring reuses ring 0 positions but uv stays 1 (seam needs distinct verts)
     generateSegment(closed === false ? tubularSegments : 0);
 
     for (let i = 0; i <= tubularSegments; i++) {

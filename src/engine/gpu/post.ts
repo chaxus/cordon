@@ -30,11 +30,11 @@ const LOOK = {
   minExposure: 0.82,
   maxExposure: 2,
   agxMix: 0.25,
-  // 色差减半：细密的竖条纹（瓦楞、栅栏）边上不再拉出明显的红蓝边
+  // Halved chromatic aberration: tight vertical stripes (corrugation, fences) no longer get obvious red/blue fringes
   chromaticAberration: 0.00065,
   vignette: 0.24,
-  // 局部曝光（grade.wgsl localExposure）：底子离中灰的距离，亮处 × 0.75、暗处 × 0.9；细节不动。
-  // 见 docs/design-notes.md（UE 默认 1 / 1 即关闭）
+  // Local exposure (grade.wgsl localExposure): base distance from mid-gray; highlights × 0.75, shadows × 0.9; detail unchanged.
+  // See docs/design-notes.md (UE default 1 / 1 is off)
   localHighlight: 0.75,
   localShadow: 0.9,
   localDetail: 1,
@@ -53,9 +53,9 @@ export type PostBox = {
 export type PostCamera = {
   near: number;
   far: number;
-  /** WebGL 投影（列主序）。 */
+  /** WebGL projection (column-major). */
   projection: ArrayLike<number>;
-  /** 相机世界矩阵与视图矩阵（列主序）。 */
+  /** Camera world and view matrices (column-major). */
   world: ArrayLike<number>;
   view: ArrayLike<number>;
 };
@@ -72,7 +72,7 @@ export type PostInputs = {
   color: GPUTextureView;
   depth: GPUTextureView;
   viewmodelDepth: GPUTextureView;
-  /** CSM 阴影（2d-array）；体积光用第 1 级（远级）。 */
+  /** CSM shadows (2d-array); volumetrics use level 1 (far cascade). */
   shadow: GPUTextureView;
   shadowMatrix: Float32Array;
   camera: PostCamera;
@@ -116,7 +116,7 @@ export const createPost = (
   device: GPUDevice,
   swapFormat: GPUTextureFormat,
   timer: GpuTimer,
-  /** 测开销用：这里面的 pass 名或实例 id 不执行（renderer.ts 持有，?skip= 是初值，setSkip 运行时改）。 */
+  /** Profiling: pass names or instance ids here are skipped (held by renderer.ts; ?skip= initial, setSkip at runtime). */
   skip: ReadonlySet<string>,
 ): Post => {
   const linS = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
@@ -207,6 +207,7 @@ export const createPost = (
   };
 
   const viewOf = (b: Bound): GPUTextureView => ('view' in b ? b.view : b);
+  // Per-pass params (up to 8 floats) share one staging buffer; copied after writeBuffer
   const paramScratch = new Float32Array(8);
   const run = (
     enc: GPUCommandEncoder,
@@ -303,7 +304,7 @@ export const createPost = (
   const adapt = [makeTarget(1, 1, 'rgba16float'), makeTarget(1, 1, 'rgba16float')] as const;
   let adaptIdx = 0;
   let dirt: Target | null = null;
-  // 污渍图生成前的占位（新建贴图内容为 0）
+  // Placeholder before dirt texture generation (new texture cleared to 0)
   const black = makeTarget(1, 1, 'rgba8unorm');
   let noise: GPUTexture | null = null;
   let full: [number, number] = [8, 8];

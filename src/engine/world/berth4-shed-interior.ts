@@ -1,5 +1,5 @@
 /**
- * Berth 4 库棚里面的东西：夹层和办公室、线型灯和屋脊通风器、工作台和修理角、地面标线和电缆、货。
+ * Contents of Berth 4 shed: mezzanine and office, linear lights and ridge ventilator, workbench and repair corner, floor markings and cables, goods.
  *
  */
 import { PointLight } from '../three/binds';
@@ -37,7 +37,7 @@ export const mezzanine = (inn: PropBuilder, stage: Stage, seed: number) => {
     grey: RGB = [0.62, 0.66, 0.72],
     xa = X0 + 0.25,
     za = Z0 + 0.25;
-  // 台面：花纹钢板，下面两根主梁、几根次梁
+  // Countertop: patterned steel plate, two main beams and several secondary beams below
   inn.add(
     'diamond_plate',
     pose(box(x1 - xa, 0.05, z1 - za, Infinity), { p: [(xa + x1) / 2, top - 0.025, (za + z1) / 2] }),
@@ -61,7 +61,7 @@ export const mezzanine = (inn: PropBuilder, stage: Stage, seed: number) => {
     );
   }
   stage.col(X0, top - 0.15, Z0, x1, top, z1, 'metal', { noNav: true });
-  // 立柱：台面外角两根，走道外沿三根
+  // Columns: two at the outer corners of the countertop and three at the outer edge of the walkway
   for (const [x, z, h] of [
     [x1 - 0.2, za + 0.25, top - 0.3],
     [x1 - 0.2, z1 - 0.15, top - 0.3],
@@ -76,14 +76,14 @@ export const mezzanine = (inn: PropBuilder, stage: Stage, seed: number) => {
     });
     stage.col(x - 0.07, 0, z - 0.07, x + 0.07, h, z + 0.07, 'metal', { noNav: true });
   }
-  // 走道两节（只有朝棚里那一侧有栏杆），楼梯朝 −x 上到走道东头
+  // There are two sections of the walkway (only the side facing the shed has railings), and the stairs go towards −x to the east end of the walkway.
   for (const x of [-14.25, -11.25]) {
     stage.catwalk(x, -23.15, 0, top - 0.05, { seed: seed + Math.round(x) }, [false, true]);
   }
   stage.stairs(-8.25, -23.15, Math.PI, 0, { seed: seed + 3 });
 };
 
-/** 办公室：四面墙（北墙开门、开窗，东墙开窗），屋顶，门扇开着靠在墙上；桌子、显示器、椅子、柜子、吸顶灯。 */
+/** Office: four walls (open doors and windows on the north wall, windows on the east wall), roof, with the door open and leaning against the wall; table, monitor, chair, cabinet, ceiling lamp. */
 export const office = (inn: PropBuilder, stage: Stage) => {
   const { x0, x1, z0, z1, y0, y1 } = OFFICE,
     h = y1 - y0,
@@ -100,7 +100,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
     door = { a: -12.45, b: -11.5, top: y0 + 2.05 },
     winN = { a: -15.2, b: -12.95, lo: y0 + 0.95, hi: y0 + 1.9 },
     winE = { a: -27.3, b: -24.4, lo: y0 + 0.95, hi: y0 + 1.9 };
-  // 北墙（沿 x）：按门、窗切
+  // North wall (along x): cut by doors and windows
   for (const { a, b, y } of pieces(x0, x1, h, [
     { u0: door.a, u1: door.b, y0: 0, y1: door.top - y0 },
     { u0: winN.a, u1: winN.b, y0: winN.lo - y0, y1: winN.hi - y0 },
@@ -114,14 +114,14 @@ export const office = (inn: PropBuilder, stage: Stage) => {
         wall,
         wear,
       );
-      // 窗也挡人：碰撞只在门口断开
+      // The window also blocks people: the collision is only disconnected at the door
       if (!(a >= door.a - 0.01 && b <= door.b + 0.01) || ya >= door.top - y0 - 0.01) {
         stage.col(a, y0 + ya, z1 - T, b, y0 + yb, z1, 'metal', { noNav: true });
       }
     }
   }
   stage.col(winN.a, winN.lo, z1 - T, winN.b, winN.hi, z1, 'glass', { noNav: true });
-  // 东墙（沿 z）：开一扇窗
+  // East wall (along z): open a window
   for (const { a, b, y } of pieces(z0, z1, h, [
     { u0: winE.a, u1: winE.b, y0: winE.lo - y0, y1: winE.hi - y0 },
   ])) {
@@ -136,13 +136,13 @@ export const office = (inn: PropBuilder, stage: Stage) => {
       );
     }
   }
-  // 东墙的碰撞：窗下、窗上和两边是墙，窗口是玻璃
+  // Collision of the east wall: walls below, above and on both sides of the window, and glass in the window
   stage.col(x1 - T, y0, z0, x1, winE.lo, z1, 'metal', { noNav: true });
   stage.col(x1 - T, winE.hi, z0, x1, y1, z1, 'metal', { noNav: true });
   stage.col(x1 - T, winE.lo, z0, x1, winE.hi, winE.a, 'metal', { noNav: true });
   stage.col(x1 - T, winE.lo, winE.b, x1, winE.hi, z1, 'metal', { noNav: true });
   stage.col(x1 - T, winE.lo, winE.a, x1, winE.hi, winE.b, 'glass', { noNav: true });
-  // 西墙、南墙贴着库棚的墙
+  // The west and south walls are against the walls of the shed
   inn.add(
     'paint_white',
     pose(box(T, h, z1 - z0, Infinity), { p: [x0 + T / 2, y0 + h / 2, (z0 + z1) / 2] }),
@@ -155,7 +155,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
     wall,
     wear,
   );
-  // 窗玻璃和窗框
+  // Window glass and window frames
   for (const [geo, frames] of [
     [
       box(winN.b - winN.a, winN.hi - winN.lo, 0.012, 2).translate(
@@ -204,7 +204,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
     inn.add('glass', geo, [1, 1.02, 1.04], { ground: 0, streaks: 0.3 });
     for (const f of frames) inn.add('steel_galv', f, WHITE, frame);
   }
-  // 门框，门扇开着贴在墙里面
+  // Door frame, door leaf is open and attached to the wall
   for (const x of [door.a, door.b]) {
     inn.add(
       'steel_galv',
@@ -238,7 +238,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
     { p: [(door.a + door.b) / 2, door.top + 0.18, z1 + 0.003] },
     { color: 'black', distress: 0.25 },
   );
-  // 屋顶
+  // roof
   inn.add(
     'paint_white',
     pose(box(x1 - x0 + 0.1, 0.1, z1 - z0 + 0.1, Infinity), {
@@ -249,7 +249,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
   );
   stage.col(x0, y1, z0, x1, y1 + 0.1, z1, 'metal', { noNav: true });
   inn.glow(box(1.2, 0.015, 0.3, 1).translate(-12.7, y1 - 0.01, -26.4), 0xf4f1ea, 3.5);
-  // 桌子（靠南墙）、显示器、键盘、椅子
+  // Table (against the south wall), monitor, keyboard, chair
   const dx = -13.7,
     dz = z0 + T + 0.38,
     dy = y0 + 0.74;
@@ -313,7 +313,7 @@ export const office = (inn: PropBuilder, stage: Stage) => {
     { ground: 0 },
   );
   stage.col(dx - 0.75, y0, dz - 0.35, dx + 0.75, dy + 0.02, dz + 0.35, 'wood', { noNav: true });
-  // 西墙三个更衣柜、桌边一个文件柜
+  // Three lockers on the west wall and a file cabinet next to the table
   for (let k = 0; k < 3; k += 1) {
     const lz = -27.0 + k * 0.5;
     inn.add(
@@ -347,15 +347,15 @@ export const office = (inn: PropBuilder, stage: Stage) => {
   stage.col(dx - 1.29, y0, dz - 0.35, dx - 0.81, y0 + 1.3, dz + 0.25, 'metal', { noNav: true });
 };
 
-/** 檩条底面上 v（沿北坡从檐口量）处的一点（南坡由 mirror 对称）：灯就吊在这里。 */
+/** A point on the bottom of the purlin at v (measured from the cornice along the north slope) (the south slope is mirrored by the mirror): here the lamp hangs. */
 const underPurlin = (v: number): [number, number] => [
   EAVE + Math.sin(PITCH) * v - Math.cos(PITCH) * PURLIN_UNDER,
   Z1 - Math.cos(PITCH) * v - Math.sin(PITCH) * PURLIN_UNDER,
 ];
 
 /**
- * 高棚灯：长方形的 LED 线型灯（铝壳、底面一条发光板），每个开间中间各一盏，吊在两坡第三根檩条下面；
- * 交错的四盏挂点光源照亮棚里（不投影），办公室一盏小的。
+ * High bay lights: rectangular LED linear lights (aluminum shell, a luminous panel on the bottom), one in the middle of each bay, hung under the third purlin on both slopes;
+ * Four staggered hanging point lights illuminate the studio (without projection) and one small one in the office.
  */
 export const lighting = (inn: PropBuilder, stage: Stage): PointLight[] => {
   const [ty, tz] = underPurlin(PURLINS[2]!),
@@ -364,7 +364,7 @@ export const lighting = (inn: PropBuilder, stage: Stage): PointLight[] => {
   for (let i = 0; i < FRAMES.length - 1; i += 1) {
     const x = (FRAMES[i]! + FRAMES[i + 1]!) / 2;
     for (const z of [tz, 2 * ZR - tz]) {
-      // 西头南边那个位置正好在办公室屋顶上，不挂灯
+      // The location on the south side of the west end is right on the roof of the office, so no lights are hung.
       if (x < OFFICE.x1 && z < OFFICE.z1) continue;
       spots.push([x, z]);
       for (const dx of [-0.35, 0.35]) {
@@ -381,8 +381,8 @@ export const lighting = (inn: PropBuilder, stage: Stage): PointLight[] => {
       inn.glow(box(1.02, 0.006, 0.24, Infinity).translate(x, hang - 0.004, z), 0xf6f3ec, 5.5);
     }
   }
-  // 南北两排交错着挑四盏挂点光源
-  // spots 的顺序：每个开间先北后南（第一个开间只有北边）；挑 (−7.6 南)、(−2 北)、(3.6 南)、(9.2 北)
+  // Four hanging point lights are staggered in the north and south rows.
+  // The order of spots: each bay goes north first and then south (the first bay only has the north side); pick (−7.6 south), (−2 north), (3.6 south), (9.2 north)
   const hall = [spots[2]!, spots[3]!, spots[6]!, spots[7]!].map(([x, z]) => {
     const light = new PointLight(0xffe2bf, 26, 15, 2);
     light.position.set(x, hang - 0.25, z);
@@ -399,7 +399,7 @@ export const lighting = (inn: PropBuilder, stage: Stage): PointLight[] => {
 };
 
 /**
- * 屋脊上三个无动力涡轮通风器：喉管、一圈弯叶片的球头、顶盖。球头单独一组（noMerge），由 update 绕竖轴转。
+ * There are three unpowered turbine ventilators on the roof ridge: throat, ball head with a circle of curved blades, and top cover. The ball heads are in a separate group (noMerge) and rotated around the vertical axis by update.
  */
 export const ventilators = (ctx: GameContext, out: PropBuilder, stage: Stage): Group[] =>
   [-11.2, -2, 7.2].map((x, i) => {
@@ -447,7 +447,7 @@ export const ventilators = (ctx: GameContext, out: PropBuilder, stage: Stage): G
     return group;
   });
 
-/** 北墙边的工作台（台虎钳、抽屉柜、挂板）；西头的修理角（移动吊车、发动机、零件柜）。 */
+/** The workbench on the north wall (bench vise, drawer cabinet, hanging board); the repair corner on the west end (mobile crane, engine, parts cabinet). */
 export const workshop = (inn: PropBuilder, stage: Stage) => {
   const steel = { ground: 0.2, streaks: 0.3, blotch: 0.3, blotchColor: [0.4, 0.3, 0.2] as RGB },
     bx0 = 1.6,
@@ -526,7 +526,7 @@ export const workshop = (inn: PropBuilder, stage: Stage) => {
   }
   stage.col(bx0, 0, bz - 0.35, bx1, top + 0.04, bz + 0.4, 'wood');
 
-  // 修理角：一台移动式吊车（U 形底座带脚轮、立柱、液压顶起的吊臂、吊钩）正吊着发动机；旁边一个高的零件柜
+  // Repair corner: a mobile crane (U-shaped base with casters, columns, hydraulic jacking arm, hook) is hoisting the engine; a high parts cabinet next to it
   const yellow = { ground: 0.2, streaks: 0.4, blotch: 0.4, blotchColor: [0.45, 0.35, 0.2] as RGB },
     gz = -16.9,
     mx = -12.95;
@@ -566,7 +566,7 @@ export const workshop = (inn: PropBuilder, stage: Stage) => {
     steel,
   );
   stage.col(mx - 0.08, 0, gz - 0.42, mx + 0.08, 1.9, gz + 0.42, 'metal');
-  // 发动机放在一个矮架子上，正好在吊钩下面（吊车的 U 形底座跨在架子两边）
+  // The engine is placed on a low stand, just below the crane hook (the U-shaped base of the crane spans either side of the stand)
   const ex = tip[0] - 0.3;
   inn.add(
     'steel_dark',
@@ -591,7 +591,7 @@ export const workshop = (inn: PropBuilder, stage: Stage) => {
     steel,
   );
   stage.col(ex - 0.2, 0, gz - 0.33, ex + 0.8, 1.05, gz + 0.33, 'metal');
-  // 零件柜：高 1.85，挨着掩体点背后（吊车和发动机在它北边）
+  // Parts Cabinet: 1.85 tall, behind the bunker point (crane and engine are to the north of it)
   const cz = -17.6;
   inn.add(
     'paint_grey',
@@ -607,7 +607,7 @@ export const workshop = (inn: PropBuilder, stage: Stage) => {
   stage.col(-12.4, 0, cz - 0.37, -11.2, 1.88, cz + 0.13, 'metal');
 };
 
-/** 地面、通道线、柱上的开间号、电源插座和接到 feed_a 的电缆、地上的油渍和漏雨的水渍。 */
+/** Floor, access lines, bay numbers on columns, electrical sockets and cables to feed_a, oil stains on the floor and water stains from rain leaks. */
 export const floorAndMarks = (
   inn: PropBuilder,
   stage: Stage,
@@ -638,19 +638,19 @@ export const floorAndMarks = (
       { ground: 0, blotch: 0.5, blotchColor: [0.5, 0.46, 0.38], grain: 0.15 },
     );
   };
-  // 北门进来的人行通道两条边线，货架前和中间通道的边线
+  // The two sides of the pedestrian passage coming in from the north door, and the sides of the aisle in front of the shelves and in the middle
   line(-6.3, -11.5, -6.3, -21.4);
   line(-0.7, -11.5, -0.7, -21.4);
   line(-9.7, -21.5, 10.9, -21.5);
   line(-9.7, -26.25, 10.9, -26.25);
   line(1.2, -22.6, 10.9, -22.6);
-  // 柱子上的开间号（朝棚里）
+  // Bay number on the pillar (facing the shed)
   FRAMES.slice(1, -1).forEach((x, k) => {
     for (const [z, yaw] of [
       [Z1 - 0.51, Math.PI],
       [Z0 + 0.51, 0],
     ] as const) {
-      // 北门洞那榀没有柱子
+      // The one in the north gate has no pillars.
       if (z > ZR && x > -6.3 && x < -0.7) continue;
       inn.label(
         `${k + 2}`,
@@ -660,7 +660,7 @@ export const floorAndMarks = (
       );
     }
   });
-  // 南墙挡墙上的插座箱（两组货架之间），高压标志贴在箱门上；电缆沿地面拐几道弯接到 feed_a
+  // On the socket box on the south wall (between the two sets of shelves), the high-voltage sign is affixed to the box door; the cable is connected to feed_a through several bends along the ground.
   const sz = Z0 + 0.2,
     sx = -1.1;
   inn.add(
@@ -699,8 +699,8 @@ export const floorAndMarks = (
 };
 
 /**
- * 棚里的货。位置照关卡数据（掩体点、出生点挨着这些东西，见 world/levels/berth4.ts），一样不能挪；
- * 按种类排，朝向、颜色、变体是这里定的。
+ * Goods in the shed. The position is based on the level data (the bunker point and the birth point are next to these things, see world/levels/berth4.ts), and they cannot be moved;
+ * Arranged by type, orientation, color, and variant are determined here.
  */
 export const goods = (stage: Stage) => {
   const at = (
@@ -711,12 +711,12 @@ export const goods = (stage: Stage) => {
     opts: PropOpts = {},
     y: number = FLOOR,
   ) => stage.place(name, x, z, yaw, opts, y);
-  // 货架：南墙一排六个（背靠墙），中间一排三个（背朝中间通道）
+  // Shelves: six in a row on the south wall (back to the wall), three in a row in the middle (back to the middle aisle)
   [-8.4, -5.6, -2.8, 2.8, 5.6, 8.4].forEach((x, k) =>
     at('shelf_rack', x, -27.13, 0, { seed: 500 + k }),
   );
   [2.8, 5.6, 8.4].forEach((x, k) => at('shelf_rack', x, -23.45, Math.PI, { seed: 510 + k }));
-  // 托盘、货箱
+  // Pallets, containers
   at('pallet_stack', 2, -17.3, Math.PI / 2, { seed: 520 });
   at('pallet_stack', 0, -26.9, 0, { seed: 521 });
   at('pallet', 10.6, -13.6, Math.PI / 2, { seed: 522 });
@@ -724,13 +724,13 @@ export const goods = (stage: Stage) => {
   at('crate_wood', 4.15, -16.3, Math.PI / 2, { seed: 524 });
   at('crate_wood', -12.4, -26.9, 0, { seed: 525 });
   at('crate_wood', -14.7, -24.6, Math.PI / 2, { seed: 526 });
-  // 摞在托盘垛上的那一摞不登记碰撞（托盘垛自己挡着）；单个托盘上的照样挡
+  // The pile stacked on the pallet stack does not register collision (the pallet stack blocks itself); the stack on a single pallet still blocks the collision.
   stage.place('cardboard_boxes', -0.05, -26.9, Math.PI / 2, { seed: 527 }, FLOOR + 1.15, {
     noCol: true,
   });
   at('cardboard_boxes', 10.6, -13.6, 0, { seed: 528 }, 0.17);
   at('cardboard_boxes', -14.6, -26.6, 0, { seed: 529 });
-  // 吨桶、油桶
+  // Ton barrels, oil barrels
   at('ibc_tote', -7.6, -16.4, 0, { seed: 530 });
   at('ibc_tote', 6.9, -19.6, Math.PI / 2, { seed: 531 });
   for (const [x, z, color] of [
@@ -745,7 +745,7 @@ export const goods = (stage: Stage) => {
   at('jerry_can', -9.3, -12, Math.PI / 2, { seed: 550 });
   at('jerry_can', -9.7, -12.1, Math.PI / 2 + 0.2, { seed: 551 });
   at('gas_cylinders', 10.9, -11.9, Math.PI, { seed: 552 });
-  // 车和别的
+  // cars and other
   at('forklift', 8.3, -13.9, Math.PI, { seed: 560, forksUp: 0.1 });
   at('toolbox_cart', 6, -12.2, Math.PI, { seed: 561 });
   at('sandbags', 10.2, -16.4, Math.PI / 2, { seed: 562 });

@@ -3,10 +3,10 @@ import { SKYLINE } from './harbour-skyline';
 import { LEVEL_DEFS } from './levels';
 import { QUAY } from './quay';
 
-/** 主相机的远裁剪面（render/index.ts 的 MAIN_FAR）；留 20 m 余量，叶片、船楼这些伸出摆放点的部分也在里面。 */
+/** The far clipping plane of the main camera (MAIN_FAR in render/index.ts); leave a margin of 20 m, including the parts of the blades and ship building that extend beyond the placement point. */
 const REACH = 900 - 20;
 
-/** 远景里离场地最远的那些点（水平面上的 x、z）：陆地四角、防波堤两头、每条锚泊船船头船尾的两舷、对岸离场地远的三个角、风机叶尖、城区离场地远的三个角。 */
+/** Those points in the distant view that are farthest from the site (x, z on the horizontal plane): the four corners of the land, both ends of the breakwater, the bow and stern sides of each anchored ship, the three corners on the opposite shore far away from the site, the tip of the wind turbine blade, and the three corners of the city far away from the site. */
 const extremes = (): Array<readonly [number, number]> => {
   const { land, breakwater, anchorage, farShore, turbines, city } = SKYLINE,
     ships = Object.values(anchorage).flatMap(({ p, heading, len, beam }) =>

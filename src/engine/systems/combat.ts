@@ -5,7 +5,7 @@ import { handfeel } from './handfeel';
 import { pickMeleeTarget, type MeleeCandidate } from './melee';
 import { ARMOR_SPOTTER, ARMOR_LURCHER } from './elites';
 
-/** 消音器的伤害倍数。 */
+/** Suppressor damage multiplier. */
 const SUPPRESSOR_DAMAGE = 0.9;
 
 interface CombatEnemy {
@@ -27,7 +27,7 @@ interface EnemyHit {
   normal?: Vector3;
   dist: number;
 }
-/** 关卡里能打的目标（终局桅杆的核心）：hit 扣血，返回打没打掉。 */
+/** Destructible level target (finale mast core): apply damage, return whether destroyed. */
 interface TargetHit {
   dist: number;
   point: Vector3;
@@ -97,7 +97,7 @@ const createCombat = function createCombat(raw: GameContext) {
           stats.hits += 1;
           const mods = (raw as { loadout?: { suppressor?: boolean; ap?: boolean } }).loadout,
             target = enemyHit.enemy as CombatEnemy & { elite?: string | null; type?: string },
-            // 穿甲弹：把装甲词缀减掉的伤害补回来（犬机打弱点本来就不减）
+            // AP rounds undo armored affix reduction (lurcher weak hits were never reduced)
             apBoost =
               mods?.ap && target.elite === 'armored'
                 ? target.type === 'spotter'
@@ -153,13 +153,13 @@ const createCombat = function createCombat(raw: GameContext) {
         }
         return null;
       },
-      /** 近战一击：打中前方扇形里最近的敌人，返回它的命中点；没打中返回 null。 */
+      /** One melee swing: nearest enemy in forward cone; hit point or null. */
       playerMelee(eye: Vector3, forward: Vector3): Vector3 | null {
         const tune = handfeel.combat,
           list = ctx.enemies.list;
         meleeCandidates.length = 0;
         for (const enemy of list) {
-          // 猎犬的 pos 在脚下，打它的身体中间（同 enemies.raycast 的抬高）
+          // Lurcher pos is at feet — aim at body center (same lift as enemies.raycast)
           const lift = enemy.type === 'lurcher' ? 0.6 : 0;
           meleeCandidates.push({
             alive: enemy.alive,
@@ -180,7 +180,7 @@ const createCombat = function createCombat(raw: GameContext) {
           return null;
         }
         const point = meleePoint.set(candidate.x, candidate.y, candidate.z);
-        // 隔着齐腰的掩体时，眼睛看不到猎犬身体中间，但看得到它的头（猎犬也是从头看玩家的）
+        // Waist-high cover blocks LOS to body center but not the head (lurchers also look from the head)
         if (
           !ctx.physics.lineOfSight(eye, point) &&
           !ctx.physics.lineOfSight(eye, meleeHead.copy(point).setY(point.y + 0.4))
@@ -205,7 +205,7 @@ const createCombat = function createCombat(raw: GameContext) {
           part: 'body',
           killed: killed,
           weak: false,
-          // 近战打中的；挑战和无线电靠它认"近战击杀"，不用按键时间去猜
+          // Melee flag: challenges and radio use this for melee kills, not button timing
           melee: true,
         });
         return point;

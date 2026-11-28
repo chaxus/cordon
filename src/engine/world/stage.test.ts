@@ -5,7 +5,7 @@ import { createStage } from './stage';
 
 type Box = { min: number[]; max: number[]; opts: { surface?: string; playerOnly?: boolean } };
 
-/** 假的上下文：道具都是一个 4 × 2 × 1 的盒子（长边沿 x），物理只记下登记的盒子。 */
+/** Fake context: every prop is a 4 × 2 × 1 box (long side along x); physics only stores registered boxes. */
 const fake = () => {
   const boxes: Box[] = [];
   const toArr = (v: number[] | { x: number; y: number; z: number }) =>
@@ -28,7 +28,7 @@ const fake = () => {
   return { stage: createStage(ctx), boxes };
 };
 
-/** 点 (x, z) 是否落在某个登记的盒子里。 */
+/** Whether point (x, z) lies inside any registered box. */
 const covered = (boxes: Box[], x: number, z: number) =>
   boxes.some((b) => x >= b.min[0]! && x <= b.max[0]! && z >= b.min[2]! && z <= b.max[2]!);
 
@@ -49,11 +49,11 @@ describe('stage.place colliders', () => {
     const yaw = Math.PI / 4;
     stage.place('crate', 0, 0, yaw);
     expect(boxes.length).toBeGreaterThan(1);
-    // 盒子中线上的点都被挡住
+    // Points on the box centreline are all blocked
     for (let t = -1.7; t <= 1.7; t += 0.1) {
       expect(covered(boxes, t * Math.cos(yaw), -t * Math.sin(yaw))).toBe(true);
     }
-    // 离盒子 0.4 m 以外的点不被挡
+    // Points more than 0.4 m outside the box are not blocked
     for (let t = -1.5; t <= 1.5; t += 0.5) {
       const nx = Math.sin(yaw),
         nz = Math.cos(yaw);

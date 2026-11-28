@@ -1,6 +1,6 @@
 /**
- * 货运站的零件：轨道、棚车、平板车、罐车、车挡，以及任务用到的门禁卡柜和电动推拉大门。
- * 尺寸都沿 x 放（同集装箱），地面 y = 0。全部是
+ * Parts of the freight station: tracks, boxcars, flatbed cars, tank cars, truck blocks, as well as access control card cabinets and electric sliding gates used in the mission.
+ * Dimensions are placed along x (same as container), ground y = 0. all
  */
 import type { GameContext } from '../context';
 import { type BufferGeometry, Group, Mesh, Vector3 } from '../three/binds';
@@ -22,23 +22,23 @@ import {
 } from './kit';
 import { matsOf, propNums, type PropOpts } from './runtime';
 
-/** 标准轨距 1435 mm，钢轨中心线离轨道中心的距离。 */
+/** Standard track gauge 1435 mm, the distance between the rail center line and the track center. */
 const RAIL_HALF_GAUGE = 0.7175;
-/** 一节轨道的长度，关卡按这个长度一节节铺。 */
+/** The length of a section of track. Levels are laid out section by section according to this length. */
 export const RAIL_SECTION_M = 12;
-/** 车轮半径和转向架中心离车端的距离。 */
+/** The wheel radius and the distance between the center of the bogie and the end of the vehicle. */
 const WHEEL_R = 0.46;
 const BOGIE_INSET = 2.2;
 
 export const WHITE: RGB = [1, 1, 1];
-/** 这些零件原来不做旧，这里只加很轻的贴地暗和颗粒，外观和原来接近。 */
+/** These parts were not originally aged, and only a very light texture and grain were added here, so the appearance is close to the original. */
 export const LIGHT_WEAR: Wear = { ground: 0.15, groundH: 0.3, grain: 0.03 };
-/** 在自己坐标里建的活动零件（原点不在地面），不能按 y 压暗。 */
+/** Movable parts built in their own coordinates (the origin is not on the ground) cannot be darkened by pressing y. */
 export const NO_GROUND: Wear = { ground: 0, grain: 0.03 };
 
 export const seedOf = (opts: PropOpts): number => (typeof opts.seed === 'number' ? opts.seed : 0);
 
-/** 方块零件（中心在 p）：r 不写按 min(0.012, 最短边 / 4) 倒角，r = 0 是直角；有 rot 先按欧拉角转再放。 */
+/** Square parts (center at p): If r is not written, press min(0.012, shortest side / 4) to chamfer, r = 0 is a right angle; if rot is present, first turn it according to Euler angle and then place it. */
 export const blockAt = (
   w: number,
   h: number,
@@ -48,12 +48,12 @@ export const blockAt = (
   rot?: V3,
 ): BufferGeometry =>
   pose(
-    // 直角方块每 3 m 分一段：这些零件的做旧很轻，不需要密的顶点
+    // Right-angled squares segmented every 3 m: these parts are lightly distressed and do not require dense vertices
     r === 0 ? box(w, h, d, 3) : bevelBox(w, h, d, r ?? Math.min(0.012, Math.min(w, h, d) / 4)),
     rot ? { p, r: rot } : { p },
   );
 
-/** 圆柱零件（中心在 p，轴默认竖直）：有 rot 先转再放。 */
+/** Cylindrical parts (the center is at p, the axis is vertical by default): with rot, rotate it first and then place it. */
 export const cylAt = (
   rTop: number,
   rBottom: number,
@@ -65,7 +65,7 @@ export const cylAt = (
 ): BufferGeometry =>
   pose(cyl(rTop, rBottom, h, seg, open, h > 1 ? 2 : 1), rot ? { p, r: rot } : { p });
 
-/** 拉伸过的贴花：高 h、宽 w（不按图案的宽高比），平面朝 +z，再按 p / r 摆。 */
+/** Stretched decal: height h, width w (not according to the aspect ratio of the pattern), with the flat surface facing +z, and then press p / r. */
 const stretchedDecal = (
   cx: GameContext,
   b: PropBuilder,
@@ -79,7 +79,7 @@ const stretchedDecal = (
   b.decal(name, h, r ? { p, r, s } : { p, s });
 };
 
-/** 合成道具的根：尺寸、碰撞盒，名字同道具名。 */
+/** The root of the synthesized prop: size, collision box, and the name is the same as the prop name. */
 export const finishProp = (
   b: PropBuilder,
   name: string,
@@ -90,11 +90,11 @@ export const finishProp = (
   return group;
 };
 
-/** 一节 12 m 的轨道：道砟、枕木、两根钢轨。人踩在上面不挡路，没有碰撞体。 */
+/** A 12 m section of track: ballast, sleepers, two rails. When people step on it, it does not block the road and there is no collision. */
 const buildRailTrack = function buildRailTrack(cx: GameContext, opts: PropOpts = {}) {
   const b = new PropBuilder(cx, seedOf(opts)),
     half = RAIL_SECTION_M / 2,
-    // 整节都贴着地，按高度压暗会让整节一起变暗
+    // The whole section is touching the ground, and pressing the height to darken it will make the whole section darken together.
     flat: Wear = { ground: 0, grain: 0.04 },
     add = (mat: string, geo: BufferGeometry) => b.add(mat, geo, WHITE, flat);
   add('concrete_dirty', blockAt(RAIL_SECTION_M, 0.08, 3.1, [0, 0.04, 0], 0.03));
@@ -112,7 +112,7 @@ const buildRailTrack = function buildRailTrack(cx: GameContext, opts: PropOpts =
   return finishProp(b, 'rail_track', []);
 };
 
-/** 车底：两台转向架（侧架、车轮）、车架、两头的车钩。返回车架顶面的高度。 */
+/** Bottom of the car: two bogies (side frames, wheels), frame, and couplers at both ends. Returns the height of the top surface of the frame. */
 const addUnderframe = function addUnderframe(b: PropBuilder, length: number): number {
   const half = length / 2,
     add = (mat: string, geo: BufferGeometry) => b.add(mat, geo, WHITE, LIGHT_WEAR),
@@ -142,7 +142,7 @@ const addUnderframe = function addUnderframe(b: PropBuilder, length: number): nu
   return 1.16;
 };
 
-/** 车身侧面的白色标记（车号、载重），两侧各一组，字是虚构的。 */
+/** The white markings on the side of the vehicle (vehicle number, load capacity), one group on each side, are fictitious. */
 const addMarkings = function addMarkings(
   b: PropBuilder,
   text: string,
@@ -155,7 +155,7 @@ const addMarkings = function addMarkings(
   b.label(text, 0.32, { p: [-x, y, -halfWidth - 0.012], r: [0, PROP_PI, 0] }, style);
 };
 
-/** 棚车：14 m，铁锈红车厢，侧面中间一扇推拉门。opts.color 换车身颜色（paint_* 材质名）。 */
+/** Boxcar: 14 m, rust red carriage, with a sliding door in the middle of the side. opts.color changes the body color (paint_* material name). */
 const buildBoxcar = function buildBoxcar(cx: GameContext, opts: PropOpts = {}) {
   const seed = seedOf(opts),
     b = new PropBuilder(cx, seed),
@@ -168,7 +168,7 @@ const buildBoxcar = function buildBoxcar(cx: GameContext, opts: PropOpts = {}) {
   const deck = addUnderframe(b, length),
     bodyY = deck + bodyH / 2;
   add(paint, blockAt(length, bodyH, width, [0, bodyY, 0], 0.03));
-  // 车身外侧的立柱，隔 1 m 一根，让大面不那么平
+  // The pillars on the outside of the car body are spaced 1 m apart to make the surface less flat.
   for (let x = -half + 0.5; x <= half - 0.5; x += 1) {
     if (Math.abs(x) < 1.7) {
       continue;
@@ -185,7 +185,7 @@ const buildBoxcar = function buildBoxcar(cx: GameContext, opts: PropOpts = {}) {
     add('steel_dark', blockAt(6.6, 0.08, 0.1, [0.4, deck + 2.86, z], 0.01));
     add('steel_dark', blockAt(6.6, 0.06, 0.1, [0.4, deck + 0.08, z], 0.01));
     add('steel_worn', cylAt(0.025, 0.025, 1.0, [-0.95, deck + 1.4, z + side * 0.04], 6));
-    // 车端的扶梯
+    // The escalator at the end of the car
     for (const end of [-1, 1]) {
       for (let y = deck + 0.4; y < deck + bodyH; y += 0.42) {
         add(
@@ -222,7 +222,7 @@ const buildBoxcar = function buildBoxcar(cx: GameContext, opts: PropOpts = {}) {
   );
 };
 
-/** 平板车：14 m，低矮的车台，上面可以另外放集装箱（台面高 DECK_TOP_M）。 */
+/** Flatbed truck: 14 m, low platform, additional containers can be placed on it (table height DECK_TOP_M). */
 export const FLATCAR_DECK_TOP_M = 1.4;
 const buildFlatcar = function buildFlatcar(cx: GameContext, opts: PropOpts = {}) {
   const b = new PropBuilder(cx, seedOf(opts)),
@@ -263,7 +263,7 @@ const buildFlatcar = function buildFlatcar(cx: GameContext, opts: PropOpts = {})
   );
 };
 
-/** 罐车：13 m，横卧的圆罐，顶上一个人孔和走台，侧面危险品标志。 */
+/** Tank truck: 13 m, horizontal round tank, with a manhole and walkway on the top, and dangerous goods signs on the side. */
 const buildTankCar = function buildTankCar(cx: GameContext, opts: PropOpts = {}) {
   const b = new PropBuilder(cx, seedOf(opts)),
     length = 13,
@@ -278,14 +278,14 @@ const buildTankCar = function buildTankCar(cx: GameContext, opts: PropOpts = {})
     alongX: V3 = [0, 0, PROP_PI / 2];
   add(tank, cylAt(radius, radius, tankLen, [0, tankY, 0], 28, alongX));
   for (const end of [-1, 1]) {
-    // 封头的小口朝外
+    // The small opening of the head is facing outward
     const out: V3 = [0, 0, (-end * PROP_PI) / 2];
     add(tank, cylAt(radius * 0.82, radius, 0.32, [end * (tankLen / 2 + 0.16), tankY, 0], 28, out));
     add(
       tank,
       cylAt(radius * 0.4, radius * 0.82, 0.18, [end * (tankLen / 2 + 0.41), tankY, 0], 28, out),
     );
-    // 抱住罐体的箍带
+    // The strap that holds the tank
     const band = radius + 0.03;
     add(
       'steel_dark',
@@ -315,7 +315,7 @@ const buildTankCar = function buildTankCar(cx: GameContext, opts: PropOpts = {})
   );
 };
 
-/** 车挡：轨道尽头的钢架加缓冲头，红白相间的挡板，背后一块混凝土。 */
+/** Car stop: steel frame at the end of the track plus buffer head, red and white baffle, and a piece of concrete behind it. */
 const buildBufferStop = function buildBufferStop(cx: GameContext) {
   const b = new PropBuilder(cx, 0),
     add = (mat: string, geo: BufferGeometry) => b.add(mat, geo, WHITE, LIGHT_WEAR);
@@ -338,12 +338,12 @@ const buildBufferStop = function buildBufferStop(cx: GameContext) {
 };
 
 /**
- * 只把一组零件做成单独的网格，不并进静态场景（状态灯、能动的门扇），
- * 外面再包一层组，方便整组移动。
+ * Only make a set of parts into a separate mesh, and do not merge them into static scenes (status lights, movable doors).
+ * Wrap a layer of groups outside to facilitate the movement of the whole group.
  */
 export const dynamicPart = function dynamicPart(b: PropBuilder, name: string): Group {
   const group = b.build([0, 0, 0], []);
-  // 尺寸和碰撞盒只属于道具的根，零件组上不留
+  // Dimensions and collision boxes only belong to the root of the prop and are not left on the parts group
   delete group.userData['size'];
   delete group.userData['colliders'];
   group.name = name;
@@ -354,12 +354,12 @@ export const dynamicPart = function dynamicPart(b: PropBuilder, name: string): G
   return group;
 };
 
-/** 状态灯：一块发光的小方片，换颜色和亮度。 */
+/** Status light: a small luminous square that changes color and brightness. */
 export const makeStatusLamp = function makeStatusLamp(
   cx: GameContext,
   geos: BufferGeometry[],
 ): { mesh: Mesh; set: (rgb: number, intensity: number) => void } {
-  // 每盏灯各自换颜色，材质要克隆，不能改材质库里共用的那份
+  // Each lamp changes its own color, and the material needs to be cloned. You cannot change the shared one in the material library.
   const mat = matsOf(cx).emissive(0xffffff, 1).clone() as unknown as {
     emissive?: { setHex(hex: number): void };
     emissiveIntensity: number;
@@ -385,8 +385,8 @@ export const GREEN = 0x3cff8a;
 export const RED = 0xff3b30;
 
 /**
- * 门禁卡柜：齐腰高的钢柜，玻璃盖下面放着一张门禁卡，侧面一盏状态灯。
- * 状态同中继：'live'（黄灯呼吸）、'cutting'（取卡中，快闪）、'cut'（卡被拿走，灯灭，盖子掀开）。
+ * Access card cabinet: A waist-high steel cabinet with an access card under the glass cover and a status light on the side.
+ * The status is the same as the relay: 'live' (yellow light breathing), 'cutting' (card being taken out, flashing quickly), 'cut' (card taken away, light off, cover opened).
  */
 const buildKeycardCase = function buildKeycardCase(cx: GameContext, opts: PropOpts = {}) {
   const seed = seedOf(opts),
@@ -399,12 +399,12 @@ const buildKeycardCase = function buildKeycardCase(cx: GameContext, opts: PropOp
   const group = finishProp(b, 'keycard_case', [
     collider([-0.33, 0, -0.25], [0.33, 1.06, 0.25], 'metal'),
   ]);
-  // 卡：一张浅色的塑料片，被拿走时整块藏起来
+  // Card: A piece of light-colored plastic that is hidden in one piece when removed
   const card = new PropBuilder(cx, seed + 1);
   card.add('plastic_blue', blockAt(0.086, 0.004, 0.054, [0, 1.045, 0.02], 0.002), WHITE, NO_GROUND);
   card.add('paint_white', blockAt(0.04, 0.0045, 0.03, [-0.015, 1.046, 0.02], 0), WHITE, NO_GROUND);
   const cardGroup = dynamicPart(card, 'keycard');
-  // 盖板：拿卡时打开（整块收起）
+  // Cover: Open when taking the card (retract the whole piece)
   const lid = new PropBuilder(cx, seed + 2);
   lid.add('steel_dark', blockAt(0.3, 0.02, 0.22, [0, 1.06, 0.01], 0.004), WHITE, NO_GROUND);
   lid.add('aluminium', blockAt(0.26, 0.012, 0.18, [0, 1.072, 0.01], 0.002), WHITE, NO_GROUND);
@@ -439,27 +439,27 @@ const buildKeycardCase = function buildKeycardCase(cx: GameContext, opts: PropOp
   return group;
 };
 
-/** 大门门扇的宽度和开门时滑过去的距离。 */
+/** The width of the door leaf and the distance it slides when opening the door. */
 const GATE_LEAF_W = 9;
 const GATE_H = 3.2;
 const GATE_OPEN_SECONDS = 5;
 
 /**
- * 电动推拉大门：一扇 9 m 宽的钢框铁丝网门扇，两根门柱，右侧门柱旁一个控制柜（状态灯、指示条）。
- * 状态：'locked'（红灯）、'charging'（黄灯，指示条随 userData.charge 0..1 变亮）、'open'（绿灯，门扇滑开）。
- * 门扇的碰撞体留在关着的位置：开门后人从门洞出去之前，撤离点就已经算到了。
+ * Electric sliding door: a 9 m wide steel framed wire mesh door leaf, two door pillars, and a control cabinet (status light, indicator strip) next to the right door pillar.
+ * Status: 'locked' (red light), 'charging' (yellow light, indicator bar lights up with userData.charge 0..1), 'open' (green light, door slides open).
+ * The collision body of the door leaf remains in the closed position: after opening the door, before the person exits the door opening, the evacuation point has been reached.
  */
 const buildRailGate = function buildRailGate(cx: GameContext) {
   const b = new PropBuilder(cx, 0),
     half = GATE_LEAF_W / 2,
     add = (mat: string, geo: BufferGeometry) => b.add(mat, geo, WHITE, LIGHT_WEAR);
-  // 门柱和地上的导轨（门扇往 -x 方向开，导轨要伸到开门后的位置）
+  // Door pillars and guide rails on the ground (the door leaf opens in the -x direction, and the guide rails should extend to the position behind the door)
   for (const x of [-half - 0.2, half + 0.2]) {
     add('steel_galv', blockAt(0.3, GATE_H + 0.6, 0.3, [x, (GATE_H + 0.6) / 2, 0], 0.02));
     add('paint_yellow', blockAt(0.32, 0.5, 0.32, [x, 0.25, 0], 0.02));
   }
   add('steel_dark', blockAt(GATE_LEAF_W * 2 + 0.6, 0.06, 0.16, [-half, 0.03, 0], 0));
-  // 控制柜
+  // control cabinet
   const cabX = half + 1.1;
   add('paint_grey', blockAt(0.7, 1.4, 0.45, [cabX, 0.7, 0], 0.02));
   add('steel_dark', blockAt(0.76, 0.05, 0.5, [cabX, 1.42, 0], 0.01));
@@ -471,7 +471,7 @@ const buildRailGate = function buildRailGate(cx: GameContext) {
     collider([-half, 0, -0.08], [half, GATE_H, 0.08], 'metal'),
     collider([cabX - 0.35, 0, -0.23], [cabX + 0.35, 1.45, 0.23], 'metal'),
   ]);
-  // 门扇：钢框加铁丝网，下面两个滚轮
+  // Door leaf: Steel frame plus barbed wire, two rollers below
   const leaf = new PropBuilder(cx, 1),
     leafAdd = (mat: string, geo: BufferGeometry) => leaf.add(mat, geo, WHITE, LIGHT_WEAR);
   leafAdd('steel_galv', blockAt(GATE_LEAF_W, 0.1, 0.1, [0, GATE_H - 0.05, 0], 0.01));
@@ -485,7 +485,7 @@ const buildRailGate = function buildRailGate(cx: GameContext) {
   }
   leafAdd('hazard_stripes', blockAt(GATE_LEAF_W, 0.18, 0.03, [0, 0.5, 0.06], 0));
   const leafGroup = dynamicPart(leaf, 'gate_leaf');
-  // 状态灯和指示条
+  // Status lights and indicator bars
   const lamp = makeStatusLamp(cx, [
     blockAt(0.14, 0.14, 0.04, [cabX - 0.15, 1.22, 0.245], 0.01),
     blockAt(0.12, 0.12, 0.12, [half + 0.2, GATE_H + 0.7, 0], 0.02),
@@ -517,14 +517,14 @@ const buildRailGate = function buildRailGate(cx: GameContext) {
     if (state === 'open') {
       openT = Math.min(1, openT + step / GATE_OPEN_SECONDS);
     }
-    // 关卡载入时动的部分会挪到场景的动态根下面，位置变成世界坐标：
-    // 第一次动之前记下门扇的位置和它自己的 -x 方向，之后沿这个方向滑
+    // When the level is loaded, the moving parts will be moved under the dynamic root of the scene, and the position will become world coordinates:
+    // Before moving for the first time, note the position of the door leaf and its own -x direction, and then slide it in this direction.
     if (!leafBase && openT > 0) {
       leafBase = leafGroup.position.clone();
       leafDir.set(-1, 0, 0).applyQuaternion(leafGroup.quaternion);
     }
     if (leafBase) {
-      // 开门先快后慢，像电机带着门扇停下
+      // Open the door first quickly and then slowly, like a motor stopping with the door leaf.
       const eased = 1 - (1 - openT) * (1 - openT);
       leafGroup.position.copy(leafBase).addScaledVector(leafDir, eased * (GATE_LEAF_W + 0.2));
     }

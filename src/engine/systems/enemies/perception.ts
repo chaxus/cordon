@@ -1,15 +1,15 @@
 /**
- * 敌人的感知和心思：看不看得见玩家、什么时候进入交战、什么时候转去搜、听到动静去查看、互相通报。
- * （见 tuning.ts 开头）。
+ * The enemy's senses and thoughts: can't you see the player, when he enters the war, when he turns to search, and hears the sound of it, and tells one another.
+ * (See beginning of coming.ts).
  *
- * 心思（mode）只有四种：巡逻 patrol → 查看 investigate（听到动静、被同伴叫来、挨了打）→ 交战 engage（认出玩家）
- * → 搜 search（看丢了）→ 时间到回去巡逻。数都在 tuning.ts。
+ * There are only four types: patrol patrol, viewing investigate, fighting engage.
+ * {\cHFFFFFF}{\cH00FF00} Search and search for bear. The numbers are all coming.
  */
 import type { Vector3 } from '../../three/binds';
 import { between } from '../particles/sample';
 import { ALERTED_REACTION, ENGAGE, HEARING, SEE_DECAY, SIGHT } from './tuning';
 
-/** 感知要读写的敌人字段（两种敌人的状态都有这些）。 */
+/** Perception of enemy fields to read and write (both in both COMMISSIONS). */
 export interface Senser {
   alive: boolean;
   passive?: boolean;
@@ -17,7 +17,7 @@ export interface Senser {
   mode: string;
   modeT: number;
   pos: Vector3;
-  /** 看东西的那个点（镜头、头）和脸朝的方向（水平）。 */
+  /** The point at which you look at things (the lens, the head) and the face in the direction (the horizontal level). */
   sensor: Vector3;
   fwd: Vector3;
   los: boolean;
@@ -39,11 +39,11 @@ export interface PerceptionDeps {
   rand: () => number;
   player: () => Player | null;
   lineOfSight: (from: Vector3, to: Vector3) => boolean;
-  /** 场上的敌人（通报、查看时挨个看）。 */
+  /** The enemy on the scene (to inform Eleven, to look at each other). */
   list: () => readonly Senser[];
-  /** 交战的敌人看丢了玩家：还回开火的名额。 */
+  /** The enemy of the war lost the player: it returned the Timely Fire rescued. */
   stopFiring: (e: Senser) => void;
-  /** 有敌人认出了玩家（noise：只是听到动静起了疑心）。 */
+  /** An enemy identified the player (noise: just heard noises and got suspicious). */
   alerted: (e: Senser, noise: boolean) => void;
 }
 
@@ -51,10 +51,10 @@ const COS_HALF_CONE = Math.cos(((SIGHT.coneDeg / 2) * Math.PI) / 180);
 
 export const createPerception = (deps: PerceptionDeps) => {
   const span = (r: readonly [number, number]) => between(deps.rand, r[0], r[1]);
-  // 每个敌人最近一次被报点的游戏时间（report）
+  // Last reported game Forests for each enemy (report)
   const reported = new WeakMap<Senser, number>();
 
-  /** 叫 radius 米内还没交战的同伴去 target 查看。 */
+  /** Tell Radius Minnet's uncommitted companions to go to target to check. */
   const rally = (from: Vector3, radius: number, target: Vector3, caller: Senser | null) => {
     for (const o of deps.list()) {
       if (o === caller || !o.alive || o.passive || o.mode === 'engage') continue;
@@ -65,7 +65,7 @@ export const createPerception = (deps: PerceptionDeps) => {
     }
   };
 
-  /** 这一刻能不能看见玩家：在看得见的距离里、在视野里（交战中或贴身时不看朝向），中间没东西挡。 */
+  /** Can you see the player at this moment: there's nothing in the middle of a visible distance, in a vision (not looking in the middle of a fight or close to him). */
   const look = (e: Senser, p: Player) => {
     if (p.alive === false) return false;
     const eye = p.eye ?? p.pos,
@@ -81,7 +81,7 @@ export const createPerception = (deps: PerceptionDeps) => {
   };
 
   return {
-    /** 每帧想一下：看、记、换心思。reaction 是这种敌人巡逻时认出玩家要连续看见多久（s）。 */
+    /** Every frame: look, remember, think. Reaction is how long it takes to identify the player on such enemy patrols. */
     think(e: Senser, dt: number, reaction: number) {
       const p = deps.player();
       if (e.passive || !p) {
@@ -119,16 +119,16 @@ export const createPerception = (deps: PerceptionDeps) => {
         return;
       }
       if (e.mode !== 'patrol' && (e.modeT -= dt) <= 0) {
-        // 查看、搜完了：就在这里接着巡逻
+        // Check it out. Check it out.
         e.mode = 'patrol';
         e.home.x = e.pos.x;
         e.home.z = e.pos.z;
       }
     },
     /**
-     * 报点（9c，探照机给扑击机）：radius 米内 type 种、在巡逻或搜的敌人去 target 查看；巡逻的算起了疑心（发警觉）。
-     * 已经在查看的不重报，免得报点一直续它们的时间、永远不回去巡逻；同一个敌人 again 秒内只报一次，免得查完回去巡逻
-     * 又马上被叫走、一遍遍发警觉。now 是游戏时间（s）。
+     * Point (9c, Spotter Drone to Lucer Drone Efforts): radius type, enemy on patrol or search to see attage; patrol is suspicious (alert).
+     * I don't think I can't do it again.
+     * He was told to leave and keep his eyes open. Now is game time.
      */
     report(
       caller: Senser,
@@ -150,7 +150,7 @@ export const createPerception = (deps: PerceptionDeps) => {
         o.modeT = span(HEARING.investigate);
       }
     },
-    /** 挨了打：没交战的马上去查看玩家在的地方，再叫附近的同伴。 */
+    /** He was beaten: he went to see where the player was and called his companion. */
     provoke(e: Senser) {
       const p = deps.player();
       if (!p || e.passive || !e.alive) return;
@@ -163,13 +163,13 @@ export const createPerception = (deps: PerceptionDeps) => {
       }
       rally(e.pos, HEARING.provoke, p.pos, e);
     },
-    /** 动静（枪声、爆炸）：radius 米内没交战的去 at 查看；本来在巡逻的算起了疑心。 */
+    /** Motion (gunshots, explosions): Radius Mine was not at war to look at; he was suspected of patrolling. */
     alert(at: Vector3, radius: number) {
       for (const e of deps.list()) {
         if (!e.alive || e.passive || e.mode === 'engage') continue;
         if (e.pos.distanceToSquared(at) > radius * radius) continue;
         e.lastKnown.copy(at);
-        // 动静多半是在人站着的高度上（枪口、手雷），查看的是他脚下
+        // Most of the movement is at a standing altitude.
         e.lastKnown.y = Math.max(0, at.y - 1.6);
         if (e.mode === 'patrol') deps.alerted(e, true);
         e.mode = 'investigate';

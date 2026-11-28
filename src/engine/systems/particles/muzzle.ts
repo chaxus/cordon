@@ -1,12 +1,12 @@
 /**
- * 枪口焰（敌人开火时）。
+ * Muzzle flash.
  *
- * 真实的枪口焰分三段：
- * - 一次焰：枪口里冲出来的高温燃气，贴着枪口很小一团，最亮最白；
- * - 中间焰：燃气冲出去膨胀、在激波（马赫盘）后面又被压热，沿枪管方向一串成锥形的橙色火团；
- * - 二次焰：富含一氧化碳和氢气的燃气和空气混合后再烧，在前面几十厘米外，大、暗红、半透明，只有一部分枪弹会有。
- * 都只亮一两帧。颜色按火焰温度的黑体色，亮度按和火花一样的刻度乘燃气的发射率（薄的火焰发射率低）。
- * 之后留一缕枪烟。
+ * The real muzzle flash is in three parts:
+ * - One fire: the high-temperature gas that comes out of the gun's mouth, with a small mass attached to the gun, the brightest and whitest;
+ * - Intermediate flames: gas rushes out and swells, and is pressured behind the hot waves (machettes), a conical orange fire in the direction of the barrel;
+ * - Second flames: gas and air, rich in carbon monoxide and hydrogen gas, will be burned when mixed, large, dark red, semi-transparent, and only a fraction of the bullets will be present in the front dozens of cm.
+ * It's only one or two frames. The colour corresponds to the fire temperature in bold and the brightness multiplied by the gas launch rate at the same scale as the space (low fire rate).
+ * Leave a gun smoke behind.
  */
 import { lerp } from '../../core/prelude';
 import { EMBER_REF_K } from './layer';
@@ -16,22 +16,22 @@ import { emberColor, type ParticleStore, RADIANCE } from './store';
 type Vec = { x: number; y: number; z: number };
 type Range = readonly [number, number];
 interface Stage {
-  /** 火焰温度（K）、发射率。 */
+  /** Sssss sss sss ss ss ss ss ss ss s ss s s ss s s Balances s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s  s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s  s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s s */
   kelvin: number;
   emissivity: number;
-  /** 离枪口多远（m）、半径（m）：scale 为 1 时，从这一段的头到尾。 */
+  /** How far (m), radius (m): scale is 1 from the beginning to the end of this segment. */
   at: Range;
   radius: Range;
-  /** 亮几帧。 */
+  /** Light a few frames. */
   frames: Range;
-  /** 用图集的哪一格：一次焰是圆的光点，往外的火团用烟团的轮廓（一鼓一鼓的）。 */
+  /** In which of the atlas: a single fire is a round light, and the contours of a cluster of smoke are used outside. */
   lumpy: boolean;
 }
 
 const FRAME_S = 1 / 60;
 /**
- * 三段。尺寸按步枪的高速摄影：一次焰贴着枪口几厘米，中间焰沿枪管方向十几到三十几厘米、粗约十厘米，
- * 二次焰在半米上下、直径半米左右。一次焰的燃气又热又密，光学上是厚的（发射率近 1）；越往外越薄。
+ * Three paragraphs. High-speed photograph of the rifle by size: a single fire with a few centimetres on the Maintenance of the gun, with a middle flame of between 10 and 30 centimetres in the direction of the barrel and about 10 centimetres in length,
+ * The second fire is half a metre above and half a metre above. The gas of a single fire is hot and dense, and it is optically thick (launch rate close to 1); it is thinner and thinner.
  */
 const PRIMARY: Stage = {
   kelvin: 2_300,
@@ -57,16 +57,16 @@ const SECONDARY: Stage = {
   frames: [2, 3],
   lumpy: true,
 };
-/** 中间焰是几团（每发随机，形状每发都不一样）。 */
+/** The fire in the middle Recalls how many clusters (each random, every shape different). */
 const LOBES: Range = [3, 5];
-/** 每团的大小、温度随机差多少（燃气湍流，一团和一团不一样）。 */
+/** The size and temperature of each group are randomly different (gas flow, one mass and one mass). */
 const SIZE_JITTER = 0.2;
 const HEAT_JITTER = 0.05;
-/** 有二次焰的比例：要看装药，消焰的弹药几乎没有，普通弹药三成左右。 */
+/** The ratio of second flames: depending on the charge, there are almost no anti-flammation munitions and about 30% of ordinary munitions. */
 const SECONDARY_ODDS = 0.35;
 /**
- * 枪烟：燃气带出来的烟从枪口前 15 cm 起，剩一点往前冲的速度（m/s，枪口的燃气一米内就停下，
- * 烟团的阻力 1/s，再往前漂不到一米），半径按枪的大小。
+ * Gun smoke: The smoke from the gas belt starts at 15 cm in front of the gun, and there's a little speed to move forward (m/s, gas from the gun mouth stops within a metre).
+ * The resistance of the smoke pack 1/s, which is less than a metre) is measured by the size of the gun.
  */
 const SMOKE = { at: 0.15, speed: 0.8, size: 0.25 };
 
@@ -75,7 +75,7 @@ export const createMuzzle = (
   between: (a: number, b: number) => number,
   puff: (pos: Vec, vel: Vec, size: number) => void,
 ) => {
-  /** 一团火：这一段里 s（0–1）的位置，随机转一个角度、随机一格烟团轮廓。 */
+  /** A fire: the position of s (0 CRC) in this segment, with a random angle and a random contour of the smoke pack. */
   const flame = (pos: Vec, dir: Vec, scale: number, stage: Stage, s: number) => {
     const f = glow.f,
       at = lerp(stage.at[0], stage.at[1], s) * scale,
@@ -83,7 +83,7 @@ export const createMuzzle = (
         lerp(stage.radius[0], stage.radius[1], s) *
         scale *
         between(1 - SIZE_JITTER, 1 + SIZE_JITTER),
-      // 寿命取帧数减半帧：每个粒子至少画一次，到寿命那一帧就收走，正好亮这么多帧
+      // Halve the lifetime frame: at least once each particle is drawn, and From the moment of life, it's so bright.
       frames = Math.round(between(stage.frames[0], stage.frames[1])),
       c = emberColor(stage.kelvin * between(1 - HEAT_JITTER, 1 + HEAT_JITTER), EMBER_REF_K),
       k = RADIANCE * stage.emissivity,
@@ -104,7 +104,7 @@ export const createMuzzle = (
       : Frame.Glow;
   };
 
-  /** 开一枪：枪口在 pos，朝 dir（单位向量），scale 是枪的大小（1 约是步枪）。 */
+  /** One shot: the gun was in pos, directed to dir (unit vector), scale was the size of the gun ( Item 1 rifle). */
   return (pos: Vec, dir: Vec, scale = 1) => {
     flame(pos, dir, scale, PRIMARY, 0);
     const lobes = Math.round(between(LOBES[0], LOBES[1]));

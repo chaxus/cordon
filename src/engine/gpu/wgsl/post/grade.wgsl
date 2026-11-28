@@ -61,11 +61,10 @@ fn flare(uv: vec2f, sun: vec2f, vis: f32) -> vec3f {
   c += g * sunCol * 2.4;
   return c * vis;
 }
-// 局部曝光（UE 的 Local Exposure、ThreeRT 的 post 链）：把曝光后的 log2 亮度拆成"底子"（local-lum.wgsl 的保边模糊）
-// 和细节，只压缩底子离中灰（测光平均）的距离：亮处 × pu.a.y、暗处 × pu.a.z，细节 × pu.a.w。
-// 雨夜里钠灯照到的地面不过曝、集装箱阴影里看得清，画面又不发灰（细节不动）。pu.a.x 为 0 时关掉（?skip=localLum）。
-// 底子是 1/8 分辨率的：按这个像素自己的亮度做联合双边上采样（Kopf 2007），取 3 × 3 个低分辨率像素里
-// 亮度和它接近的那些，亮暗交界处不会出现一圈光晕。
+// Local exposure (UE Local Exposure, ThreeRT post): split post-exposure log2 luminance into base (local-lum.wgsl edge-aware blur)
+// and detail; compress only base distance from mid-gray (metering avg): highlights × pu.a.y, shadows × pu.a.z, detail × pu.a.w.
+// Rainy night sodium on ground not blown out, readable container shadows, no gray wash (detail unchanged). pu.a.x off disables (?skip=localLum).
+// Base is 1/8 res: joint bilateral upsample (Kopf 2007) using this pixel's luminance — 3×3 low-res neighbors with similar brightness — no halos at edges.
 fn localExposure(col: vec3f, uv: vec2f, midLog: f32, expoLog: f32) -> vec3f {
   if (pu.a.x < 0.5) { return col; }
   let l = log2(max(luma(col), 1e-6));
@@ -83,8 +82,8 @@ fn localExposure(col: vec3f, uv: vec2f, midLog: f32, expoLog: f32) -> vec3f {
       ws += w;
     }
   }
-  // 9 个邻居都和这个像素差 5–6 档以上时（暗处的一小颗火星、灯泡），权重全接近 0：
-  // 退回不加权的平均，不让底子被拉向 log 0
+  // All 9 neighbors 5–6 stops away (tiny ember, bulb in shadow) → weights ~0:
+  // fall back to unweighted mean so base is not pulled toward log 0
   base = select(base / ws, sum9 / 9.0, ws < 1e-4);
   let k = select(pu.a.z, pu.a.y, base > midLog);
   let want = midLog + (base - midLog) * k + (l - base) * pu.a.w;

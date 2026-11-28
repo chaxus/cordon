@@ -1,8 +1,8 @@
 /**
- * 道具共用的建模工具：几何零件、顶点做旧、按材质合并、贴花、缓存。
+ * Common modeling tools for props: geometric parts, vertex distressing, merging by material, decals, and caching.
  *
- * 一个道具是一个 Group：每种材质合并成一个网格（顶点色乘在材质颜色上，做明暗和脏污），贴花单独成网格。
- * 道具的局部坐标：原点在地面中心，y 朝上；userData.size 是外形尺寸（x, y, z），userData.colliders 是碰撞盒。
+ * A prop is a Group: each material is combined into a mesh (the vertex color is multiplied by the material color to do shading and dirt), and the decals are individually meshed.
+ * The local coordinates of the props: the origin is at the center of the ground, y points upward; userData.size is the outline size (x, y, z), and userData.colliders is the collision box.
  */
 import {
   BufferAttribute,
@@ -30,7 +30,7 @@ export type V3 = readonly [number, number, number];
 export type RGB = readonly [number, number, number];
 export type P2 = readonly [number, number];
 
-/** 摆放：位置、欧拉角（XYZ，弧度）、缩放。 */
+/** Placement: position, Euler angles (XYZ, radians), scaling. */
 interface Pose {
   p?: V3;
   r?: V3;
@@ -45,11 +45,11 @@ export const pose = (geo: BufferGeometry, at: Pose): BufferGeometry => {
   return geo.applyMatrix4(m);
 };
 
-/** 每条边大约多长分一段：大面要有足够的顶点，地面阴影和脏污的渐变才平滑。 */
+/** Each edge is divided into approximately how long: the large surface must have enough vertices so that the gradient of ground shadows and dirt can be smooth. */
 const segs = (len: number, step = 0.12): number =>
   Math.max(1, Math.min(24, Math.round(len / step)));
 
-/** 方块（中心在原点），分段数按尺寸定。 */
+/** Square (center at the origin), the number of segments is determined by size. */
 export const box = (w: number, h: number, d: number, step = 0.4): BufferGeometry =>
   boxGeometry(w, h, d, segs(w, step), segs(h, step), segs(d, step));
 
@@ -126,19 +126,19 @@ const boxGeometry = (w: number, h: number, d: number, sx: number, sy: number, sz
 };
 
 /**
- * 倒角方块（中心在原点）：六个面往里收一个倒角宽，十二条棱各一条斜面，八个角各一个三角，共 44 个三角形。
- * 每个面法线是平的，高光落在斜棱上，棱看起来是磨圆的。
+ * Chamfered square (center at the origin): six faces with one chamfer width inward, one bevel on each of the twelve edges, and one triangle on each of the eight corners, a total of 44 triangles.
+ * The normal of each face is flat, the highlight falls on the beveled edge, and the edge looks rounded.
  */
 export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): BufferGeometry => {
   const b = Math.max(0, Math.min(bevel, w / 4, h / 4, d / 4)),
     half = [w / 2, h / 2, d / 2],
-    // 角点：在某一轴上贴着外表面、另两轴往里收 b
+    // Corner point: close to the outer surface on one axis, and draw inward on the other two axes b
     pt = (sx: number, sy: number, sz: number, onAxis: number): number[] =>
       [sx, sy, sz].map((sgn, k) => sgn * (k === onAxis ? half[k]! : half[k]! - b)),
     pos: number[] = [],
     nrm: number[] = [],
     uv: number[] = [];
-  /** 一个凸多边形面：按质心方向定朝外的绕向，扇形三角化。 */
+  /** A convex polygonal surface: determine the outward winding direction according to the direction of the center of mass, and triangulate the sector. */
   const face = (pts: number[][]) => {
     const c = [0, 1, 2].map((k) => pts.reduce((a, p) => a + p[k]!, 0) / pts.length),
       e1 = pts[1]!.map((v, k) => v - pts[0]![k]!),
@@ -152,7 +152,7 @@ export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): Buffer
       len = Math.hypot(n[0]!, n[1]!, n[2]!) || 1,
       out = (n[0]! * c[0]! + n[1]! * c[1]! + n[2]! * c[2]! < 0 ? -1 : 1) / len,
       fn = n.map((v) => v * out),
-      // uv 按面里最大的两个分量投影（米为单位，和 box 一致）
+      // uv is projected according to the two largest components in the surface (units are meters, consistent with box)
       axis = [0, 1, 2].sort((a, z) => Math.abs(fn[a]!) - Math.abs(fn[z]!));
     for (let k = 1; k < ordered.length - 1; k += 1) {
       for (const p of [ordered[0]!, ordered[k]!, ordered[k + 1]!]) {
@@ -163,7 +163,7 @@ export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): Buffer
     }
   };
   const S = [-1, 1];
-  // 六个主面
+  // six main sides
   for (let a = 0; a < 3; a += 1) {
     for (const s of S) {
       const quad: number[][] = [];
@@ -183,7 +183,7 @@ export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): Buffer
     }
   }
   if (b > 0) {
-    // 十二条棱：在 a、c 两个面之间，沿第三轴 e
+    // Twelve edges: between the two faces a and c, along the third axis e
     for (let a = 0; a < 3; a += 1) {
       const c = (a + 1) % 3,
         e = (a + 2) % 3;
@@ -206,7 +206,7 @@ export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): Buffer
         }
       }
     }
-    // 八个角
+    // eight corners
     for (const sx of S) {
       for (const sy of S) {
         for (const sz of S) {
@@ -222,7 +222,7 @@ export const bevelBox = (w: number, h: number, d: number, bevel = 0.008): Buffer
   return geo;
 };
 
-/** 竖直圆柱（中心在原点）。 */
+/** Vertical cylinder (center at origin). */
 export const cyl = (
   rTop: number,
   rBottom: number,
@@ -232,18 +232,18 @@ export const cyl = (
   hSeg = segs(h, 0.3),
 ) => new CylinderGeometry(rTop, rBottom, h, seg, hSeg, open);
 
-/** 回转体：轮廓 [半径，y]，绕 y 轴转一圈。 */
+/** Body of revolution: Profile [radius, y], one revolution around the y-axis. */
 export const lathe = (profile: readonly P2[], seg = 24): BufferGeometry =>
   new LatheGeometry(
     profile.map(([r, y]) => new Vector2(Math.max(r, 1e-4), y)),
     seg,
   );
 
-/** 圆环（在 xz 平面里，绕 y 轴）。 */
+/** Ring (in the xz plane, about the y axis). */
 export const ring = (radius: number, tube: number, seg = 24, tubeSeg = 6): BufferGeometry =>
   new TorusGeometry(radius, tube, tubeSeg, seg).rotateX(Math.PI / 2);
 
-/** 两点之间的圆杆。 */
+/** A round rod between two points. */
 export const rod = (a: V3, b: V3, r: number, seg = 6): BufferGeometry => {
   const from = new Vector3(...a),
     to = new Vector3(...b),
@@ -256,7 +256,7 @@ export const rod = (a: V3, b: V3, r: number, seg = 6): BufferGeometry => {
   );
 };
 
-/** 平面轮廓（x, y）沿 z 挤出 depth（z 在 ±depth/2），带一点倒角。 */
+/** The planar profile (x, y) is extruded along z at depth (z at ±depth/2), with a slight chamfer. */
 export const slab = (outline: readonly P2[], depth: number, bevel = 0.003): BufferGeometry => {
   const b = Math.min(bevel, depth / 3),
     geo = new ExtrudeGeometry(new Shape(outline.map(([x, y]) => new Vector2(x, y))), {
@@ -271,7 +271,7 @@ export const slab = (outline: readonly P2[], depth: number, bevel = 0.003): Buff
   return geo.translate(0, 0, -(depth - 2 * b) / 2);
 };
 
-/** 可复现的随机数（mulberry32）。 */
+/** Reproducible random numbers (mulberry32). */
 const rng = (seed: number) => {
   let s = (seed * 2_654_435_761) | 0;
   return (): number => {
@@ -283,7 +283,7 @@ const rng = (seed: number) => {
 };
 
 /**
- * 格点哈希（PCG 的输出置换，三个坐标嵌套着喂进去）和值噪声（三维，五次平滑插值），给做旧用。
+ * Grid hashing (the output permutation of PCG, three coordinates are nested and fed in) and value noise (three-dimensional, fifth-order smooth interpolation) are for old use.
  */
 const pcg = (v: number): number => {
   const state = (Math.imul(v, 747_796_405) + 2_891_336_453) | 0,
@@ -301,7 +301,7 @@ const noise3 = (x: number, y: number, z: number): number => {
     v = fade(y - cy),
     w = fade(z - cz);
   let sum = 0;
-  // 八个格点按权重加起来
+  // The eight grid points are added up according to weight.
   for (let k = 0; k < 8; k += 1) {
     const dx = k & 1,
       dy = (k >> 1) & 1,
@@ -312,25 +312,25 @@ const noise3 = (x: number, y: number, z: number): number => {
   return sum;
 };
 
-/** 做旧参数：都是 0..1 的强度。 */
+/** Distressing parameters: all have strengths of 0..1. */
 export interface Wear {
-  /** 贴地的暗（地面遮挡），以及暗到多高。 */
+  /** The darkness close to the ground (ground occlusion), and how high it goes. */
   ground?: number;
   groundH?: number;
-  /** 往下流的污渍条纹。 */
+  /** Downward stain streaks. */
   streaks?: number;
-  /** 大块的斑驳（褪色、潮湿、锈）及其颜色。 */
+  /** Large patches of mottling (fading, dampness, rust) and their color. */
   blotch?: number;
   blotchColor?: RGB;
-  /** 细碎的明暗颗粒。 */
+  /** Fine light and dark particles. */
   grain?: number;
 }
 
 const DIRT: RGB = [0.42, 0.36, 0.3];
 
 /**
- * 写顶点色：基色 × 做旧。做旧按顶点在道具里的位置算（先摆好位置再调用），所以一个道具里的零件衔接自然。
- * seed 让同一种道具的不同变体脏得不一样。
+ * Write vertex color: base color × distressed. Distressing is calculated based on the position of the vertex in the prop (set the position first and then call it), so the parts in a prop are connected naturally.
+ * seed makes different variants of the same prop dirty differently.
  */
 export const tone = (
   geo: BufferGeometry,
@@ -356,14 +356,14 @@ export const tone = (
     const x = pos.getX(i),
       y = pos.getY(i),
       z = pos.getZ(i);
-    // 贴地变暗：越靠地面越暗，往上平滑过渡
+    // Darkening close to the ground: The closer to the ground, the darker the color becomes, with a smooth transition upwards.
     const t = Math.min(1, Math.max(0, y / groundH)),
       g = 1 - ground * (1 - t * t * (3 - 2 * t));
-    // 竖向条纹：按水平位置取噪声，越往下越明显
+    // Vertical stripes: Take the noise according to the horizontal position, the further down, the more obvious it will be.
     const col = noise3(x * 9 + o, z * 9 - o, 0.5),
       streak =
         streaks * Math.max(0, col - 0.45) * 2 * Math.min(1, 0.4 + 0.6 * (1 - Math.min(1, y)));
-    // 斑驳：低频噪声的高处混进 blotchColor
+    // Mottled: high places of low-frequency noise mixed into blotchColor
     const b = blotch * Math.max(0, noise3(x * 3.1 + o, y * 3.1, z * 3.1 - o) * 1.8 - 0.9);
     const n = 1 - grain / 2 + grain * hash3(x * 211 + o, y * 211, z * 211);
     for (let k = 0; k < 3; k += 1) {
@@ -375,7 +375,7 @@ export const tone = (
   return geo;
 };
 
-/** 碰撞盒（道具局部坐标）和表面类型（脚步声、弹孔）。 */
+/** Collision boxes (prop local coordinates) and surface types (footsteps, bullet holes). */
 export interface Collider {
   min: [number, number, number];
   max: [number, number, number];
@@ -388,7 +388,7 @@ export const collider = (min: V3, max: V3, surface: string): Collider => ({
   surface,
 });
 
-/** 把朝 +z 的平面弯到半径 r 的竖直圆柱面上：平面中心不动，两边往后绕。 */
+/** Bend the plane facing +z onto a vertical cylinder of radius r: the center of the plane does not move and the two sides wrap back. */
 const wrap = (geo: BufferGeometry, r: number): BufferGeometry => {
   const pos = geo.getAttribute('position')!,
     nrm = geo.getAttribute('normal');
@@ -401,16 +401,16 @@ const wrap = (geo: BufferGeometry, r: number): BufferGeometry => {
 };
 
 /**
- * 起伏面：按贴花的 x 给 z；breaks 给出 [lo, hi] 里的折点（折线起伏时，贴花的顶点正好落在折角上）。
+ * Undulating surface: Give z according to the x of the decal; breaks give the vertices in [lo, hi] (when the polyline undulates, the vertex of the decal falls exactly on the folded corner).
  */
 export interface Fold {
   z: (x: number) => number;
   breaks?: (lo: number, hi: number) => number[];
 }
-/** 贴花的弯法：数字是竖直圆柱面的半径，Fold 是按贴花的 x 往 z 的起伏。 */
+/** The bending method of the decal: the number is the radius of the vertical cylinder, and Fold is the fluctuation from x to z of the decal. */
 type Bend = number | Fold;
 
-/** 按起伏折一张朝 +z 的平面（uv 和 PlaneGeometry 一样）：有折点就用折点，没有就每 2 cm 一列。 */
+/** Fold a plane facing +z according to the ups and downs (uv is the same as PlaneGeometry): use vertices if there are vertices, if not, use a column every 2 cm. */
 const fold = (w: number, h: number, f: Fold): BufferGeometry => {
   const xs = f.breaks
       ? f.breaks(-w / 2, w / 2)
@@ -456,8 +456,8 @@ const fold = (w: number, h: number, f: Fold): BufferGeometry => {
 };
 
 /**
- * 把同一位置的顶点法线取平均：回转体的接缝、非索引几何的棱，算完法线后会断开，这里把它们接上。
- * 先 computeVertexNormals 得到每个面的法线，再按位置合并。
+ * Average the vertex normals at the same position: the seams of the rotary body and the edges of the non-indexed geometry will be disconnected after calculating the normals, so connect them here.
+ * First computeVertexNormals to get the normals of each face, and then merge them by position.
  */
 export const smooth = (geo: BufferGeometry): BufferGeometry => {
   geo.computeVertexNormals();
@@ -482,7 +482,7 @@ export const smooth = (geo: BufferGeometry): BufferGeometry => {
   return geo;
 };
 
-/** 一个道具的组装：按材质收零件，贴花另收，最后合成 Group。 */
+/** Assembly of a prop: collect parts according to material, collect decals separately, and finally combine into a Group. */
 export class PropBuilder {
   private readonly parts = new Map<string, BufferGeometry[]>();
   private readonly glows: { geo: BufferGeometry; color: number; intensity: number }[] = [];
@@ -498,7 +498,7 @@ export class PropBuilder {
   private readonly ctx: GameContext;
   readonly seed: number;
   private readonly interior: boolean;
-  /** interior 为真时用室内材质（不受天光、雨水影响），给室内的墙面、楼板、家具用。 */
+  /** When interior is true, the interior material is used (not affected by skylight and rain) for indoor walls, floors, and furniture. */
   constructor(ctx: GameContext, seed: number, opts: { interior?: boolean } = {}) {
     this.ctx = ctx;
     this.seed = seed;
@@ -506,7 +506,7 @@ export class PropBuilder {
     this.interior = opts.interior === true;
   }
 
-  /** 加一个零件：已经摆好位置的几何，材质名（材质库里的），顶点色和做旧。 */
+  /** Add a part: already positioned geometry, material name (from the material library), vertex color and distressing. */
   add(mat: string, geo: BufferGeometry, color: RGB = [1, 1, 1], wear: Wear = {}): this {
     tone(geo, color, wear, this.seed);
     const list = this.parts.get(mat) ?? [];
@@ -515,29 +515,29 @@ export class PropBuilder {
     return this;
   }
 
-  /** 发光的面（灯具的出光面、指示灯）：自发光材质，颜色 0xRRGGBB，亮度是 HDR 倍数。 */
+  /** Luminous surface (light emitting surface, indicator light): self-illuminating material, color 0xRRGGBB, brightness is HDR multiple. */
   glow(geo: BufferGeometry, color: number, intensity: number): this {
     this.glows.push({ geo, color, intensity });
     return this;
   }
 
   /**
-   * 贴花（材质库里的图案）：高 h，平面朝 +z，再按 at 摆。
-   * bend 是数字时贴在半径为 bend 的竖直圆柱面上（at 给的是圆柱面上贴花中心的位置和朝向）；
-   * 是 Fold 时按贴花自己的 x 往 z 起伏（贴在瓦楞板这类竖向起伏的面上）。
+   * Decal (pattern in the material library): height h, plane facing +z, and then press at to swing.
+   * When bend is a number, it is attached to a vertical cylindrical surface with a radius of bend (at gives the position and orientation of the decal center on the cylindrical surface);
+   * When it is Fold, press the decal to undulate from x to z (paste it on a vertically undulating surface such as corrugated board).
    */
   decal(name: string, h: number, at: Pose, bend?: Bend): this {
     this.decals.push({ kind: 'decal', key: name, h, at, bend });
     return this;
   }
 
-  /** 喷涂文字：高 h（字高），颜色和字体见材质库的 label；bend 同 decal。 */
+  /** Spray text: high h (character height), see the label of the material library for color and font; bend is the same as decal. */
   label(text: string, h: number, at: Pose, opts: object = {}, bend?: Bend): this {
     this.decals.push({ kind: 'label', key: text, opts, h, at, bend });
     return this;
   }
 
-  /** 合成：每种材质一个网格（投影、受影），贴花单独成网格（不投影）。 */
+  /** Composition: One mesh per material (projection, shadow), decals as separate meshes (no projection). */
   build(size: V3, colliders: Collider[]): Group {
     const mats = matsOf(this.ctx),
       group = new Group();
@@ -553,7 +553,7 @@ export class PropBuilder {
       mesh.receiveShadow = true;
       group.add(mesh);
     }
-    // 同色同亮度的发光面合成一个网格
+    // Luminous surfaces of the same color and brightness are combined into a grid
     const lit = new Map<string, { color: number; intensity: number; geos: BufferGeometry[] }>();
     for (const g of this.glows) {
       const key = `${g.color}|${g.intensity}`,
@@ -592,7 +592,7 @@ export class PropBuilder {
 
 const cache = new Map<string, Object3D>();
 
-/** 同样的参数只建一次，之后克隆（几何和材质共用）。 */
+/** The same parameters are only created once and then cloned (geometry and materials are shared). */
 export const cached = (key: string, make: () => Object3D): Object3D => {
   let made = cache.get(key);
   if (!made) {
@@ -604,7 +604,7 @@ export const cached = (key: string, make: () => Object3D): Object3D => {
 
 const lod1BoxCache = new Map<string, BufferGeometry>();
 
-/** 生成带底部微压暗顶点色的 12 三角形离散 LOD1 包围盒，供远距（>55 m）分块合并降面使用。 */
+/** Generates a 12-triangular discrete LOD1 bounding box with a lightly pressed dark vertex color at the base for use with long-range (>55 m) tile-merging descending surfaces. */
 export const lod1Box = (
   w: number,
   h: number,
@@ -633,7 +633,7 @@ export const lod1Box = (
   return g;
 };
 
-/** 为静态道具组挂载离散 LOD1：主材质网格替换成 lodGeo，其余细碎装饰网格在 55 m 外省略。 */
+/** Mount discrete LOD1 for static prop groups: the main material mesh is replaced with lodGeo, and the remaining minor decorative meshes are omitted beyond 55 m. */
 export const attachLod1 = <T extends Object3D>(
   group: T,
   primaryMaterial: unknown,

@@ -3,7 +3,7 @@ import { frameTimes, percentile } from './gpu-timer';
 
 describe('frameTimes', () => {
   it('sums passes of the same name and spans the frame including gaps', () => {
-    // 两次 shadow（各 1 ms）、world 2 ms，中间空 0.5 ms
+    // Two shadow passes (1 ms each), world 2 ms, 0.5 ms gap between
     const ns = (ms: number): bigint => BigInt(Math.round(ms * 1e6));
     const stamps = [ns(10), ns(11), ns(11), ns(12), ns(12.5), ns(14.5)];
     const t = frameTimes(stamps, ['shadow', 'shadow', 'world']);

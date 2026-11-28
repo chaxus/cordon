@@ -17,9 +17,9 @@ export const GameEvents = {
   PlayerRescued: 'player:rescued',
   PlayerStep: 'player:step',
   PlayerHitEnemy: 'player:hitEnemy',
-  /** 玩家打中了关卡里的目标（终局桅杆的核心）：{ destroyed }。 */
+  /** Player hit a level objective (finale mast core): { destroyed }. */
   PlayerHitTarget: 'player:hitTarget',
-  /** 捡到拾取物：{ kind: 'ammo' | 'med', amount, pos }。 */
+  /** Picked up a pickup: { kind: 'ammo' | 'med', amount, pos }. */
   Pickup: 'player:pickup',
 
   // Weapon
@@ -27,11 +27,11 @@ export const GameEvents = {
   WeaponReload: 'weapon:reload',
   WeaponDry: 'weapon:dry',
   WeaponMelee: 'weapon:melee',
-  /** 切换射击模式：{ mode: 'auto' | 'semi' }。 */
+  /** Fire mode changed: { mode: 'auto' | 'semi' }. */
   WeaponFireMode: 'weapon:fireMode',
-  /** 发射了一发下挂榴弹：{ pos }。 */
+  /** Launched an underbarrel grenade: { pos }. */
   WeaponLaunch: 'weapon:launch',
-  /** EMP 放电：{ pos, spotters, lurchers }（打下、定住了几只）。 */
+  /** EMP blast: { pos, spotters, lurchers } (spotters downed, lurchers stunned). */
   EmpBlast: 'weapon:empBlast',
 
   // Enemies

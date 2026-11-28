@@ -14,7 +14,7 @@ struct V { @builtin(position) clip: vec4f, @location(0) ndc: vec2f };
   return o;
 }
 fn cubeFaceDir(face: u32, ndc: vec2f) -> vec3f {
-  // 纹理坐标 (u, v) 向下为 +v；ndc.y 向上
+  // Texture coords: +v downward; ndc.y upward
   let u = ndc.x;
   let v = -ndc.y;
   switch face {
@@ -56,7 +56,7 @@ fn hammersley(i: u32, n: u32) -> vec2f {
     let L = 2.0 * dot(N, H) * H - N;
     let nl = dot(N, L);
     if (nl > 0.0) {
-      // 按 pdf 选源 mip，少采样也不出亮点
+      // Pick source mip by pdf — avoids fireflies with few samples
       let d = (a * a - 1.0) * cosT * cosT + 1.0;
       let D = a * a / (PI * d * d);
       let pdf = D * 0.25;

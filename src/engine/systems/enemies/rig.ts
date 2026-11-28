@@ -1,12 +1,12 @@
 /**
- * 敌人模型的骨骼（敌人 AI 9d-4a）：搭骨骼、把零件烤到骨骼上、按材质槽合并成一个带蒙皮的几何体；attachRig 把它变成
- * SkinnedMesh 和一套 Bone，交给动画去转。
+ * Bones of the enemy model (enemies AI 9d-4a): build bones, bake parts on bones, merge them into a moist geometry by chute; attachRig transforms them into
+ * SkinnedMesh and a set of Bone, hand it to the animation.
  *
- * rig.test.ts 用两个模型几何体的哈希锁住它：
- * - 每个零件只蒙一根骨骼（权重 1），建的时候就搬到那根骨骼的世界位置；
- * - 顶点色 = 零件的颜色 × (SHADE_BASE + SHADE_LIFT × (法线 y × 0.5 + 0.5))：朝上的面亮，不靠贴图也有层次；
- * - 零件只留 position / normal / uv（没有 uv 补零），然后依次加 color、skinIndex（Uint16）、skinWeight；
- * - 同一个材质槽的零件先合成一块不带索引的几何体，再把各槽合成一个几何体、每槽一组（groups）。
+ * Rig.test.ts lock it with two models of geometry:
+ * - Each of the parts is covered with only one bone (weight 1) and, when built, moved to the world position of that bone;
+ * - Implications = colour of Decreased Parts × (SHADE BASE + SHADE LIFT × (Full Line y × 0.5 + 0.5): Upward face, with layers not attached;
+ * - Only post / normal / uv (no uv plus zero) and then add color, skinIndex (Unt16), skinWeight;
+ * - The parts of the same material trough are combined first with a geometry without indexing and then the troughs are combined into a geometry group of cells (groups).
  */
 import type { Material } from 'three';
 import { mergeGeometries } from '../../core/prelude';
@@ -27,7 +27,7 @@ const SHADE_BASE = 0.74;
 const SHADE_LIFT = 0.26;
 const KEEP = new Set(['position', 'normal', 'uv']);
 
-/** 把一个零件烤好：只留要的属性、搬到骨骼的世界位置、写顶点色和蒙皮。geo 被就地改写。 */
+/** Boil a piece: leave accepts, move to the world position of the bones, write the dots and skins. Geo was rewritten 241 hours ago.*/
 const bake = (geo: BufferGeometry, bone: RigBone, tint: readonly number[], shade: boolean) => {
   if (!geo.attributes['normal']) geo.computeVertexNormals();
   for (const name of Object.keys(geo.attributes)) if (!KEEP.has(name)) geo.deleteAttribute(name);
@@ -52,7 +52,7 @@ const bake = (geo: BufferGeometry, bone: RigBone, tint: readonly number[], shade
   geo.setAttribute('skinWeight', new BufferAttribute(skinWeight, 4));
 };
 
-/** 一个材质槽的零件合成一块不带索引的几何体。有的带索引、有的不带时，先都去掉索引才合得了。 */
+/** The parts of a material cell synthesize a geometry without an index. Some are indexed, others are not.*/
 const mergeSlot = (parts: readonly BufferGeometry[]): BufferGeometry => {
   const anyLoose = parts.some((p) => !p.index),
     ready = anyLoose ? parts.map((p) => (p.index ? p.toNonIndexed() : p)) : parts,
@@ -61,11 +61,11 @@ const mergeSlot = (parts: readonly BufferGeometry[]): BufferGeometry => {
   return merged.index ? merged.toNonIndexed() : merged;
 };
 
-/** 搭骨骼、挂零件、合并。 */
+/** Skeletal, Subsidies, Consolidation.*/
 export class RigBuilder {
   readonly bones: RigBone[] = [];
   private readonly named = new Map<string, RigBone>();
-  /** 材质槽：Map 保持第一次用到的先后。 */
+  /** Materials slot: Map maintains the order of first use.*/
   private readonly slots = new Map<string, BufferGeometry[]>();
 
   private find(name: string): RigBone {
@@ -74,7 +74,7 @@ export class RigBuilder {
     return bone;
   }
 
-  /** 加一根骨骼：parent 为空是根骨骼；(x, y, z) 是相对父骨骼的偏移。 */
+  /** Add a bone: Parent is empty is a root bone; (x, y, z) is a Percentage of the father's bones.*/
   bone(name: string, parent: string, x = 0, y = 0, z = 0): RigBone {
     const base = parent ? this.find(parent).world : ([0, 0, 0] as const),
       bone: RigBone = {
@@ -89,7 +89,7 @@ export class RigBuilder {
     return bone;
   }
 
-  /** 把零件挂到骨骼上，放进材质槽 slot。tint 是零件的颜色，shade 为假时不按朝向调亮暗。几何体会被改写。 */
+  /** Hang the parts on the bones and put them in the slot. Tint is the colour of the parts, shadow is the light of the dim when you do not press. Geometrics will be rewritten.*/
   add(
     slot: string,
     bone: string,
@@ -104,7 +104,7 @@ export class RigBuilder {
     return this;
   }
 
-  /** 合并成一个几何体，每个材质槽一组。only 给出要哪几个槽、按什么次序；不给就是全部（按第一次用到的先后）。 */
+  /** Combine into a geometry, a set of cells for each material. Only give which slots and in what order; not or all (in the first order).*/
   build(only?: readonly string[] | null): RigBuild {
     const slots = (only ?? [...this.slots.keys()]).filter((s) => this.slots.get(s)?.length),
       geometry =
@@ -123,7 +123,7 @@ export class RigBuilder {
   }
 }
 
-/** attachRig 的选项：投不投影、收不收影，包围球（剔除用，按模型最大的动作范围给）；extra 是另一套共用骨骼的网格（探照锥）。 */
+/** Options for attachRig: no projection, no projection, around the ball (excluded, Traded to the maximum action range of the model); extratra is another set of cosmobilized grids (scan cones).*/
 export interface AttachOptions {
   castShadow?: boolean;
   receiveShadow?: boolean;
@@ -150,7 +150,7 @@ const meshOf = (def: RigBuild, materials: Record<string, Material>) =>
     }),
   );
 
-/** 写死包围球和包围盒：骨骼会动，按几何体算出来的在动起来时会被剔掉。 */
+/** Write about the ball and the box: the bones move, and geometrically they are removed when they move.*/
 const holdBounds = (mesh: SkinnedMesh, center: Vector3, radius: number) => {
   mesh.boundingSphere = new Sphere(center.clone(), radius);
   mesh.boundingBox = new Box3().setFromCenterAndSize(
@@ -160,8 +160,8 @@ const holdBounds = (mesh: SkinnedMesh, center: Vector3, radius: number) => {
 };
 
 /**
- * 把合并好的骨骼模型变成能动的网格：建 Bone 树，网格绑上骨架。extra（探照锥）共用同一套骨架，
- * 不投影也不收影，晚一点画，半透明的叠在上面。
+ * Turn the combined bone model into a dynamic grid: a Bone tree, a grid tied to the skeleton. This is Behavioural Life, which is the most important event in the world.
+ * No projection, no recording, later drawings, folded in half-transparently.
  */
 export const attachRig = (
   def: RigBuild,
@@ -197,7 +197,7 @@ export const attachRig = (
     more.renderOrder = 5;
     group.add(more);
   }
-  // 绑骨架要用骨骼的世界矩阵：先整组更新一次
+  // Bones are tied to the world matrix of bones: first, the whole group is updated.
   group.updateMatrixWorld(true);
   const skeleton = new Skeleton(bones);
   mesh.bind(skeleton);

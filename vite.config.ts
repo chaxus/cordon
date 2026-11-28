@@ -7,7 +7,7 @@ import { defineConfig, type Plugin } from 'vite';
 const CHUNK_SIZE_WARNING_LIMIT_KB = 2000;
 const DEV_PORT = 5174;
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
-/** 构建时输出 dist/sw.js：把入口及其静态依赖（含引擎主分包）、样式和字体写进预缓存清单（懒加载图标由 /assets/ 缓存优先按需缓存）。 */
+/** Emit dist/sw.js at build time: precache entry static import closure (including main engine chunk), styles, and fonts (lazy icons cached on demand via /assets/ cache-first). */
 const serviceWorker = (): Plugin => ({
   name: 'cordon-service-worker',
   apply: 'build',
@@ -46,7 +46,7 @@ const serviceWorker = (): Plugin => ({
   },
 });
 
-/** 包所在目录：模块路径里最后一个 node_modules 之后的包名（带 @scope 的取两段）。 */
+/** Package directory: package name after the last node_modules in the module path (two segments for @scope). */
 const packageDirOf = (id: string): string | null => {
   const at = id.lastIndexOf('/node_modules/');
   if (at < 0) {
@@ -58,8 +58,9 @@ const packageDirOf = (id: string): string | null => {
 };
 
 /**
- * 构建时输出 dist/licenses.txt：字体的 OFL（src/assets/fonts/OFL.txt），加上打进包里的 npm 包（JS 模块和入口样式表 @import 的包）的许可全文。
- * 清单从本次构建的模块里取，依赖增减时不用手动维护。
+ * Emit dist/licenses.txt at build time: font OFL (src/assets/fonts/OFL.txt) plus full licenses for npm packages
+ * bundled in (JS modules and packages @import'd from the entry stylesheet). The list comes from this build's
+ * modules, so dependency changes do not need a hand-maintained inventory.
  */
 const licenseNotices = (): Plugin => ({
   name: 'cordon-license-notices',
@@ -72,11 +73,11 @@ const licenseNotices = (): Plugin => ({
       }
       for (const [id, info] of Object.entries(item.modules)) {
         if (info.renderedLength === 0) {
-          // 被摇树摇掉了，没打进包
+          // Tree-shaken away; not in the bundle
           continue;
         }
         if (id.startsWith('\0')) {
-          // 插件生成的虚拟模块：Vite 自己的 preload 辅助代码算 Vite 的，其余（如 CommonJS 包装）不是文件
+          // Plugin virtual modules: Vite's own preload helpers count as Vite; others (e.g. CJS wrappers) are not files
           if (id.startsWith('\0vite/')) {
             dirs.add(fs.realpathSync(path.resolve(rootDir, 'node_modules/vite')));
           }
@@ -88,7 +89,7 @@ const licenseNotices = (): Plugin => ({
         }
       }
     }
-    // 入口样式表以 ?inline 内联进 JS，它 @import 的包（ranui 的样式和字体）不在模块清单里
+    // Entry stylesheet is inlined via ?inline; packages it @imports (ranui styles/fonts) are not in the module list
     const css = fs.readFileSync(path.resolve(rootDir, 'src/styles.css'), 'utf8');
     for (const [, spec] of css.matchAll(/@import\s+['"]([^'".][^'"]*)['"]/g)) {
       const name = spec?.startsWith('@')

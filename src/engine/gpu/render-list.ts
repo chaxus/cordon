@@ -1,7 +1,8 @@
 /**
- * 渲染数据接口：游戏每帧交给渲染器的全部内容，都是算好的数据。
- * 渲染器只读这里的类型，不读场景图、材质对象或 shim 类；场景图怎么变成 RenderList 由 render/extract.ts 负责。
- * 这条边界让渲染器可以搬进 Worker、换成别的实现（如 Rust + wgpu），游戏代码不用动。
+ * Render data API: everything the game hands the renderer each frame, already computed.
+ * The renderer only reads these types — not scene graphs, material objects, or shim classes; render/extract.ts
+ * turns the scene graph into a RenderList. This boundary lets the renderer move to a Worker or another
+ * implementation (e.g. Rust + wgpu) without changing game code.
  */
 
 import type { CustomSpec } from './custom';
@@ -10,10 +11,10 @@ export type DrawVariant = 'static' | 'instanced' | 'skinned';
 export type DrawShading = 'pbr' | 'unlit' | 'telegraph' | 'custom';
 export type DrawBlend = 'opaque' | 'alpha' | 'additive';
 
-/** 旧版室内探针强度（render/post.ts envIntensityIndoors）：室内材质与室内的视图模型共用。 */
+/** Legacy indoor probe intensity (render/post.ts envIntensityIndoors): shared by interior materials and viewmodel indoors. */
 export const ENV_INTENSITY_INDOORS = 1.25;
 
-/** Surface.flags 的位，与 scene-shaders.ts 的 FLAG_* 一一对应。 */
+/** Surface.flags bits, matching FLAG_* in scene-shaders.ts one-to-one. */
 export const SURFACE_FLAGS = {
   vertexColors: 1,
   unlit: 2,
@@ -29,62 +30,63 @@ export const SURFACE_FLAGS = {
   rifle: 2048,
 } as const;
 
-/** 着色参数，按 scene-shaders.ts 的 Obj 结构写进每个绘制项的 uniform 槽位。 */
+/** Shading parameters packed into each draw item's uniform slot per scene-shaders.ts Obj layout. */
 export type Surface = {
-  /** 线性 RGB + 不透明度（预警锥已乘 uGain）。 */
+  /** Linear RGB + opacity (telegraph cones already multiplied by uGain). */
   color: readonly [number, number, number, number];
-  /** 自发光，已乘 emissiveIntensity。 */
+  /** Emissive, already multiplied by emissiveIntensity. */
   emissive: readonly [number, number, number];
   roughness: number;
   metalness: number;
   flags: number;
   alphaTest: number;
   aoIntensity: number;
-  /** 室内探针强度（userData.interior 材质用）。 */
+  /** Indoor probe intensity (userData.interior materials). */
   envIntensity: number;
-  /** rifle 细节的种类与雨量（没有时为 0）。 */
+  /** Rifle detail kind and rain amount (0 when absent). */
   rifleKind: number;
   rifleRain: number;
-  /** 贴图 UV 变换的前两行（3 + 3）与法线强度。 */
+  /** First two rows of map UV transform (3 + 3) and normal scale. */
   uv: readonly [number, number, number, number, number, number];
   normalScale: readonly [number, number];
-  /** 贴花补丁参数（16 个数，materials/index.ts 的 smoothstep uniform 与 defines）。 */
+  /** Decal patch params (16 floats, materials/index.ts smoothstep uniform and defines). */
   decal: readonly number[];
 };
 
 /**
- * 资源 id：几何体、贴图和"同一个东西"的身份（材质、物体）都用数字表示，由提取那一侧分配（render/resources.ts）。
- * 几何体和贴图的内容随 ResourceUpdates 送来，对象被回收时 id 出现在 released 里。
+ * Resource ids: geometry, textures, and identity of "the same thing" (material, object) as numbers,
+ * assigned on the extract side (render/resources.ts). Geometry and texture payloads arrive via ResourceUpdates;
+ * released ids appear in released when objects are recycled.
  */
 export type ResourceId = number;
 
-/** 采样器参数（three 的 wrapS / wrapT 常量与各向异性）。 */
+/** Sampler params (three wrapS / wrapT constants and anisotropy). */
 export type SamplerDesc = {
   wrapS?: number | undefined;
   wrapT?: number | undefined;
   anisotropy?: number | undefined;
 };
 
-/** 材质贴图；key 是缓存 bind group 用的身份（同一份材质同一个 key）。 */
+/** Material textures; key is bind-group cache identity (one key per distinct material). */
 export type SurfaceTextures = {
   key: ResourceId;
   map: ResourceId | null;
   normal: ResourceId | null;
-  /** 粗糙度 / 金属度 / AO 共用的一张。 */
+  /** Single texture for roughness / metalness / AO. */
   orm: ResourceId | null;
-  /** 第一张贴图的采样器（wrap、各向异性）；没有贴图时为 null。 */
+  /** Sampler for the first bound texture (wrap, anisotropy); null when no textures. */
   sampler: SamplerDesc | null;
 };
 
-/** 自定义着色器材质：规格、每帧的 uniform 来源与混合状态；key 是缓存 uniform 缓冲用的身份。 */
+/** Custom-shader material: spec, per-frame uniform source, blend; key caches the uniform buffer. */
 export type CustomDraw = {
   key: ResourceId;
   spec: CustomSpec;
-  /** 按 spec.uniforms 的布局打包好的 uniform（提取时从材质复制出来，不引用材质对象）。 */
+  /** Uniforms packed per spec.uniforms layout (copied from material at extract time, no material reference). */
   uniformData: Float32Array;
-  /** spec.textures 顺序的贴图；没有时为 null（渲染器给黑色）。 */
+  /** Textures in spec.textures order; null entries → renderer uses black. */
   textures: ReadonlyArray<ResourceId | null>;
-  /** 每张贴图自己的采样器（反射图、遮罩是 clamp）；没有贴图的槽位为 {}。 */
+  /** Per-texture sampler (reflection and mask use clamp); {} for slots with no texture. */
   samplers: ReadonlyArray<SamplerDesc>;
   blend: GPUBlendState | undefined;
 };
@@ -104,12 +106,12 @@ export type InstanceData = {
 };
 
 export type RenderDraw = {
-  /** 这个绘制项属于哪个物体（平面反射按它挑选物体）。 */
+  /** Owner object id (planar reflections pick objects by this). */
   owner: ResourceId;
   geometry: ResourceId;
-  /** InstancedBufferGeometry.instanceCount（自定义材质按它限制实例数）；普通几何体为 undefined。 */
+  /** InstancedBufferGeometry.instanceCount (custom materials cap instances by this); undefined for ordinary geometry. */
   geometryInstances: number | undefined;
-  /** 元素区间（有索引时是索引下标，否则是顶点下标）；count 可为 Infinity 表示到末尾。 */
+  /** Element range (index indices when indexed, else vertex indices); count may be Infinity for through end. */
   start: number;
   count: number;
   variant: DrawVariant;
@@ -120,21 +122,21 @@ export type RenderDraw = {
   depthBias: number;
   depthBiasSlope: number;
   castShadow: boolean;
-  /** 阴影 pass 按 map 的 alpha 与 alphaTest 丢弃片元。 */
+  /** Shadow pass discards fragments by map alpha and alphaTest. */
   shadowCutout: boolean;
-  /** 画在手臂 / 枪那一层。 */
+  /** Draw on arms / weapon layer. */
   viewmodel: boolean;
   renderOrder: number;
-  /** false 时不做视锥剔除。 */
+  /** When false, skip frustum culling. */
   frustumCulled: boolean;
-  /** 世界矩阵，列主序 16 个数。 */
+  /** World matrix, column-major 16 floats. */
   world: ArrayLike<number>;
   surface: Surface;
   textures: SurfaceTextures;
   custom: CustomDraw | null;
   skin: SkinData | null;
   instances: InstanceData | null;
-  /** 离散 LOD：距离超过 distance（米）时切换到低模几何（geometry 为 null 表示远距省略细节件）。 */
+  /** Discrete LOD: beyond distance (meters) switch to lod.geometry (null = omit detail far away). */
   lod?: { geometry: ResourceId | null; distance: number } | null;
 };
 
@@ -152,20 +154,20 @@ export type PointLightItem = {
 export type RenderList = {
   draws: RenderDraw[];
   lights: PointLightItem[];
-  /** 认不出、没画的对象，按类型计数（调试用）。 */
+  /** Unrecognized / undrawn objects counted by type (debug). */
   skipped: Record<string, number>;
 };
 
-/** 几何体内容：按 geometry-cache.ts 的交错布局打包好的顶点、蒙皮属性、索引和非标准属性。 */
+/** Geometry payload: interleaved vertices, skin attrs, indices, extra attrs per geometry-cache.ts layout. */
 export type GeometryData = {
   id: ResourceId;
-  /** VERTEX_FLOATS 个 float 一个顶点。 */
+  /** VERTEX_FLOATS floats per vertex. */
   vertex: Float32Array;
-  /** SKIN_FLOATS 个 float 一个顶点；没有蒙皮属性时为 null。 */
+  /** SKIN_FLOATS floats per vertex; null without skinning attrs. */
   skin: Float32Array | null;
   index: Uint16Array | Uint32Array | null;
   hasNormal: boolean;
-  /** 局部包围球 (cx, cy, cz, r)。 */
+  /** Local bounding sphere (cx, cy, cz, r). */
   sphere: readonly [number, number, number, number];
   extra: ReadonlyArray<{
     name: string;
@@ -176,7 +178,7 @@ export type GeometryData = {
   }>;
 };
 
-/** 贴图内容：image 是可直接拷贝的外部图像（canvas、ImageBitmap、加载完的图片、ImageData）或 RGBA8 数据。 */
+/** Texture payload: image is copyable external (canvas, ImageBitmap, loaded image, ImageData) or RGBA8 data. */
 export type TextureData = {
   id: ResourceId;
   image:
@@ -190,14 +192,14 @@ export type TextureData = {
   mips: boolean;
 };
 
-/** 两帧之间资源的变化：新出现或内容更新的几何体与贴图，以及被回收的 id（渲染器释放对应的 GPU 资源）。 */
+/** Per-frame resource deltas: new/updated geometry and textures, plus released ids (renderer frees GPU resources). */
 export type ResourceUpdates = {
   geometries: GeometryData[];
   textures: TextureData[];
   released: ResourceId[];
 };
 
-/** 相机：列主序矩阵（world 为相机到世界，view 为它的逆）、GL 约定的投影矩阵（z ∈ [−1, 1]）与近远平面。 */
+/** Camera: column-major matrices (world = camera to world, view = inverse), GL projection (z ∈ [−1, 1]), near/far. */
 export type CameraData = {
   world: ArrayLike<number>;
   view: ArrayLike<number>;
@@ -206,5 +208,5 @@ export type CameraData = {
   far: number;
 };
 
-/** 一帧的输入：要画的东西与两台相机（视图模型沿用主相机的视图矩阵，只取它自己的投影）。 */
+/** Per-frame input: draws plus two cameras (viewmodel reuses main view matrix, uses its own projection). */
 export type FrameInput = { list: RenderList; main: CameraData; viewmodel: CameraData };
