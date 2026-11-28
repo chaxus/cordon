@@ -4,7 +4,7 @@
  */
 import type { GameContext } from '../context';
 import { GameEvents } from '../core/events';
-import { translate, type MessageKey } from '../../i18n';
+import { translate, translateFor, type MessageKey } from '../../i18n';
 import { createChatterGate, type ChatterKey } from './radio-gate';
 
 /** Seconds without relay progress before nudging to check the compass. */
@@ -30,7 +30,13 @@ const LINES: Record<ChatterKey, readonly MessageKey[]> = {
 type ChatterHost = {
   events: { on(event: string, fn: (payload?: unknown) => void): void };
   time?: { t: number };
-  hud?: { radio?: (text: string, secs?: number, opts?: { ifIdle?: boolean }) => boolean };
+  hud?: {
+    radio?: (
+      text: string,
+      secs?: number,
+      opts?: { ifIdle?: boolean; fallbackText?: string },
+    ) => boolean;
+  };
   player?: { health: number; maxHealth: number; alive: boolean };
   weapon?: { ammo?: number; reserve?: number };
 };
@@ -53,9 +59,17 @@ export const createRadioChatter = function createRadioChatter(raw: GameContext) 
     const t = now();
     if (!gate.canSay(key, t)) return;
     const keys = LINES[key];
-    const text = translate(keys[variant++ % keys.length] ?? keys[0] ?? 'ui.chat.idle');
+    const msg = keys[variant++ % keys.length] ?? keys[0] ?? 'ui.chat.idle';
+    const text = translate(msg);
     // Death line does not wait for idle radio
-    if (ctx.hud?.radio?.(text, secs, { ifIdle: key !== 'dead' })) gate.mark(key, t);
+    if (
+      ctx.hud?.radio?.(text, secs, {
+        ifIdle: key !== 'dead',
+        fallbackText: translateFor('en', msg),
+      })
+    ) {
+      gate.mark(key, t);
+    }
   };
 
   const resetRun = (): void => {

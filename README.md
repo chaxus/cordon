@@ -34,6 +34,7 @@ Uncompromising image quality at 120 FPS on the latest browsers:
 
 UI ships the same eight locales as [ran.chaxus.com](https://ran.chaxus.com/) (`en`, `zh-CN`, `ja`, `es`, `pt`, `ko`, `de`, `fa`).
 Preference is stored as `ran-locale` (and a `.chaxus.com` cookie) so it can sync with [chaxus.com](https://chaxus.com) and ran.
+Radio voice uses the browser SpeechSynthesis pack for the active locale; if that pack is missing, TTS falls back to English voice and English copy (subtitles stay localized).
 Catalogs live under `src/i18n/locales/`; see [`AGENTS.md`](AGENTS.md) for how to add a language.
 
 ## Play locally

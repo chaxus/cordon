@@ -178,6 +178,7 @@ interface AudioEvent {
   phase?: unknown;
   kind?: unknown;
   text?: unknown;
+  fallbackText?: unknown;
   surface?: unknown;
   pos?: unknown;
   point?: unknown;
@@ -1602,8 +1603,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   const RADIO_QUEUE_MAX = 2;
   let radioVoiceOn = true,
     radioPending = 0,
-    radioHeldWhilePaused: string[] = [];
-  const speakRadio = (text: string): void => {
+    radioHeldWhilePaused: { text: string; fallbackText?: string }[] = [];
+  const speakRadio = (text: string, fallbackText?: string): void => {
     if (radioPending >= RADIO_QUEUE_MAX) {
       return;
     }
@@ -1615,6 +1616,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       pitch: 0.82,
       rate: 1.08,
       volume: fxClamp(volume, 0, 1),
+      ...(fallbackText !== undefined ? { fallbackText } : {}),
       onEnd: (): void => {
         radioPending = Math.max(0, radioPending - 1);
         playOneShot('radio_squelch', { gain: 0.7 });
@@ -1628,15 +1630,19 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   };
   ln(GameEvents.RadioLine, (te: AudioEvent): void => {
     const text = typeof te.text === 'string' ? te.text : '';
+    const fallbackText = typeof te.fallbackText === 'string' ? te.fallbackText : undefined;
     if (!radioVoiceOn || !radioVoice.supported || !text) {
       return;
     }
     // When the pause is over, the HUD subtitles go down as they go.
     if (isPaused) {
-      radioHeldWhilePaused = [...radioHeldWhilePaused, text].slice(-RADIO_QUEUE_MAX);
+      radioHeldWhilePaused = [
+        ...radioHeldWhilePaused,
+        { text, ...(fallbackText !== undefined ? { fallbackText } : {}) },
+      ].slice(-RADIO_QUEUE_MAX);
       return;
     }
-    speakRadio(text);
+    speakRadio(text, fallbackText);
   });
   ln(GameEvents.GameState, (te: AudioEvent): void => {
     // The pause is just to stop; to die, to reopen, to return to the title, to drop everything.
@@ -2069,7 +2075,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       if (resumed && radioVoiceOn) {
         const held = radioHeldWhilePaused;
         radioHeldWhilePaused = [];
-        held.forEach(speakRadio);
+        for (const line of held) {
+          speakRadio(line.text, line.fallbackText);
+        }
       }
     },
     names: Object.keys(soundBank).filter((te): boolean => !soundBank[te]?.isIR),

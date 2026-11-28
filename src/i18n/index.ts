@@ -99,12 +99,32 @@ const freshRecord = (): MessageCatalog => {
     return instance;
   },
   getI18n = (): I18nCore<MessageCatalog> | null => useI18n<MessageCatalog>(),
+  interpolate = (template: string, params?: TranslateParams): string => {
+    if (params === undefined) {
+      return template;
+    }
+    return template.replace(/\{\{|\}\}|\{(\w+)\}/g, (match, name: string | undefined) => {
+      if (match === '{{') {
+        return '{';
+      }
+      if (match === '}}') {
+        return '}';
+      }
+      const value = name !== undefined ? params[name] : undefined;
+      return value != null ? String(value) : match;
+    });
+  },
   translate = (key: MessageKey, params?: TranslateParams): string => {
     const core = getI18n();
     if (core !== null) {
       return core.t(key, params);
     }
-    return en[key];
+    return interpolate(en[key], params);
+  },
+  /** Look up a key in a specific catalog (used for TTS English fallback). */
+  translateFor = (locale: AppLocale, key: MessageKey, params?: TranslateParams): string => {
+    const catalog = catalogs[locale] ?? en;
+    return interpolate(catalog[key] ?? en[key], params);
   },
   getLocale = (): AppLocale => {
     const loc = getI18n()?.getLocale() ?? readPersistedLocale() ?? 'en';
@@ -140,6 +160,7 @@ export {
   onLocaleChange,
   setLocale,
   translate,
+  translateFor,
 };
 export { createAppVoice } from './voice';
 export type { AppVoice, SpeakOptions } from './voice';
