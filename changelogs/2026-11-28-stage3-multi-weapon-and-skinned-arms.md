@@ -54,8 +54,8 @@ We also evaluated external glTF weapon/animation bundles versus procedural multi
 ## 5. Verification
 
 - `pnpm typecheck` (`tsc --noEmit`): **PASS** (0 errors).
-- `pnpm test` (Vitest): **85 / 85 test files passed (494 / 494 tests)**, including new suites `skinned-arm.test.ts` (2 tests), `catalog.test.ts` (2 tests verifying all 4 procedural weapon models clear `VIEW_NEAR = 0.01 m` at idle & ADS), `reload-stage.test.ts` (4 tests), updated `keybinds.test.ts` (5 tests), 8-locale `messages.test.ts` (5 tests), `guards.test.ts` (39 tests), and `spike-diag.test.ts` (5 tests).
-- `pnpm build` (`tsc --noEmit && vite build`): **PASS** (513 modules).
+- `pnpm test` (Vitest): **85 / 85 test files passed (492 / 492 tests)**, including new suites `skinned-arm.test.ts` (2 tests), `catalog.test.ts` (2 tests verifying all 4 procedural weapon models clear `VIEW_NEAR = 0.01 m` at idle & ADS), `reload-stage.test.ts` (4 tests), updated `keybinds.test.ts` (5 tests), 8-locale `messages.test.ts` (5 tests), `guards.test.ts` (39 tests), and `spike-diag.test.ts` (5 tests).
+- `pnpm build` (`tsc --noEmit && vite build`): **PASS** (515 modules, 5.94 s).
 - `oxfmt --check` on all Stage 3 touched files: **PASS** (note: `src/i18n/locale.ts` and `src/i18n/messages.test.ts` had pre-existing formatting drift from PR #4 and were intentionally left untouched in this feature PR).
 - Not verified in this headless VM: interactive live WebGPU browser visual verification of the 3 new weapon silhouettes, continuous skinned elbow deformation, and pump/slide timing.
 
