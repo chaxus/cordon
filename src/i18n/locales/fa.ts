@@ -3,8 +3,6 @@ import type { MessageKey } from './en';
 
 const catalog: Record<MessageKey, string> = {
   'chrome.lang': 'زبان',
-  'chrome.langEn': 'EN',
-  'chrome.langZh': '中文',
   'ui.a11y': 'دسترسی‌پذیری',
   'ui.accuracy': 'دقت',
   'ui.actionBack': 'حرکت به عقب',
