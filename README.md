@@ -30,6 +30,12 @@ Uncompromising image quality at 120 FPS on the latest browsers:
 | [`docs/design-notes.md`](docs/design-notes.md)               | Condensed engineering decisions worth keeping                      |
 | [`AGENTS.md`](AGENTS.md)                                     | Orientation for coding agents (and people)                         |
 
+## Languages
+
+UI ships the same eight locales as [ran.chaxus.com](https://ran.chaxus.com/) (`en`, `zh-CN`, `ja`, `es`, `pt`, `ko`, `de`, `fa`).
+Preference is stored as `ran-locale` (and a `.chaxus.com` cookie) so it can sync with [chaxus.com](https://chaxus.com) and ran.
+Catalogs live under `src/i18n/locales/`; see [`AGENTS.md`](AGENTS.md) for how to add a language.
+
 ## Play locally
 
 ```bash
@@ -46,7 +52,7 @@ pnpm dev
 | `pnpm bench`     | Alternating benches (`scripts/bench.mjs`; needs a running server) |
 | `pnpm deploy`    | Build and publish to Cloudflare Pages project `cordon`            |
 
-Debug: `?noaudio=1`, `?dynres=0`, `?q=<tier>`, `?cells=<m>`; `window.__stats()`, `window.__G`.
+Debug: `?noaudio=1`, `?dynres=0`, `?q=<tier>`, `?cells=<m>`, `?lang=<BCP-47>` (e.g. `zh-CN`); `window.__stats()`, `window.__G`.
 
 Production custom domain: **https://cordon.chaxus.com**.
 

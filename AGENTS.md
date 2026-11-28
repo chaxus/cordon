@@ -18,9 +18,21 @@ src/engine/
   core/         Events, RNG, shared utilities, quality tiers (prelude.ts)
   world/ props/ materials/ physics/ systems/   Levels, props, materials, physics, gameplay (fx, audio, HUD, weapons, enemies)
 src/shell/ src/i18n/   Launch shell (language switch, style injection) and multilingual copy
+  i18n/locale.ts       Shared locale registry + `ran-locale` persist (cookie on `.chaxus.com`)
+  i18n/locales/        Per-locale UI catalogs (en is the key source of truth)
 changelogs/     Process log, `YYYY-MM-DD-summary.md`
 docs/           Architecture assessment, performance roadmap, AAA gap, tech selection, design notes
 ```
+
+## Locales (sync with atlas / ran)
+
+Eight locales match [ran.chaxus.com](https://ran.chaxus.com/): `en`, `zh-CN`, `ja`, `es`, `pt`, `ko`, `de`, `fa`.
+Registry: `src/i18n/locale.ts`. Catalogs: `src/i18n/locales/<code>.ts` (English keys are authoritative; `pnpm test` checks key/placeholder parity).
+
+- **Storage key:** `ran-locale` (BCP-47 value). Legacy `cordon-locale` (`en`|`zh`) is migrated.
+- **Cross-site sync:** also write a cookie on `.chaxus.com` so [chaxus.com](https://chaxus.com) / [ran.chaxus.com](https://ran.chaxus.com) can read the same preference. Query `?lang=` wins when present.
+- **UI:** Settings → language `<select>` (native labels). Do not add a floating corner switch.
+- **Adding a locale:** one row in `locale.ts`, one file under `locales/`, wire it in `messages.ts` / `catalogs`. Keep 信达雅 tone; preserve `{placeholders}` and `<kbd>` markup.
 
 ## Rules
 

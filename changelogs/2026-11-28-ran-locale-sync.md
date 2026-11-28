@@ -19,6 +19,11 @@ localStorage alone is per-origin, so `cordon-locale` could never sync with atlas
 
 - `pnpm exec vitest run src/i18n/messages.test.ts src/engine/guards.test.ts`
 
+## Docs
+
+- `AGENTS.md` — Locales section (registry, cookie, how to add a language)
+- `README.md` — Languages blurb + `?lang=` debug note
+
 ## Leftovers
 
 - Ran docs site still resolves language from the URL path; it does not yet read the shared cookie on first paint (atlas/cordon do).
