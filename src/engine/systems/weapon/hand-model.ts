@@ -447,10 +447,11 @@ const mirrorX = (geo: BufferGeometry): BufferGeometry => {
   return geo;
 };
 
-/** Build a hand. The indexPoses gave another finger to pull the trigger straight/ pulled two. */
+/** Build a hand. Optional indexPoses emits open/curled trigger finger; includeSleeve=false detaches sleeve for 2-bone arm IK. */
 export function buildHand(
   spec: HandSpec,
   indexPoses?: readonly [FingerCurl, FingerCurl],
+  includeSleeve = true,
 ): HandModel {
   const fabric: BufferGeometry[] = [],
     armor: BufferGeometry[] = [];
@@ -536,8 +537,8 @@ export function buildHand(
       0.05,
     ),
   );
-  // Sleeves: Deep blue drums, threads of the wrist.
-  if (spec.sleeve > 0) {
+  // Sleeves: Deep blue drums, threads of the wrist (omitted when 2-bone arm IK drives detached sleeves).
+  if (includeSleeve && spec.sleeve > 0) {
     const f = new Vector3(...(spec.forearm ?? [0, 0, 1])).normalize(),
       side = new Vector3(0, 1, 0).cross(f).normalize(),
       back = side.clone().cross(f).normalize(),
@@ -586,6 +587,46 @@ export function buildHand(
     model.index?.forEach(mirrorX);
   }
   return model;
+}
+
+/** Local wrist cuff anchor where the 2-bone IK forearm joins the glove (right hand; left hand mirrors X). */
+export const WRIST_ANCHOR_RIGHT: readonly [number, number, number] = [-0.002, -0.002, 0.012];
+export const WRIST_ANCHOR_LEFT: readonly [number, number, number] = [0.002, -0.002, 0.012];
+
+/**
+ * Build a detached sleeve segment along local +Y from 0 (proximal joint) to `length` (distal joint)
+ * for the analytic 2-bone arm IK rig. `withCuff` adds the ribbed cuff near the wrist end (`y ≈ length`).
+ */
+export function buildArmSegment(
+  length: number,
+  radiusStart: number,
+  radiusEnd: number,
+  withCuff = false,
+): BufferGeometry {
+  const parts: BufferGeometry[] = [];
+  const prof: Vector2[] = [new Vector2(0.0001, -0.006)];
+  const steps = 12;
+  for (let k = 0; k <= steps; k += 1) {
+    const t = k / steps;
+    const r =
+      radiusStart +
+      (radiusEnd - radiusStart) * t +
+      0.002 * Math.sin(t * 21) * Math.sin(t * Math.PI);
+    prof.push(new Vector2(r, length * t));
+  }
+  prof.push(new Vector2(0.0001, length + 0.004));
+  parts.push(paint(new LatheGeometry(prof, 22), TINT.sleeve, 0.14));
+
+  if (withCuff) {
+    const knit: Vector2[] = [];
+    const cuffLen = 0.024;
+    const y0 = Math.max(0, length - cuffLen + 0.004);
+    for (let k = 0; k <= 12; k += 1) {
+      knit.push(new Vector2(radiusEnd + 0.0012 + 0.001 * (k % 2), y0 + (cuffLen * k) / 12));
+    }
+    parts.push(paint(new LatheGeometry(knit, 20), TINT.cuff, 0.1));
+  }
+  return merge(parts);
 }
 
 /**
@@ -649,6 +690,42 @@ export const SUPPORT_MAG_HAND: HandSpec = {
     [-0.24, -0.46, -0.85],
     [-0.06, -0.52, -0.85],
     [0.08, -0.54, -0.84],
+  ],
+  forearm: [0.87, 0.109, 0.481],
+  sleeve: 0.12,
+};
+
+/** Open palm-heel strike pose for slapping the magazine floorplate home (identical topology to SUPPORT_HAND). */
+export const SUPPORT_SLAP_HAND: HandSpec = {
+  side: 'left',
+  fingers: [
+    { base: 0.18, mid: 0.16, tip: 0.1, spread: 0.08 },
+    { base: 0.16, mid: 0.14, tip: 0.08, spread: 0.02 },
+    { base: 0.2, mid: 0.18, tip: 0.1, spread: -0.04 },
+    { base: 0.26, mid: 0.22, tip: 0.12, spread: -0.1 },
+  ],
+  thumb: [
+    [-0.58, -0.18, -0.79],
+    [-0.48, -0.12, -0.87],
+    [-0.36, -0.06, -0.93],
+  ],
+  forearm: [0.87, 0.109, 0.481],
+  sleeve: 0.12,
+};
+
+/** Index/middle hook pose for racking the left-side charging handle (identical topology to SUPPORT_HAND). */
+export const SUPPORT_RACK_HAND: HandSpec = {
+  side: 'left',
+  fingers: [
+    { base: 0.56, mid: 1.24, tip: 0.88, spread: 0.04 },
+    { base: 0.68, mid: 1.34, tip: 0.92, spread: -0.01 },
+    { base: 1.18, mid: 1.48, tip: 0.92, spread: -0.04 },
+    { base: 1.24, mid: 1.52, tip: 0.94, spread: -0.08 },
+  ],
+  thumb: [
+    [-0.42, -0.35, -0.84],
+    [-0.18, -0.42, -0.89],
+    [0.02, -0.38, -0.92],
   ],
   forearm: [0.87, 0.109, 0.481],
   sleeve: 0.12,

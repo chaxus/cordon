@@ -113,4 +113,49 @@ describe.each(both)('%s reload plan', (_name, plan) => {
       prev = v;
     }
   });
+
+  it('produces rifle counter-motion and directional camera cues across the reload', () => {
+    expect(plan.rifle.length).toBeGreaterThanOrEqual(10);
+    expect(plan.camCues.length).toBeGreaterThanOrEqual(4);
+    for (let i = 1; i < plan.camCues.length; i += 1) {
+      expect(plan.camCues[i]!.t).toBeGreaterThanOrEqual(plan.camCues[i - 1]!.t);
+      expect(plan.camCues[i]!.t).toBeLessThan(plan.T);
+    }
+    // Rifle should actively shift during mag-out / mag-in rather than sitting frozen.
+    const atMagOut = sampleKeys(plan.rifle, plan.cues.magout, []);
+    const atTap = sampleKeys(plan.rifle, plan.cues.tap, []);
+    expect(Math.hypot(...atMagOut)).toBeGreaterThan(0.05);
+    expect(Math.hypot(...atTap)).toBeGreaterThan(0.05);
+  });
+
+  it('blends left-hand pose weights cleanly from rest through mag/slap/(rack) and back to rest', () => {
+    expect(sampleKeys(plan.handPose, 0, [])).toEqual([0, 0, 0]);
+    expect(sampleKeys(plan.handPose, plan.T, [])).toEqual([0, 0, 0]);
+    const atTap = sampleKeys(plan.handPose, plan.cues.tap, []);
+    expect(atTap[1]!).toBeGreaterThan(0.8);
+    if (plan.rack) {
+      const midRack = sampleKeys(plan.handPose, (plan.rack.grab + plan.rack.pulled) * 0.5, []);
+      expect(midRack[2]!).toBeGreaterThan(0.8);
+    }
+  });
+});
+
+describe('reload easing profiles', () => {
+  it('supports snappy, outBack overshoot, and anticipation easing while hitting endpoints', () => {
+    const keys = [
+      { t: 0, v: [0], hold: true },
+      { t: 0.5, v: [1], ease: 'snappy' as const },
+      { t: 1.0, v: [0], ease: 'outBack' as const },
+      { t: 1.5, v: [1], ease: 'anticipation' as const },
+    ];
+    for (const k of keys) {
+      expect(sampleKeys(keys, k.t, [])[0]).toBeCloseTo(k.v[0]!, 9);
+    }
+    // Snappy accelerates early (> 0.5 at midpoint)
+    expect(sampleKeys(keys, 0.25, [])[0]!).toBeGreaterThan(0.75);
+    // outBack briefly overshoots past 0 (< 0) before settling
+    expect(sampleKeys(keys, 0.85, [])[0]!).toBeLessThan(0);
+    // anticipation dips slightly negative before moving toward +1
+    expect(sampleKeys(keys, 1.045, [])[0]!).toBeLessThan(0);
+  });
 });

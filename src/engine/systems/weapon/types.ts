@@ -65,6 +65,7 @@ export interface WeaponPlayer {
   yaw?: number;
   addRecoil?(pitch: number, yaw: number): void;
   addShake?(amount: number): void;
+  addCameraImpulse?(pitch: number, yaw: number, roll: number): void;
   damage(amount: number, pos: Vector3): void;
 }
 export interface WeaponInput {

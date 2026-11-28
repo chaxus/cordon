@@ -7,7 +7,7 @@ import {
   BufferGeometry,
 } from '../../three/binds';
 import { saturate } from '../../core/prelude';
-import { RIFLE } from './rifle-model';
+import { TR4_RIG_SPEC } from './rig-spec';
 
 const viewmodelTriangleCount = (geo: BufferGeometry): number => {
   const indexed = geo.index ? geo.index.count : geo.attributes['position']?.count;
@@ -22,19 +22,9 @@ const rifleDetail = function rifleDetail(material: MeshStandardMaterial, kind: n
 };
 const ViewmodelTmpVecB = Vector3,
   ViewmodelTmpQuat = Quaternion,
-  viewmodelIdlePose = {
-    // Farther from the eye so clipped stock / palm patches stay past near.
-    p: [0.118, -0.122, -0.3],
-    r: [0.034, 0.085, -0.03],
-  },
-  viewmodelSightPose = {
-    p: [0, -RIFLE.sightY, -0.2],
-    r: [0, 0, 0],
-  },
-  viewmodelAimPose = {
-    p: [-0.035, 0.004, 0.03],
-    r: [-0.04, 0.62, 0.26],
-  },
+  viewmodelIdlePose = TR4_RIG_SPEC.idle,
+  viewmodelSightPose = TR4_RIG_SPEC.ads,
+  viewmodelAimPose = TR4_RIG_SPEC.sprint,
   viewmodelSmootherstep = (t: number): number => (
     (t = saturate(t)),
     t * t * t * (t * (6 * t - 15) + 10)

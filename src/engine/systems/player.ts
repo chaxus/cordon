@@ -81,6 +81,9 @@ function createPlayer(raw: GameContext) {
     bobY = 0,
     strafeRoll = 0;
   const landSpring = { x: 0, v: 0 };
+  const camImpP = { x: 0, v: 0 };
+  const camImpY = { x: 0, v: 0 };
+  const camImpR = { x: 0, v: 0 };
   let recoilPitchTarget = 0,
     recoilYawTarget = 0,
     recoilPitch = 0,
@@ -146,6 +149,9 @@ function createPlayer(raw: GameContext) {
         bobX = bobY = 0;
         strafeRoll = 0;
         landSpring.x = landSpring.v = 0;
+        camImpP.x = camImpP.v = 0;
+        camImpY.x = camImpY.v = 0;
+        camImpR.x = camImpR.v = 0;
         recoilPitchTarget = recoilYawTarget = recoilPitch = recoilYaw = 0;
         recoilHoldTime = 0;
         shake = 0;
@@ -197,6 +203,16 @@ function createPlayer(raw: GameContext) {
           return;
         }
         shake = Math.min(1, shake + amount * scale);
+      },
+      /** Inject a subtle directional camera impulse (rad/s) for reloads, ADS settle, and weapon weight without altering aim direction. */
+      addCameraImpulse(pitch: number = 0, yaw: number = 0, roll: number = 0): void {
+        const scale = motionScale();
+        if (scale <= 0) {
+          return;
+        }
+        camImpP.v += clamp(pitch, -0.6, 0.6) * scale;
+        camImpY.v += clamp(yaw, -0.6, 0.6) * scale;
+        camImpR.v += clamp(roll, -0.8, 0.8) * scale;
       },
       setFov(fov: number): void {
         player.baseFov = clamp(fov || playerDims.fov, 55, 100);
@@ -546,6 +562,20 @@ function createPlayer(raw: GameContext) {
       recoilYaw = damp(recoilYaw, recoilYawTarget, inputMt.recoilApply, dt);
       shake = Math.max(0, shake - inputMt.shakeDecay * dt);
       shakeTime += dt;
+      // Second-order damped springs for directional reload/ADS camera impulses (k=200, c=21)
+      const subSteps = dt > 0.012 ? Math.ceil(dt / 0.008) : 1;
+      const subDt = dt / subSteps;
+      for (let s = 0; s < subSteps; s += 1) {
+        camImpP.v += (-200 * camImpP.x - 21 * camImpP.v) * subDt;
+        camImpP.x += camImpP.v * subDt;
+        camImpY.v += (-200 * camImpY.x - 21 * camImpY.v) * subDt;
+        camImpY.x += camImpY.v * subDt;
+        camImpR.v += (-180 * camImpR.x - 19 * camImpR.v) * subDt;
+        camImpR.x += camImpR.v * subDt;
+      }
+      camImpP.x = clamp(camImpP.x, -0.06, 0.06);
+      camImpY.x = clamp(camImpY.x, -0.06, 0.06);
+      camImpR.x = clamp(camImpR.x, -0.08, 0.08);
     }
     const sinYaw = Math.sin(player.yaw),
       cosYaw = Math.cos(player.yaw);
@@ -574,9 +604,9 @@ function createPlayer(raw: GameContext) {
         (Math.sin(shakeT * 29.7 + 0.7) + 0.5 * Math.sin(shakeT * 61.3 + 4));
     camera.position.copy(player.eye);
     camera.rotation.set(
-      pitch + shakePitch + deathPitch + landSpring.x * 0.12,
-      yaw + shakeYaw,
-      strafeRoll + shakeRoll + deathRoll + bobX * 0.35,
+      pitch + shakePitch + camImpP.x + deathPitch + landSpring.x * 0.12,
+      yaw + shakeYaw + camImpY.x,
+      strafeRoll + shakeRoll + camImpR.x + deathRoll + bobX * 0.35,
       'YXZ',
     );
     if (!ctx.params || !ctx.params.fov) {
