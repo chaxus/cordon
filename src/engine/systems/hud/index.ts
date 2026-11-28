@@ -1231,13 +1231,13 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn small" data-act="close-panel" data-i18n="ui.close">${translate('ui.close')}</r-button>
     </header>
     <div class="panel-b" data-pane="settings">
-      <div class="row"><label for="s-lang" data-i18n="ui.language">${translate('ui.language')}</label>
-        <select id="s-lang" data-act="locale" aria-labelledby="l-lang" aria-label="${translate('ui.language')}">
+      <div class="row"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
+        <div class="seg wrap" role="group" aria-labelledby="l-lang">
           ${LOCALES.map(
             (l) =>
-              `<option value="${l.code}" lang="${l.code}"${l.code === getLocale() ? ' selected' : ''}>${l.label}</option>`,
+              `<button type="button" data-act="locale" data-locale="${l.code}" lang="${l.code}" aria-pressed="${l.code === getLocale()}">${l.label}</button>`,
           ).join('')}
-        </select>
+        </div>
       </div>
       <div class="row"><label id="l-map" data-i18n="ui.map">${translate('ui.map')}</label>
         <div class="seg" role="group" aria-labelledby="l-map">
@@ -1468,9 +1468,8 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
   };
   const syncLocaleSeg = (): void => {
     const loc = getLocale();
-    const select = menu.querySelector<HTMLSelectElement>('select[data-act="locale"]');
-    if (select !== null && select.value !== loc) {
-      select.value = loc;
+    for (const button of menu.querySelectorAll<HTMLButtonElement>('button[data-act="locale"]')) {
+      button.setAttribute('aria-pressed', String(button.dataset['locale'] === loc));
     }
   };
   const refreshMenuCopy = (): void => {
@@ -1628,15 +1627,6 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       } catch {}
     }
   }
-  menu.addEventListener('change', (event: Event): void => {
-    const target = event.target;
-    if (!(target instanceof HTMLSelectElement) || target.dataset['act'] !== 'locale') {
-      return;
-    }
-    if (isAppLocale(target.value)) {
-      setLocale(target.value);
-    }
-  });
   menu.addEventListener('click', (event: MouseEvent): void => {
     const button = (() => {
       if (event.target instanceof Element) {
@@ -1648,6 +1638,14 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       return;
     }
     root.events.emit(GameEvents.UiClick, {});
+    if (button.dataset['act'] === 'locale') {
+      const code = button.dataset['locale'];
+      if (code !== undefined && isAppLocale(code) && code !== getLocale()) {
+        setLocale(code);
+        syncLocaleSeg();
+      }
+      return;
+    }
     if (button.dataset['q']) {
       menuSettings.quality = button.dataset['q'] || menuSettings.quality;
       syncSettingsFromDom('quality');
