@@ -22,10 +22,10 @@ import {
   sunConfig,
 } from '../core/prelude';
 import { GameEvents } from '../core/events';
-import { extractScene } from './extract';
+import { collectVisibleOwners, extractScene } from './extract';
 import { createResourceTable } from './resources';
 import { createLightPool } from './light-pool';
-import type { CameraData } from '../gpu/render-list';
+import type { CameraData, ResourceId } from '../gpu/render-list';
 import { resolveLevelDef } from '../world/levels';
 import { runVariations } from '../core/run-variations';
 import type { LevelLightingDef, Vec3Tuple } from '../world/levels/types';
@@ -307,6 +307,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   let prePassFailed = false;
   const resources = createResourceTable();
   const registered = new WeakMap<object, GPUTexture>();
+  const reflOwners = Array.from({ length: MAX_REFLECTIONS }, () => new Set<ResourceId>());
   const api: RenderApi = {
     kind: 'webgpu',
     lightPool,
@@ -380,9 +381,9 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         log.warn(`[render] reflection slot ${slot} out of range (0–${MAX_REFLECTIONS - 1})`);
         return;
       }
-      // 此刻可见、要进反射的物体（预处理已藏起反射面自身）
+      // 此刻可见、要进反射的物体（预处理已藏起反射面自身），轻量遍历不再做全量提取
       cam.updateMatrixWorld();
-      const owners = new Set(extractScene(children, resources).draws.map((d) => d.owner));
+      const owners = collectVisibleOwners(children, resources, reflOwners[slot]!);
       const tex = gpu.renderWorld(cameraData(cam), owners, target.width, target.height, slot);
       if (tex && registered.get(target.texture) !== tex) {
         gpu.textures.register(resources.id(target.texture), tex);

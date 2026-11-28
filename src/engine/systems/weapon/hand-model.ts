@@ -418,17 +418,27 @@ const mirrorX = (geo: BufferGeometry): BufferGeometry => {
     pos.setX(i, -pos.getX(i));
     nrm?.setX(i, -nrm.getX(i));
   }
-  // merge 出来的是非索引几何：每个三角形交换后两个顶点
-  for (const attr of [pos, nrm, col, uv]) {
-    if (!attr) {
-      continue;
+  const idx = geo.index;
+  if (idx) {
+    const arr = idx.array as Uint16Array | Uint32Array;
+    for (let t = 0; t + 2 < idx.count; t += 3) {
+      const a = arr[t + 1]!;
+      arr[t + 1] = arr[t + 2]!;
+      arr[t + 2] = a;
     }
-    for (let t = 0; t < attr.count; t += 3) {
-      for (let c = 0; c < attr.itemSize; c += 1) {
-        const a = attr.array[(t + 1) * attr.itemSize + c]!;
-        (attr.array as Float32Array)[(t + 1) * attr.itemSize + c] =
-          attr.array[(t + 2) * attr.itemSize + c]!;
-        (attr.array as Float32Array)[(t + 2) * attr.itemSize + c] = a;
+  } else {
+    // 非索引几何：每个三角形交换后两个顶点
+    for (const attr of [pos, nrm, col, uv]) {
+      if (!attr) {
+        continue;
+      }
+      for (let t = 0; t + 2 < attr.count; t += 3) {
+        for (let c = 0; c < attr.itemSize; c += 1) {
+          const a = attr.array[(t + 1) * attr.itemSize + c]!;
+          (attr.array as Float32Array)[(t + 1) * attr.itemSize + c] =
+            attr.array[(t + 2) * attr.itemSize + c]!;
+          (attr.array as Float32Array)[(t + 2) * attr.itemSize + c] = a;
+        }
       }
     }
   }

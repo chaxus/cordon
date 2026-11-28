@@ -125,22 +125,27 @@ describe('viewmodel near-plane needles', () => {
     // 每个三角形按顶点顺序算出的面法线要和存的顶点法线同向：绕向错了，单面材质会把它剔掉
     const outward = (geo: BufferGeometry): number => {
       const pos = geo.getAttribute('position')!,
-        nrm = geo.getAttribute('normal')!;
+        nrm = geo.getAttribute('normal')!,
+        idx = geo.index,
+        triVerts = idx ? idx.count : pos.count;
       let good = 0;
       const a = new Vector3(),
         b = new Vector3(),
         c = new Vector3(),
         n = new Vector3();
-      for (let t = 0; t < pos.count; t += 3) {
-        a.fromBufferAttribute(pos, t);
-        b.fromBufferAttribute(pos, t + 1).sub(a);
-        c.fromBufferAttribute(pos, t + 2).sub(a);
-        n.fromBufferAttribute(nrm, t)
-          .add(new Vector3().fromBufferAttribute(nrm, t + 1))
-          .add(new Vector3().fromBufferAttribute(nrm, t + 2));
+      for (let t = 0; t < triVerts; t += 3) {
+        const i0 = idx ? idx.getX(t) : t,
+          i1 = idx ? idx.getX(t + 1) : t + 1,
+          i2 = idx ? idx.getX(t + 2) : t + 2;
+        a.fromBufferAttribute(pos, i0);
+        b.fromBufferAttribute(pos, i1).sub(a);
+        c.fromBufferAttribute(pos, i2).sub(a);
+        n.fromBufferAttribute(nrm, i0)
+          .add(new Vector3().fromBufferAttribute(nrm, i1))
+          .add(new Vector3().fromBufferAttribute(nrm, i2));
         if (b.cross(c).dot(n) >= 0) good += 1;
       }
-      return good / (pos.count / 3);
+      return good / (triVerts / 3);
     };
     for (const hand of [buildHand(TRIGGER_HAND, TRIGGER_INDEX), buildHand(SUPPORT_HAND)]) {
       for (const geo of [hand.fabric, hand.armor, ...(hand.index ?? [])]) {

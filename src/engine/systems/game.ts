@@ -109,7 +109,7 @@ interface GameHud {
   setTimer?: (seconds: number | null) => void;
   setMarkers?: (markers: Marker[]) => void;
   show(on: boolean): void;
-  setObjective(text: string): void;
+  setObjective(text: string, silent?: boolean): void;
   message(text: string, seconds: number): void;
   setPrompt?: (text: string | null, progress?: number) => void;
   warn?: (text: string, seconds: number) => void;
@@ -1739,8 +1739,9 @@ function createGame(raw: GameContext) {
             run.intensity = 1;
             callOptional(ctx.audio, 'setIntensity', 1);
           }
+          const wasBoardTick = run.boardT > 0;
           run.boardT += dt;
-          hud.setObjective(objectiveText());
+          hud.setObjective(objectiveText(), wasBoardTick);
           if (run.boardT >= missionFlow().boardSeconds) {
             finishExtraction();
           }
@@ -1750,7 +1751,7 @@ function createGame(raw: GameContext) {
             run.boarding = false;
             hud.setObjective(objectiveText());
           } else {
-            hud.setObjective(objectiveText());
+            hud.setObjective(objectiveText(), true);
           }
         }
       } else if (inZone && !run.allCut && run.extractHint <= 0) {

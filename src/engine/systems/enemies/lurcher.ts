@@ -599,6 +599,7 @@ export function createLurcher(
     const hitPlayer = game.combat.enemyShot(lurcher.muzzle, scratchDir, {
       damage: lurcherStats.shotDamage,
       range: 200,
+      worldHit: hit,
     });
     const tracerLength = hitPlayer ? lurcher.muzzle.distanceTo(scratchTarget) : (hit?.dist ?? 90);
     scratchTracerEnd.copy(lurcher.muzzle).addScaledVector(scratchDir, tracerLength);

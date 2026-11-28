@@ -35,6 +35,8 @@ export const quayEnds = (
 };
 
 const RING = 6;
+const RING_COS = Array.from({ length: RING }, (_, k) => Math.cos((k / RING) * Math.PI * 2));
+const RING_SIN = Array.from({ length: RING }, (_, k) => Math.sin((k / RING) * Math.PI * 2));
 /** 船上最后一点到码头边沿那一段分几节、垂多少（按长度的比例，缆是带一点松的）。 */
 const SPAN = { steps: 12, sag: 0.035 };
 /** 每根缆的点数：船上的、垂下那一段中间的、码头边沿和系缆桩。 */
@@ -60,25 +62,38 @@ export const spanPoint = (line: MooringLine, t: number) => {
   return { p, dir };
 };
 
-/** 一根缆的中心线：船上的点 → 从最后一个点到码头边沿下垂的一段 → 码头边沿 → 系缆桩。 */
-const centreLine = (onBoat: Vector3[], edge: Vector3, bollard: Vector3): Vector3[] => {
-  const last = onBoat.at(-1)!,
-    len = last.distanceTo(edge),
-    pts = [...onBoat];
+const _up = new Vector3(0, 1, 0);
+const _alt = new Vector3(1, 0, 0);
+const _dir = new Vector3();
+const _side = new Vector3();
+const _lift = new Vector3();
+
+/** 把一根缆的中心线原地写入 pts（船上的点已在 pts[0..boatCount-1]）。 */
+const fillCentreLine = (
+  pts: Vector3[],
+  boatCount: number,
+  edge: P3,
+  bollard: P3,
+): void => {
+  const last = pts[boatCount - 1]!;
+  const ex = edge[0],
+    ey = edge[1],
+    ez = edge[2];
+  const len = Math.hypot(ex - last.x, ey - last.y, ez - last.z);
   for (let i = 1; i < SPAN.steps; i += 1) {
     const t = i / SPAN.steps;
-    pts.push(
-      last
-        .clone()
-        .lerp(edge, t)
-        .add(new Vector3(0, -SPAN.sag * len * 4 * t * (1 - t), 0)),
+    const dst = pts[boatCount - 1 + i]!;
+    dst.set(
+      last.x + (ex - last.x) * t,
+      last.y + (ey - last.y) * t - SPAN.sag * len * 4 * t * (1 - t),
+      last.z + (ez - last.z) * t,
     );
   }
-  pts.push(edge, bollard);
-  return pts;
+  pts[boatCount - 1 + SPAN.steps]!.set(ex, ey, ez);
+  pts[boatCount + SPAN.steps]!.set(bollard[0], bollard[1], bollard[2]);
 };
 
-/** 沿中心线扫圆管：每个点一圈 RING 个顶点，横截面垂直于相邻两点的方向。 */
+/** 沿中心线扫圆管：每个点一圈 RING 个顶点，横截面垂直于相邻两点的方向（零分配）。 */
 const writeTube = (
   pts: Vector3[],
   pos: Float32Array,
@@ -86,22 +101,21 @@ const writeTube = (
   at: number,
   radius: number,
 ) => {
-  const up = new Vector3(0, 1, 0),
-    alt = new Vector3(1, 0, 0),
-    side = new Vector3(),
-    lift = new Vector3();
-  pts.forEach((p, i) => {
-    const dir = pts[Math.min(i + 1, pts.length - 1)]!.clone()
-      .sub(pts[Math.max(i - 1, 0)]!)
-      .normalize();
-    side.crossVectors(dir, Math.abs(dir.y) > 0.95 ? alt : up).normalize();
-    lift.crossVectors(side, dir);
+  const lastIdx = pts.length - 1;
+  for (let i = 0; i <= lastIdx; i += 1) {
+    const p = pts[i]!;
+    const next = pts[i < lastIdx ? i + 1 : lastIdx]!;
+    const prev = pts[i > 0 ? i - 1 : 0]!;
+    _dir.subVectors(next, prev).normalize();
+    _side.crossVectors(_dir, Math.abs(_dir.y) > 0.95 ? _alt : _up).normalize();
+    _lift.crossVectors(_side, _dir);
     for (let k = 0; k < RING; k += 1) {
-      const a = (k / RING) * Math.PI * 2,
-        nx = side.x * Math.cos(a) + lift.x * Math.sin(a),
-        ny = side.y * Math.cos(a) + lift.y * Math.sin(a),
-        nz = side.z * Math.cos(a) + lift.z * Math.sin(a),
-        o = (at + i * RING + k) * 3;
+      const c = RING_COS[k]!;
+      const s = RING_SIN[k]!;
+      const nx = _side.x * c + _lift.x * s;
+      const ny = _side.y * c + _lift.y * s;
+      const nz = _side.z * c + _lift.z * s;
+      const o = (at + i * RING + k) * 3;
       pos[o] = p.x + nx * radius;
       pos[o + 1] = p.y + ny * radius;
       pos[o + 2] = p.z + nz * radius;
@@ -109,7 +123,7 @@ const writeTube = (
       nrm[o + 1] = ny;
       nrm[o + 2] = nz;
     }
-  });
+  }
 };
 
 /** 每根缆的三角形：相邻两圈之间连成四边形。 */
@@ -135,7 +149,8 @@ export const createMooring = (lines: readonly MooringLine[], mat: Material, radi
     nrm = new Float32Array(verts * 3),
     geo = new BufferGeometry(),
     posAttr = new BufferAttribute(pos, 3),
-    nrmAttr = new BufferAttribute(nrm, 3);
+    nrmAttr = new BufferAttribute(nrm, 3),
+    linePts = lines.map((line) => Array.from({ length: points(line) }, () => new Vector3()));
   geo.setAttribute('position', posAttr);
   geo.setAttribute('normal', nrmAttr);
   geo.setAttribute('uv', new BufferAttribute(new Float32Array(verts * 2), 2));
@@ -146,16 +161,17 @@ export const createMooring = (lines: readonly MooringLine[], mat: Material, radi
   const update = (hull: Object3D) => {
     // 父层（船的 root）这一帧刚挪过：连父层一起更新，船上的点才不落后一帧
     hull.updateWorldMatrix(true, false);
-    lines.forEach((line, l) => {
-      const onBoat = line.boat.map((p) => new Vector3(...p).applyMatrix4(hull.matrixWorld));
-      writeTube(
-        centreLine(onBoat, new Vector3(...line.edge), new Vector3(...line.bollard)),
-        pos,
-        nrm,
-        starts[l]! * RING,
-        radius,
-      );
-    });
+    for (let l = 0; l < lines.length; l += 1) {
+      const line = lines[l]!;
+      const pts = linePts[l]!;
+      const boat = line.boat;
+      for (let i = 0; i < boat.length; i += 1) {
+        const bp = boat[i]!;
+        pts[i]!.set(bp[0], bp[1], bp[2]).applyMatrix4(hull.matrixWorld);
+      }
+      fillCentreLine(pts, boat.length, line.edge, line.bollard);
+      writeTube(pts, pos, nrm, starts[l]! * RING, radius);
+    }
     posAttr.needsUpdate = true;
     nrmAttr.needsUpdate = true;
   };

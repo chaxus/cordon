@@ -140,6 +140,9 @@ export class ParticleStore {
   /** 推进 dt 秒。wind 是此刻的风（m/s），time 是总时间（旋涡跟着慢慢变）。 */
   step(dt: number, wind: { x: number; y: number; z: number }, time: number) {
     const f = this.f;
+    const ca = Math.sin(time * 0.31);
+    const cb = Math.cos(time * 0.23);
+    const cc = Math.sin(time * 0.17 + 1);
     for (let i = this.count - 1; i >= 0; i -= 1) {
       const was = f.age[i]!,
         life = f.life[i]!,
@@ -150,13 +153,20 @@ export class ParticleStore {
         continue;
       }
       f.age[i] = was > 0 ? age : Math.min(age, 0.5 * life);
-      this.move(i, dt, wind, time);
+      this.move(i, dt, wind, ca, cb, cc);
       if (!this.land(i)) this.kill(i);
     }
   }
 
   /** 受力、移动、转。 */
-  private move(i: number, dt: number, wind: { x: number; y: number; z: number }, time: number) {
+  private move(
+    i: number,
+    dt: number,
+    wind: { x: number; y: number; z: number },
+    ca: number,
+    cb: number,
+    cc: number,
+  ) {
     const f = this.f,
       drag = f.drag[i]!,
       decay = Math.exp(-drag * dt);
@@ -174,10 +184,18 @@ export class ParticleStore {
     }
     const sw = f.swirl[i]!;
     if (sw > 0) {
-      const c = curl(f.px[i]!, f.py[i]!, f.pz[i]!, time);
-      vx += c[0] * sw * dt;
-      vy += c[1] * sw * dt;
-      vz += c[2] * sw * dt;
+      // 旋涡：ABC 流（Arnold–Beltrami–Childress，无散度），零分配内联计算
+      const k = 1.1;
+      const sx = Math.sin(k * f.px[i]!);
+      const cx = Math.cos(k * f.px[i]!);
+      const sy = Math.sin(k * f.py[i]!);
+      const cy = Math.cos(k * f.py[i]!);
+      const sz = Math.sin(k * f.pz[i]!);
+      const cz = Math.cos(k * f.pz[i]!);
+      const swDt = sw * dt;
+      vx += (ca * sz + cc * cy) * swDt;
+      vy += (cb * sx + ca * cz) * swDt;
+      vz += (cc * sy + cb * cx) * swDt;
     }
     f.px[i] = f.px[i]! + vx * dt;
     f.py[i] = f.py[i]! + vy * dt;
@@ -220,34 +238,48 @@ export class ParticleStore {
   }
 }
 
-/**
- * 旋涡：ABC 流（Arnold–Beltrami–Childress，速度场本身无散度）在空间里的值，系数随时间慢慢转，
- * 空间上连续（挨着的粒子转得一样），大小约 ±1.5，乘粒子的 swirl 当加速度。
- */
-const curl = (x: number, y: number, z: number, t: number): readonly [number, number, number] => {
-  const k = 1.1,
-    a = Math.sin(t * 0.31),
-    b = Math.cos(t * 0.23),
-    c = Math.sin(t * 0.17 + 1);
-  return [
-    a * Math.sin(k * z) + c * Math.cos(k * y),
-    b * Math.sin(k * x) + a * Math.cos(k * z),
-    c * Math.sin(k * y) + b * Math.cos(k * x),
-  ];
-};
-
 /** 普朗克定律：波长 nm、温度 K 处的光谱辐亮度（相对值，没乘常数）。 */
 const planck = (nm: number, kelvin: number) => {
   const l = nm * 1e-9;
   return 1 / (l ** 5 * (Math.exp(1.4388e-2 / (l * kelvin)) - 1));
 };
+const L_R = 610e-9;
+const L_G = 550e-9;
+const L_B = 465e-9;
+const INV_L5_R = 1 / L_R ** 5;
+const INV_L5_G = 1 / L_G ** 5;
+const INV_L5_B = 1 / L_B ** 5;
+const C2_R = 1.4388e-2 / L_R;
+const C2_G = 1.4388e-2 / L_G;
+const C2_B = 1.4388e-2 / L_B;
+const PLANCK_REF_2000 = planck(610, 2_000);
+
+/** 零分配版本：把黑体色直接乘到 out[offset..offset+2] 上。 */
+export const mulEmberColorInto = (
+  kelvin: number,
+  refK: number,
+  out: Float32Array,
+  offset: number,
+): void => {
+  const invRef = 1 / (refK === 2_000 ? PLANCK_REF_2000 : planck(610, refK));
+  const invK = 1 / kelvin;
+  out[offset]! *= (INV_L5_R / (Math.exp(C2_R * invK) - 1)) * invRef;
+  out[offset + 1]! *= (INV_L5_G / (Math.exp(C2_G * invK) - 1)) * invRef;
+  out[offset + 2]! *= (INV_L5_B / (Math.exp(C2_B * invK) - 1)) * invRef;
+};
+
 /**
  * 黑体的颜色：红 610 nm、绿 550 nm、蓝 465 nm 三个波长上的光谱辐亮度，除以参考温度 refK 在红色上的值。
  * 颜色和亮度一起由温度定：2,000 K 是亮橙，冷到 900 K 时红光只剩 2,000 K 的百万分之一（看不见了）。
  */
 export const emberColor = (kelvin: number, refK: number): [number, number, number] => {
-  const ref = planck(610, refK);
-  return [planck(610, kelvin) / ref, planck(550, kelvin) / ref, planck(465, kelvin) / ref];
+  const invRef = 1 / (refK === 2_000 ? PLANCK_REF_2000 : planck(610, refK));
+  const invK = 1 / kelvin;
+  return [
+    (INV_L5_R / (Math.exp(C2_R * invK) - 1)) * invRef,
+    (INV_L5_G / (Math.exp(C2_G * invK) - 1)) * invRef,
+    (INV_L5_B / (Math.exp(C2_B * invK) - 1)) * invRef,
+  ];
 };
 /** 黑体色（按最亮的通道归一）转成 0xRRGGBB（点光源的颜色）。 */
 export const kelvinHex = (kelvin: number) => {

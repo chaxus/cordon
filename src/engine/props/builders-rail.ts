@@ -5,7 +5,7 @@
 import type { GameContext } from '../context';
 import { type BufferGeometry, Group, Mesh, Vector3 } from '../three/binds';
 import { registerPropPhysics } from '../physics';
-import { merge } from '../systems/weapon/model-kit';
+import { merge } from '../core/geometry-merge';
 import { PROP_PI } from './constants';
 import {
   attachLod1,

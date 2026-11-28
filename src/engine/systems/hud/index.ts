@@ -417,10 +417,16 @@ function createHud(raw: GameContext) {
         }
       }
     },
-    setObjective(text: string): void {
+    setObjective(text: string, silent = false): void {
       text = text || '';
       if (text !== objective) {
         objective = text;
+        if (silent && text && objectivePanel.classList.contains('has')) {
+          objectiveShown = text.length;
+          objectiveTyped = text.length;
+          readDefined(objectiveText).textContent = text;
+          return;
+        }
         objectiveShown = 0;
         objectiveTyped = 0;
         readDefined(objectiveText).textContent = '';

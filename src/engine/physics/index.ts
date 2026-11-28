@@ -48,8 +48,7 @@ function createPhysics(raw: GameContext) {
   const boxes: PhysBox[] = [];
   let navDirty = true,
     navBlocked = new Uint8Array(navCols * navRows);
-  const losDir = new Vector3(),
-    physics = {
+  const physics = {
       boxes: boxes,
       terrain,
       bounds: {
@@ -239,13 +238,94 @@ function createPhysics(raw: GameContext) {
         );
       },
       lineOfSight(fromIn: VecIn, toIn: VecIn): boolean {
-        const from = asVector3(fromIn);
-        const to = asVector3(toIn);
-        losDir.subVectors(to, from);
-        const dist = losDir.length();
-        return dist < 1e-4
-          ? true
-          : (losDir.multiplyScalar(1 / dist), !physics.raycast(from, losDir, dist - 0.05));
+        const ox = 'x' in fromIn ? fromIn.x : (fromIn[0] ?? 0);
+        const oy = 'x' in fromIn ? fromIn.y : (fromIn[1] ?? 0);
+        const oz = 'x' in fromIn ? fromIn.z : (fromIn[2] ?? 0);
+        const tx = 'x' in toIn ? toIn.x : (toIn[0] ?? 0);
+        const ty = 'x' in toIn ? toIn.y : (toIn[1] ?? 0);
+        const tz = 'x' in toIn ? toIn.z : (toIn[2] ?? 0);
+        const rx = tx - ox;
+        const ry = ty - oy;
+        const rz = tz - oz;
+        const dist = Math.hypot(rx, ry, rz);
+        if (dist < 1e-4) return true;
+        const maxDist = dist - 0.05;
+        if (maxDist <= 0) return true;
+        const invLen = 1 / dist;
+        const dx = rx * invLen;
+        const dy = ry * invLen;
+        const dz = rz * invLen;
+        if (dy < -1e-6) {
+          const tGround = (terrain.groundY - oy) / dy;
+          if (tGround > 0 && tGround < maxDist) {
+            if (ox + dx * tGround <= terrain.quayX) return false;
+            const tSea = (terrain.seaY - oy) / dy;
+            if (tSea > 0 && tSea < maxDist) return false;
+          }
+        }
+        const invDx = dx === 0 ? Infinity : 1 / dx;
+        const invDy = dy === 0 ? Infinity : 1 / dy;
+        const invDz = dz === 0 ? Infinity : 1 / dz;
+        for (let i = 0; i < boxes.length; i += 1) {
+          const box = boxes[i];
+          if (!box || box.playerOnly) continue;
+          let tEnter = 0;
+          let tExit = maxDist;
+          let entered = false;
+          if (dx !== 0) {
+            let tNear = (box.min.x - ox) * invDx;
+            let tFar = (box.max.x - ox) * invDx;
+            if (tNear > tFar) {
+              const s = tNear;
+              tNear = tFar;
+              tFar = s;
+            }
+            if (tNear > tEnter) {
+              tEnter = tNear;
+              entered = true;
+            }
+            if (tFar < tExit) tExit = tFar;
+            if (tEnter > tExit) continue;
+          } else if (ox < box.min.x || ox > box.max.x) {
+            continue;
+          }
+          if (dy !== 0) {
+            let tNear = (box.min.y - oy) * invDy;
+            let tFar = (box.max.y - oy) * invDy;
+            if (tNear > tFar) {
+              const s = tNear;
+              tNear = tFar;
+              tFar = s;
+            }
+            if (tNear > tEnter) {
+              tEnter = tNear;
+              entered = true;
+            }
+            if (tFar < tExit) tExit = tFar;
+            if (tEnter > tExit) continue;
+          } else if (oy < box.min.y || oy > box.max.y) {
+            continue;
+          }
+          if (dz !== 0) {
+            let tNear = (box.min.z - oz) * invDz;
+            let tFar = (box.max.z - oz) * invDz;
+            if (tNear > tFar) {
+              const s = tNear;
+              tNear = tFar;
+              tFar = s;
+            }
+            if (tNear > tEnter) {
+              tEnter = tNear;
+              entered = true;
+            }
+            if (tFar < tExit) tExit = tFar;
+            if (tEnter > tExit) continue;
+          } else if (oz < box.min.z || oz > box.max.z) {
+            continue;
+          }
+          if (entered) return false;
+        }
+        return true;
       },
       groundHeight(x: number, z: number, maxY: number = 50): number {
         let topY = x <= terrain.quayX ? terrain.groundY : terrain.seaY;

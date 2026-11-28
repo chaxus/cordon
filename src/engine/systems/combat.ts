@@ -213,9 +213,13 @@ const createCombat = function createCombat(raw: GameContext) {
       enemyShot(
         origin: Vector3,
         dir: Vector3,
-        { damage = 6, range = 200 }: { damage?: number; range?: number } = {},
+        {
+          damage = 6,
+          range = 200,
+          worldHit: preHit,
+        }: { damage?: number; range?: number; worldHit?: RayHit | null } = {},
       ): boolean {
-        const worldHit = ctx.physics.raycast(origin, dir, range),
+        const worldHit = preHit !== undefined ? preHit : ctx.physics.raycast(origin, dir, range),
           maxDistance = worldHit ? worldHit.dist : range,
           player = ctx.player;
         if (player && player.alive) {

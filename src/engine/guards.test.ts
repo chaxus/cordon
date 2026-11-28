@@ -451,6 +451,14 @@ describe('input polarity / viewmodel guards', () => {
     expect(violations).toEqual([]);
   });
 
+  it('props/ never imports from systems/', () => {
+    const violations = sourceEntries
+      .filter(([path]) => path.startsWith('./props/'))
+      .filter(([, src]) => /from\s+['"](?:\.\.\/)+systems(?:\/|['"])/.test(src))
+      .map(([path]) => path);
+    expect(violations).toEqual([]);
+  });
+
   it('bench GPU probe reads adapterInfo from render.stats() (not WebGL getContext)', () => {
     const boot = read('./boot.ts');
     const gpuRenderer = read('./gpu/renderer.ts');
