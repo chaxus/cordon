@@ -25,8 +25,13 @@ const GLOW = 10;
  * Lens mesh: convex window polygon, fan-triangulated from center; uv normalized to window bounds (0..1, v up).
  * Outline scaled 1.005× to cover the housing edge without gaps.
  */
-export function buildReflexLens(rain: { value: number }): Mesh {
-  const pts = RIFLE.window.map(([x, y]) => [x * 1.005, RIFLE.sightY + (y - RIFLE.sightY) * 1.005]);
+export function buildReflexLens(
+  rain: { value: number },
+  windowPts: readonly (readonly [number, number])[] = RIFLE.window,
+  sightY: number = RIFLE.sightY,
+  lensZ: number = -LENS_U,
+): Mesh {
+  const pts = windowPts.map(([x, y]) => [x * 1.005, sightY + (y - sightY) * 1.005]);
   const xs = pts.map(([x]) => x!),
     ys = pts.map(([, y]) => y!),
     minX = Math.min(...xs),
@@ -35,7 +40,7 @@ export function buildReflexLens(rain: { value: number }): Mesh {
     maxY = Math.max(...ys),
     cx = xs.reduce((a, b) => a + b, 0) / xs.length,
     cy = ys.reduce((a, b) => a + b, 0) / ys.length,
-    z = -LENS_U;
+    z = lensZ;
   const pos: number[] = [],
     uv: number[] = [],
     nrm: number[] = [];
