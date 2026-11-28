@@ -66,6 +66,12 @@ DPR 2（1440×900 视口）：
   - 修复 `scene-draw.ts` 中 `setSampleCount(1)` 帧尾重置误清 4× MSAA `worldBundle` 的 bug，让 `GPURenderBundle` 真正跨帧命中；
   - `render/extract.ts` 热路径零分配优化（复用每材质 `Surface` / `textures` / `customData`、`writeUvTransformRows` 原地写、复用遍历集合）；
   - 实测（DPR 1、`?dynres=0`、3 轮交替中位数）：`yard` / `shedW` / `shedE` / `quay` GPU p50 再降 1.2–1.9 ms 至 **6.0–7.5 ms**（p95 降 3.0–3.6 ms 至 **8.0–8.4 ms**）。
+- **已完成（2026-11-28，changelogs/2026-11-28-audit-and-optimizations.md）**：
+  - `scene-draw.ts` 改为先给静态不透明世界项连续分配 `slot`（避免动态特效/敌人增减导致静态项 `slot` 右移误清 `worldBundle`）、按帧缓存 `computeStaticShadowSig`、`writeNormalMatrix` 单位矩阵快路径；
+  - 平面反射预处理改用轻量 `collectVisibleOwners()`（替代额外 1–2 次完整 `extractScene()`）；
+  - `core/geometry-merge.ts` + `props/kit.ts` + `core/prelude.ts` 保留索引几何（取消 `.toNonIndexed()` 3–6× 顶点膨胀），静态合并区块与远景设置 `matrixAutoUpdate = false`，港口/河岸远景按方位/象限分批以支持视锥剔除；
+  - 粒子模拟/渲染、刚体残骸（脏标记跳过静止重传）、系船缆、`Skeleton.update()`、`physics.lineOfSight`（首次命中早退零分配）、敌人开火去重射线、HUD 登船倒计时无 reflow 更新；
+  - （注：以上在无硬件 GPU 的云端 Linux VM 完成验证，真机 `pnpm bench` 帧率数字待实机补测）。
 - **待做**：
   - 游戏模拟搬进 **Worker**；渲染用 **OffscreenCanvas** 放到另一个 Worker，主线程只处理输入。
 
@@ -80,10 +86,16 @@ DPR 2（1440×900 视口）：
 - **已完成（docs/design-notes.md）**：阴影静态投影体缓存（`staticShadowMap` + `copyTextureToTexture` + `depthLoadOp: 'load'` 仅叠加动态投影体，按 LVP 与静态变换哈希自动失效）。DPR 1 / `?dynres=0` / 3 轮交替中位数：5 机位 GPU p50 降 1.6–4.5 ms（−12%–32%），`yard` / `quay` 命令数再降约 70%。
 - **已完成（docs/design-notes.md）**：PBR 片元着色器零损热路径优化（uniform 门控 `sunShadow` 跳过 viewmodel / unlit / 不接阴影物体、单路 `envSample`、复用 `normalTex` 采样长度、预计算 Vogel 盘常量表、点光距离/背面 early-out、单次 `dfgApprox` 复用）。DPR 1 / MSAA 4× / `?dynres=0` 下全部 5 机位 GPU p50 进入 **6.7–7.4 ms**（达到 120 FPS 的 8.3 ms 预算，`stacks` 从 10.9 → 7.0 ms，−36%）。
 - **已完成（docs/design-notes.md）**：不透明几何改用包围球中心（修复 24 m 合并区块平移为 0 的距离计算）并按 16 m 粗深度桶近→远排序（Early-Z，兼顾 `worldBundle` 稳定命中）。`stacks` GPU p50 10.5 → **9.6 ms**（−8.6%）、p95 14.2 → **11.9 ms**（−16.2%）。
+- **已完成（changelogs/2026-11-28-audit-and-optimizations.md）**：
+  - 天空穹顶移到不透明几何之后、半透明之前并以 `depthCompare: 'less-equal'` 吃满 Early-Z；地平线以下跳过云层采样；
+  - 阴影过滤改用硬件 2×2 双线性 `textureSampleCompareLevel`（近级 12 tap / 远级 8 tap Vogel）；`sunShadowEval()` 移至 alpha `discard` 之后并按背光门控；三平面采样按轴权重 > 0.005 跳过；
+  - 局部曝光 `localLum` 从 9×9（81 tap，`rgba16float`）改为可分离 9+9（18 tap，`r16float`）；AO 靶降为 `rg8unorm`；体积光循环外提正交阴影矩阵并接入质量档 `volSteps`；`composite` 接入全部室内盒防室内湿地 SSR 渗漏并在开启平面反射时跳过重复全屏地面 SSR；`post.ts` 参数脏检测跳过冗余 `writeBuffer`，静止相机跳过 `motion`，关闭 bloom 时跳过 `up` / `streak`；
+  - 整帧阴影 + 双反射 + mip 生成 + 主世界 + 视图模型 + 后处理合并为 **1 次 `queue.submit()`**；无动态阴影且静态缓存命中时跳过 16 MB `copyTextureToTexture`；去掉 MSAA 颜色附件未用的 `TEXTURE_BINDING` 标志；质量档参数（`msaa` / `volSteps` / `motionBlur` / `bloom` / `planar`）完整接通 GPU（真机 `pnpm bench` 待补测）。
 
 ### 阶段 3：加载与"下次更快"（S–M）
 
 > **进展（这一阶段先到这里）**：Service Worker 预缓存加 `_headers`，第二次进入网络 0 KB、断网可玩；地面高度图和法线图缓存进 IndexedDB（`core/bake-cache.ts`）。第二次进入到 Ready 从 1.83 s 降到 1.07 s。进入游戏后的前 10 s 没有主线程长任务。
+> **补充（changelogs/2026-11-28-audit-and-optimizations.md）**：移除未使用的 Tailwind v4、裁剪非拉丁字体子集与变量字体合并（`.woff2` 24 → 8）、收紧 SW `PRECACHE` 为入口静态导入闭包（82 → 14 文件，入口 JS 94 → 62 kB）；启动期并行 `loadBakeCache()` 与渲染模块加载，修复多图切换误删缓存并在启动后清空内存副本；`baker` 三张贴图 mip 链合并为单次 `queue.submit()` 并缓存 mip bind group。
 > 剩下约 0.4 s 是道具生成：产出的是带材质、碰撞体、文字贴图的对象树，持久化要做整棵树的序列化和还原，改动大、收益有限，决定暂不做。室内探针（约 0.1 s，GPU）挪到游戏中执行反而会造成卡顿，也不做。见 docs/design-notes.md。
 
 - **Service Worker + PWA**：预缓存带哈希的静态资源（cache-first），离线可玩，可安装。

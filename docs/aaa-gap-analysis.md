@@ -2,8 +2,8 @@
 
 > 这篇比的是画面和技术。内容与玩法的差距见 [content-gap-and-roadmap.md](content-gap-and-roadmap.md)。
 
-Cordon 是雨夜集装箱港口的第一人称射击。现在有：PBR（GGX + 天空 IBL + 一个室内探针）、2 级 CSM + PCSS、湿地面平面反射、程序化烘焙 albedo / ORM、雨丝 / 溅水 / 粒子 / 海面 / 海鸥着色器、后处理（SSAO、体积光、bloom、AgX、颗粒、FXAA）、MSAA 4×、动态分辨率、视锥剔除。
-没有：GI、TAA / 超分、froxel 体积雾、SSR、GPU 驱动渲染、LOD、动画混合、空间音频。
+Cordon 是雨夜集装箱港口的第一人称射击。现在有：PBR（GGX + 天空 IBL + 室内探针）、2 级 CSM + PCSS（硬件 PCF）、湿地面与海面平面反射、屏幕空间接触阴影（SSCS）、静态区块级离散 LOD、程序化烘焙 albedo / ORM、雨丝 / 溅水 / 粒子 / 海面 / 海鸥着色器、后处理（SSAO、体积光、局部曝光、bloom、AgX、颗粒、FXAA）、MSAA 4×、动态分辨率、视锥剔除、基础 HRTF 空间音频。
+没有：GI、TAA / 超分、froxel 体积雾、非平面 Hi-Z SSR、GPU 驱动渲染（MDI Count）、动画混合、音频射线遮挡与混响区。
 
 ## 3A 现在怎么做（2023–2026）
 

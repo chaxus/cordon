@@ -14,9 +14,9 @@
 
 硬规则（见 `AGENTS.md`）：
 
-- `gpu/` 不读场景对象，不导入 `world` / `props` / `systems`
+- `gpu/` 不读场景对象，不导入 `world` / `props` / `systems`（守卫测试锁定）
 - 自定义材质用 `material.userData.gpuSpec`，由 `render/extract.ts` 读取
-- `world/` 不导入 `systems/`（守卫测试锁定）
+- `world/`、`props/` 不导入 `systems/`（守卫测试锁定）
 - 无 WebGL 回退；运行时不依赖 three
 
 ## 已收敛的结构债
@@ -27,6 +27,7 @@
 - `GameContext.renderer` 为结构类型 `CanvasRenderer`；`readDefined` 在 `core/prelude`
 - `materials/` 2D 工具在 `materials/stencil.ts`，不依赖 `render/showcase`
 - world ↔ systems 环依赖已断（`run-variations` 在 `core/`）
+- `gpu/ → world/` 与 `props/ → systems/` 反向依赖已断（`seabird-spec`、`geometry-merge` 下沉到 `core/`），`systems/input` 与 `systems/audio` 解耦
 
 ## 仍值得拆的大文件
 
