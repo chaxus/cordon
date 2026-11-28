@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // 第二次进入走缓存：资源由 Service Worker 提供，程序化结果从烘焙缓存取。
-// 见 docs/design-notes.md（工程结论） 与 2026-11-23-bake-cache.md
+// 见 docs/design-notes.md（工程结论）
 test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] } });
 
 const ready = (page: Page) =>

@@ -1,4 +1,4 @@
-# 技术选型：TS + WebGPU，还是 Rust / wasm？（2026-11-23）
+# 技术选型：TS + WebGPU，还是 Rust / wasm？
 
 ## 先澄清：这两个不是二选一
 

@@ -1,4 +1,4 @@
-# 和 3A 射击游戏的差距（2026-11-23）
+# 和 3A 射击游戏的差距
 
 > 这篇比的是画面和技术。内容与玩法的差距见 [content-gap-and-roadmap.md](content-gap-and-roadmap.md)。
 
