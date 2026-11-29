@@ -116,7 +116,19 @@ const readFireMode = (): FireMode => {
 };
 const MELEE_CONTACT_SEC = 0.1;
 const MELEE_TOTAL_SEC = 0.42;
-const recoilSprings = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
+const recoilSprings = [
+  'kZ',
+  'kP',
+  'kY',
+  'kR',
+  'swY',
+  'swP',
+  'jY',
+  'jP',
+  'bump',
+  'mvX',
+  'mvY',
+] as const;
 
 const geomAttr = (geo: BufferGeometry, name: string): BufferAttribute => {
   const attr = geo.attributes[name];
@@ -847,10 +859,25 @@ export async function createWeapon(raw: GameContext) {
     jY: viewmodelSpring(140, 13),
     jP: viewmodelSpring(140, 13),
     bump: viewmodelSpring(600, 30),
+    // Movement inertia: the gun follows the move input through an underdamped spring (lags, then overshoots a little)
+    mvX: viewmodelSpring(55, 10),
+    mvY: viewmodelSpring(55, 10),
   };
 
   /** Spring constants as tuned for the TR-4 (REF_MASS); `applyHandling` rescales them per weapon. */
-  const HANDLING_SPRINGS = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
+  const HANDLING_SPRINGS = [
+    'kZ',
+    'kP',
+    'kY',
+    'kR',
+    'swY',
+    'swP',
+    'jY',
+    'jP',
+    'bump',
+    'mvX',
+    'mvY',
+  ] as const;
   const REF_MASS = 3.4;
   const springBase = HANDLING_SPRINGS.map((key) => ({
     k: weaponState[key].k,
@@ -2292,9 +2319,15 @@ export async function createWeapon(raw: GameContext) {
     viewmodelSplitSegment(weaponState.kY, 0, dt);
     viewmodelSplitSegment(weaponState.kR, 0, dt);
     viewmodelSplitSegment(weaponState.bump, 0, dt);
+    viewmodelSplitSegment(weaponState.mvX, input.move ? input.move.x : 0, dt);
+    viewmodelSplitSegment(weaponState.mvY, input.move ? input.move.y : 0, dt);
 
-    const moveX = input.move ? input.move.x : 0,
-      moveY = input.move ? input.move.y : 0,
+    const moveX = weaponState.mvX.x,
+      moveY = weaponState.mvY.x,
+      // Breathing (~14 breaths a minute) lifts and tips the gun; aiming turns it into a slow figure-eight that heavier
+      // guns swing wider
+      breath = Math.sin(time * 1.45),
+      aimSway = clamp(active.def.mass / REF_MASS, 0.4, 2.2) * weaponState.adsE,
       hipWeight = 1 - weaponState.adsE,
       adsWeight = weaponState.adsE,
       adsArc = 4 * adsWeight * hipWeight,
@@ -2319,6 +2352,7 @@ export async function createWeapon(raw: GameContext) {
         bobY -
         0.008 * adsArc +
         Math.sin(time * 1.7) * 0.0016 * idleSwayScale +
+        breath * 0.0012 * idleSwayScale +
         weaponState.swP.x * 0.05 +
         weaponState.jY.x +
         weaponState.bump.x * 0.6 +
@@ -2338,6 +2372,8 @@ export async function createWeapon(raw: GameContext) {
         readDefined(sprintPoseSpec.r[0]) * sprintWeight +
         equipPitch +
         Math.sin(time * 1.7 + 0.8) * 0.0035 * idleSwayScale +
+        breath * 0.004 * idleSwayScale +
+        Math.sin(time * 1.3 + 0.4) * 0.0007 * aimSway +
         Math.sin(2 * bobPhase + 0.5) * 0.009 * bobAmount +
         weaponState.swP.x +
         weaponState.jP.x +
@@ -2348,6 +2384,7 @@ export async function createWeapon(raw: GameContext) {
       procRotY =
         readDefined(sprintPoseSpec.r[1]) * sprintWeight +
         Math.sin(time * 0.6) * 0.002 * idleSwayScale +
+        Math.sin(time * 0.65) * 0.0011 * aimSway +
         Math.sin(bobPhase) * 0.011 * bobAmount +
         weaponState.swY.x +
         weaponState.kY.x +
@@ -2358,7 +2395,8 @@ export async function createWeapon(raw: GameContext) {
         equipRoll +
         Math.sin(bobPhase) * 0.016 * bobAmount +
         weaponState.swY.x * 0.7 -
-        moveX * 0.035 * hipWeight +
+        moveX * 0.035 * hipWeight -
+        weaponState.mvX.v * 0.006 * hipWeight +
         weaponState.kR.x -
         0.095 * adsArc +
         0.45 * weaponState.meleeW -

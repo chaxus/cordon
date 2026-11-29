@@ -215,6 +215,25 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     pac = rifleDetail(in.opos, in.onrm, normalize(model3Of(obj) * in.onrm), obj.n1.w, obj.n2.w);
   }
   let pacHd = vec2f(dpdx(pac.h) * mirrorX, -dpdy(pac.h));
+  // Weapon edge wear and cavities from surface curvature (1/m): how fast the interpolated normal turns per metre along
+  // each screen axis. A bevel is a cylinder (no curvature along it), so the larger axis is the edge's curvature, not
+  // the mean: ~780/m on a 1.28 mm bevel, ~1250/m on 0.8 mm ones; the barrel ~100/m and flat faces stay clean; filleted
+  // inner corners are concave. Derivatives at top-level uniform flow.
+  let curvN = normalize(in.nrm + vec3f(0.0, 1e-7, 0.0));
+  let curvPx = dpdx(in.wpos);
+  let curvPy = dpdy(in.wpos);
+  let curvX = dot(dpdx(curvN), curvPx) / max(dot(curvPx, curvPx), 1e-14);
+  let curvY = dot(dpdy(curvN), curvPy) / max(dot(curvPy, curvPy), 1e-14);
+  let curvConvex = max(curvX, curvY);
+  let curvConcave = min(curvX, curvY);
+  var wear = 0.0;
+  var cavity = 0.0;
+  if (pacOn) {
+    // Patchy, not an outline: wear only where a low-frequency mask (handling) and a fine one (chips) agree
+    let chips = smoothstep(0.45, 0.75, dn3(in.opos * 140.0) * 0.7 + dn3(in.opos * 900.0) * 0.3);
+    wear = smoothstep(300.0, 750.0, curvConvex) * chips * 0.85;
+    cavity = smoothstep(150.0, 500.0, -curvConcave);
+  }
 
   let faceDir = select(-1.0, 1.0, front);
   let hasN = dot(in.nrm, in.nrm) > 1e-8;
@@ -417,6 +436,23 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     rough = mix(rough, rough * 0.5, pac.wet);
     rough = mix(rough, 0.16, pac.drop * 0.7);
     diffuseColor = vec4f(diffuseColor.rgb * pac.tint * (1.0 - 0.18 * pac.wet), diffuseColor.a);
+    // Worn edges show what is under the finish: bright metal under anodising, phosphate and cerakote; lighter, duller
+    // material on polymer and wood. Cavities collect grime.
+    let kind = obj.n1.w;
+    var worn = diffuseColor.rgb;
+    var wornRough = rough;
+    if (kind < 1.5 || kind > 3.5) {
+      worn = vec3f(0.5, 0.5, 0.52);
+      wornRough = 0.3;
+    } else if (kind < 2.5) {
+      worn = diffuseColor.rgb * 1.7;
+      wornRough = min(rough + 0.15, 1.0);
+    } else {
+      worn = diffuseColor.rgb * 1.6;
+      wornRough = 0.72;
+    }
+    diffuseColor = vec4f(mix(diffuseColor.rgb, worn, wear) * (1.0 - 0.35 * cavity), diffuseColor.a);
+    rough = clamp(mix(rough, wornRough, wear) + 0.1 * cavity, 0.10, 1.0);
   }
   if ((sl & SL_FX) != 0u) {
     rough += obj.slMacro.y * ((slMac2 - 0.5) * 1.4 + (slMac - 0.5) * 0.8);
@@ -433,6 +469,9 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   rough = clamp(rough, 0.0525, 1.0);
   var metal = obj.params.y;
   if ((f & FLAG_METAL_MAP) != 0u) { metal *= orm.b; }
+  if (pacOn && (obj.n1.w < 1.5 || obj.n1.w > 3.5)) {
+    metal = mix(metal, 1.0, wear);
+  }
   metal = clamp(metal, 0.0, 1.0);
   let ao = select(1.0, (orm.r - 1.0) * obj.emissive.w + 1.0, (f & FLAG_AO_MAP) != 0u);
 
