@@ -18,7 +18,6 @@ import type { EngineModule, GameContext } from '../context';
 import { log } from '../core/log';
 import { GameEvents, type GameEventName } from '../core/events';
 import { runVariations } from '../core/run-variations';
-import { DEFAULT_KEY_CODE_TO_ACTION } from './keybinds';
 import { resolveLevelDef } from '../world/levels';
 import { createAppVoice } from '../../i18n/voice';
 import {
@@ -121,15 +120,15 @@ interface LoopControl {
 interface LoopVoice {
   name: string;
   alive: boolean;
-  vT: number;
-  viewmodelHash1: number;
+  audibleTarget: number;
+  audible: number;
   px: number;
   py: number;
   pz: number;
-  gT: number;
-  viewmodelKnuckleSpread: number;
-  pT: number;
-  viewmodelPalmWidth: number;
+  gainTarget: number;
+  gain: number;
+  pitchTarget: number;
+  pitch: number;
   src: AudioBufferSourceNode | null;
   g: GainNode;
   pan: PannerNode | null;
@@ -151,7 +150,7 @@ interface MusicLayer {
 interface MusicBed {
   playing: boolean;
   layers: Record<string, MusicLayer | undefined>;
-  levelHash3?: number;
+  startTime?: number;
 }
 
 interface AudioEnemy {
@@ -614,15 +613,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     lastShotTime = -9,
     lastTailTime = -9,
     shotVariant = 0,
-    se = -9,
-    ae = -9,
+    lastImpactTime = -9,
+    lastRicochetTime = -9,
     lastEarRingTime = -9,
-    ce = -9,
-    ve = -9,
-    eRef = -9,
-    Te = -9;
-  const Pe: Record<string, number> = {},
-    Re = { autoIntensity: true };
+    lastShellBounceTime = -9,
+    lastAlertTime = -9,
+    lastStingerTime = -9,
+    lastWhizTime = -9;
+  const lastVariant: Record<string, number> = {},
+    audioApi = { autoIntensity: true };
   const pickVoiceSlot = function pickVoiceSlot(
     pool: Voice[],
     name: string,
@@ -681,7 +680,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     let ge = opts.variant;
     if (ge === null || ge === undefined) {
       ge =
-        ((Pe[name] || 0) +
+        ((lastVariant[name] || 0) +
           1 +
           ((): 0 | 1 => {
             if ((pe.n ?? 0) > 2 && rand() < 0.3) {
@@ -690,7 +689,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
             return 0;
           })()) %
         (pe.n ?? 1);
-      Pe[name] = ge;
+      lastVariant[name] = ge;
     } else {
       ge %= pe.n ?? 1;
     }
@@ -775,16 +774,22 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       true
     );
   };
-  const We = new Set<LoopVoice>(),
-    Ne = new Set<LoopVoice>(),
-    dt = (): void => {},
-    Ie: LoopControl = { setPos: dt, setGain: dt, setPitch: dt, stop: dt, alive: false };
-  let xe = false;
+  const liveLoops = new Set<LoopVoice>(),
+    manualMotorLoops = new Set<LoopVoice>(),
+    noop = (): void => {},
+    deadLoop: LoopControl = {
+      setPos: noop,
+      setGain: noop,
+      setPitch: noop,
+      stop: noop,
+      alive: false,
+    };
+  let manualMotorActive = false;
   const playLoop = function playLoop(name: string, optsIn: ShotOpts | null = null) {
     let opts = optsIn ?? {};
     const pe = soundBank[name];
     if (!pe || !pe.loop) {
-      return Ie;
+      return deadLoop;
     }
     const ge = (name === 'spotter_rotor' || name === 'lurcher_servo') && !opts._auto;
     if (ge && !opts.hrtf) {
@@ -793,15 +798,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     const ye: LoopVoice = {
       name: name,
       alive: true,
-      vT: 1,
-      viewmodelHash1: 1,
+      audibleTarget: 1,
+      audible: 1,
       px: 0,
       py: 0,
       pz: 0,
-      gT: opts.gain ?? 1,
-      viewmodelKnuckleSpread: 0,
-      pT: opts.pitch || 1,
-      viewmodelPalmWidth: opts.pitch || 1,
+      gainTarget: opts.gain ?? 1,
+      gain: 0,
+      pitchTarget: opts.pitch || 1,
+      pitch: opts.pitch || 1,
       src: null,
       g: makeGain(0),
       pan: null,
@@ -844,22 +849,22 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     };
     ye.setGain = (ke: number): void => {
-      ye.gT = Math.max(0, ke || 0);
+      ye.gainTarget = Math.max(0, ke || 0);
     };
     ye.setPitch = (ke: number): void => {
-      ye.pT = fxClamp(ke || 1, 0.25, 4);
+      ye.pitchTarget = fxClamp(ke || 1, 0.25, 4);
     };
     ye.stop = (ke?: number): void => {
       if (!ye.alive) {
         return;
       }
       ye.alive = false;
-      We.delete(ye);
-      Ne.delete(ye);
+      liveLoops.delete(ye);
+      manualMotorLoops.delete(ye);
       const Ue = ke ?? 0.18,
         ct = audioCtx.currentTime;
       try {
-        ye.g.gain.setValueAtTime(ye.viewmodelKnuckleSpread, ct);
+        ye.g.gain.setValueAtTime(ye.gain, ct);
         ye.g.gain.linearRampToValueAtTime(0, ct + Ue);
         if (ye.src) {
           ye.src.stop(ct + Ue + 0.03);
@@ -890,23 +895,23 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       const Ue = audioCtx.createBufferSource();
       Ue.buffer = ke;
       Ue.loop = true;
-      Ue.playbackRate.value = ye.viewmodelPalmWidth;
+      Ue.playbackRate.value = ye.pitch;
       Ue.connect(ye.g);
       Ue.start(0, opts.offset ?? rand() * ke.duration);
       ye.src = Ue;
     });
-    We.add(ye);
-    if (ge && (Ne.add(ye), !xe)) {
-      xe = true;
-      for (const ke of pn.keys()) {
-        Rs(ke);
+    liveLoops.add(ye);
+    if (ge && (manualMotorLoops.add(ye), !manualMotorActive)) {
+      manualMotorActive = true;
+      for (const ke of enemyTracks.keys()) {
+        untrackEnemy(ke);
       }
     }
     return ye;
   };
-  const Xe: MusicBed = { playing: false, layers: {} };
+  const musicBed: MusicBed = { playing: false, layers: {} };
   const startMusicBeds = function startMusicBeds(): void {
-    if (Xe.playing || !isRunning()) {
+    if (musicBed.playing || !isRunning()) {
       return;
     }
     for (const he of fxTime) {
@@ -923,10 +928,10 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       ge.connect(pe);
       pe.connect(buses.music);
       ge.start(te);
-      Xe.layers[he] = { g: pe, rand: ge, bufCount: 0, c: 0 };
+      musicBed.layers[he] = { g: pe, rand: ge, bufCount: 0, c: 0 };
     }
-    Xe.playing = true;
-    Xe.levelHash3 = te;
+    musicBed.playing = true;
+    musicBed.startTime = te;
   };
   const musicMixForState = function musicMixForState(state: number) {
     return (() => {
@@ -962,25 +967,25 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       startMusicBeds();
     }
   }
-  const Oe = {
+  const ambientLoops = {
     rain: playLoop('rain', { gain: 0, fade: 2 }),
     rainIn: playLoop('rain_interior', { gain: 0, fade: 2 }),
     wind: playLoop('wind', { gain: 0, fade: 2 }),
     sea: playLoop('sea', { gain: 0, pos: [33, -1, 0], fade: 2, bus: 'amb' }),
   };
-  let pt = 0.4,
-    ut = 0.4,
-    nn = 2;
-  const bt = {
+  let windGust = 0.4,
+    windGustTarget = 0.4,
+    windGustTimer = 2;
+  const ambientTimers = {
     fog: 14 + rand() * 14,
     seagull: 5 + rand() * 8,
     hal: 4 + rand() * 6,
     bang: 20 + rand() * 25,
   };
-  const Os = function Os(te: number, he: number): void {
+  const tickAmbientOneShots = function tickAmbientOneShots(te: number, he: number): void {
     const pe = 1 - 0.7 * interiorMix;
-    if ((bt.fog -= te) <= 0) {
-      bt.fog = 40 + rand() * 30;
+    if ((ambientTimers.fog -= te) <= 0) {
+      ambientTimers.fog = 40 + rand() * 30;
       const ge = listenerPos.z + (rand() * 2 - 1) * 250;
       playOneShot('foghorn', {
         pos: [listenerPos.x + 320, 8, ge],
@@ -995,8 +1000,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         jitter: 0.01,
       });
     }
-    if ((bt.seagull -= te) <= 0) {
-      bt.seagull = 9 + rand() * 16;
+    if ((ambientTimers.seagull -= te) <= 0) {
+      ambientTimers.seagull = 9 + rand() * 16;
       const ge = rand() * 6.283,
         ye = 35 + rand() * 50;
       playOneShot('seagull_cry', {
@@ -1011,8 +1016,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         jitter: 0.1,
       });
     }
-    if ((bt.hal -= te) <= 0) {
-      bt.hal = 6 + rand() * 11;
+    if ((ambientTimers.hal -= te) <= 0) {
+      ambientTimers.hal = 6 + rand() * 11;
       playOneShot('halyard', {
         pos: [29 + rand() * 8, 3 + rand() * 6, -8 + rand() * 32],
         ref: 16,
@@ -1021,8 +1026,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         jitter: 0.08,
       });
     }
-    if ((bt.bang -= te) <= 0) {
-      bt.bang = 28 + rand() * 34;
+    if ((ambientTimers.bang -= te) <= 0) {
+      ambientTimers.bang = 28 + rand() * 34;
       const ge = 1.6 + rand() * 3.2;
       playOneShot('container_bang', {
         pos: [listenerPos.x + Math.cos(ge) * 150, 4, listenerPos.z + Math.sin(ge) * 150],
@@ -1032,15 +1037,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       });
     }
   };
-  const pn = new Map<AudioEnemy, TrackState>();
-  let Ti = 0;
-  const ho = function ho(te: unknown): void {
+  const enemyTracks = new Map<AudioEnemy, TrackState>();
+  let rankTimer = 0;
+  const trackEnemy = function trackEnemy(te: unknown): void {
     const enemy = asEnemy(te);
-    if (!enemy || xe || pn.has(enemy) || enemy.alive === false) {
+    if (!enemy || manualMotorActive || enemyTracks.has(enemy) || enemy.alive === false) {
       return;
     }
     const pos = enemy.pos;
-    pn.set(enemy, {
+    enemyTracks.set(enemy, {
       loadBuffer: null,
       type: enemy.type === 'lurcher' ? 'lurcher' : 'spotter',
       lx: pos ? pos.x : 0,
@@ -1051,28 +1056,28 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       speed: 0,
     });
   };
-  function Rs(te: unknown): void {
+  function untrackEnemy(te: unknown): void {
     const enemy = asEnemy(te);
     if (!enemy) {
       return;
     }
-    const he = pn.get(enemy);
+    const he = enemyTracks.get(enemy);
     if (!he) {
       return;
     }
     if (he.h) {
       he.h.stop(0.12);
     }
-    pn.delete(enemy);
+    enemyTracks.delete(enemy);
   }
   const loopRank: LoopVoice[] = [];
   const trackRank: TrackState[] = [];
-  const zo = function zo(te: number): void {
-    Ti -= te;
-    if (Ti <= 0 && xe) {
-      Ti = 0.25;
+  const updateSpatialLoops = function updateSpatialLoops(te: number): void {
+    rankTimer -= te;
+    if (rankTimer <= 0 && manualMotorActive) {
+      rankTimer = 0.25;
       loopRank.length = 0;
-      for (const he of Ne) {
+      for (const he of manualMotorLoops) {
         he.d = Math.hypot(he.px - listenerPos.x, he.py - listenerPos.y, he.pz - listenerPos.z);
         loopRank.push(he);
       }
@@ -1080,7 +1085,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       for (let he = 0; he < loopRank.length; he += 1) {
         const voice = loopRank[he];
         if (voice) {
-          voice.vT = ((): 0 | 1 => {
+          voice.audibleTarget = ((): 0 | 1 => {
             if (he < 6 && (voice.d ?? 0) < 90) {
               return 1;
             }
@@ -1089,21 +1094,21 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         }
       }
     }
-    if (Ti <= 0) {
-      Ti = 0.25;
+    if (rankTimer <= 0) {
+      rankTimer = 0.25;
       const he = ctx.enemies?.['list'];
       if (Array.isArray(he)) {
         for (let pe = 0; pe < he.length; pe += 1) {
           const ge = asEnemy(he[pe]);
-          if (ge && ge.alive !== false && !pn.has(ge)) {
-            ho(ge);
+          if (ge && ge.alive !== false && !enemyTracks.has(ge)) {
+            trackEnemy(ge);
           }
         }
       }
       trackRank.length = 0;
-      for (const [pe, ge] of pn) {
+      for (const [pe, ge] of enemyTracks) {
         if (pe.alive === false || (Array.isArray(he) && he.indexOf(pe) < 0)) {
-          Rs(pe);
+          untrackEnemy(pe);
           continue;
         }
         const ye = pe.pos;
@@ -1135,7 +1140,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         }
       }
     }
-    for (const [he, pe] of pn) {
+    for (const [he, pe] of enemyTracks) {
       const ge = he.pos;
       if (ge) {
         if (te > 0) {
@@ -1161,7 +1166,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     }
   };
-  let $ctx: RelayHum[] = [];
+  let relayHums: RelayHum[] = [];
   const objectivePos = function objectivePos(
     value: unknown,
   ): { x: number; y: number; z: number } | null {
@@ -1179,11 +1184,11 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       z: typeof posZ === 'number' ? posZ : Number.NaN,
     };
   };
-  const ya = function ya(): void {
-    for (const he of $ctx) {
+  const startRelayHums = function startRelayHums(): void {
+    for (const he of relayHums) {
       readDefined(he.h).stop(0.2);
     }
-    $ctx = [];
+    relayHums = [];
     const te = ctx.level?.['objectives'];
     if (!Array.isArray(te)) {
       return;
@@ -1195,7 +1200,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         return;
       }
       const py = (pos.y || 0) + 1.2;
-      $ctx.push({
+      relayHums.push({
         id: he['id'],
         index: pe,
         pos: { x: pos.x, y: py, z: pos.z },
@@ -1206,28 +1211,28 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       });
     });
   };
-  const ba = function ba(raw: unknown): void {
+  const cutRelayHum = function cutRelayHum(raw: unknown): void {
     const te = asRecord(raw) ?? {};
     const id = te['id'];
     const index = te['index'];
-    let he = $ctx.findIndex((pe): boolean => id !== null && pe.id === id);
+    let he = relayHums.findIndex((pe): boolean => id !== null && pe.id === id);
     if (he < 0 && index !== null) {
-      he = $ctx.findIndex((pe): boolean => pe.index === index);
+      he = relayHums.findIndex((pe): boolean => pe.index === index);
     }
     if (he >= 0) {
-      const pe = $ctx[he];
+      const pe = relayHums[he];
       if (!pe) {
         return;
       }
       readDefined(pe.h).stop(0.08);
-      $ctx.splice(he, 1);
+      relayHums.splice(he, 1);
       playOneShot('relay_cut', { pos: pe.pos, gain: 1 });
     } else {
       playOneShot('relay_cut', { gain: 0.8 });
     }
   };
-  const Hn = (te: unknown) => readPos(te);
-  const fo = function fo(te: number): void {
+  const posOf = (te: unknown) => readPos(te);
+  const playRifleTail = function playRifleTail(te: number): void {
     const he = interiorMix;
     if (he < 0.95) {
       playOneShot('rifle_tail_out', { gain: te * (1 - he), jitter: 0.03 });
@@ -1237,7 +1242,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     lastTailTime = audioCtx.currentTime;
   };
-  const ln = (te: GameEventName, he: (ev: AudioEvent) => void): void => {
+  const onGameEvent = (te: GameEventName, he: (ev: AudioEvent) => void): void => {
     if (events?.on) {
       events.on(te, (pe): void => {
         try {
@@ -1248,7 +1253,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       });
     }
   };
-  ln(GameEvents.WeaponFire, (fireEv: AudioEvent): void => {
+  onGameEvent(GameEvents.WeaponFire, (fireEv: AudioEvent): void => {
     shotVariant = (shotVariant + 1) & 3;
     const pitch = typeof fireEv.shotPitch === 'number' ? fireEv.shotPitch : 1;
     const gain = typeof fireEv.shotGain === 'number' ? fireEv.shotGain : 1;
@@ -1261,15 +1266,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     const te = audioCtx.currentTime;
     lastShotTime = te;
     if (te - lastTailTime > 0.28) {
-      fo(1);
+      playRifleTail(1);
     }
     musicDuck = Math.min(musicDuck, 0.55);
     if (combatHeat > 0.3) {
       combatHeat = Math.min(1, combatHeat + 0.015);
     }
   });
-  ln(GameEvents.WeaponDry, (): boolean => playOneShot('rifle_dry', { gain: 0.9 }));
-  ln(GameEvents.WeaponReload, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.WeaponDry, (): boolean => playOneShot('rifle_dry', { gain: 0.9 }));
+  onGameEvent(GameEvents.WeaponReload, (te: AudioEvent): void => {
     const pitch = typeof te.reloadPitch === 'number' ? te.reloadPitch : 1;
     if (te.phase === 'magout') {
       playOneShot('reload_magout', { pitch });
@@ -1281,48 +1286,52 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       playOneShot('jump', { gain: 0.5, pitch: 1.3 * pitch });
     }
   });
-  ln(GameEvents.WeaponEquip, (te: AudioEvent): boolean =>
+  onGameEvent(GameEvents.WeaponEquip, (te: AudioEvent): boolean =>
     te.phase === 'draw'
       ? playOneShot('reload_bolt', { gain: 0.35, pitch: 1.25 })
       : playOneShot('jump', { gain: 0.3, pitch: 1.05 }),
   );
   // Ammunition picked up: metal sound on cartridges; medical kit: soft on buttons
-  ln(GameEvents.Pickup, (te: AudioEvent): boolean =>
+  onGameEvent(GameEvents.Pickup, (te: AudioEvent): boolean =>
     te.kind === 'med'
       ? playOneShot('reload_bolt', { gain: 0.5, pitch: 1.35 })
       : playOneShot('reload_magin', { gain: 0.9, pitch: 0.92 }),
   );
   // Cut-off mode: a click from the slow-motion
-  ln(GameEvents.WeaponFireMode, (): boolean =>
+  onGameEvent(GameEvents.WeaponFireMode, (): boolean =>
     playOneShot('rifle_dry', { gain: 0.55, pitch: 1.45 }),
   );
   // EMP: Battery of currents
-  ln(GameEvents.EmpBlast, (te: AudioEvent): boolean =>
+  onGameEvent(GameEvents.EmpBlast, (te: AudioEvent): boolean =>
     playOneShot('relay_cut', { pos: te.pos as never, gain: 1, pitch: 1.5 }),
   );
-  ln(GameEvents.WeaponLaunch, (): boolean => playOneShot('rifle_dry', { gain: 1, pitch: 0.55 }));
-  ln(GameEvents.WeaponMelee, (): boolean => playOneShot('jump', { gain: 0.9, pitch: 1.2 }));
-  ln(GameEvents.ShellBounce, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.WeaponLaunch, (): boolean =>
+    playOneShot('rifle_dry', { gain: 1, pitch: 0.55 }),
+  );
+  onGameEvent(GameEvents.WeaponMelee, (): boolean =>
+    playOneShot('jump', { gain: 0.9, pitch: 1.2 }),
+  );
+  onGameEvent(GameEvents.ShellBounce, (te: AudioEvent): void => {
     const he = audioCtx.currentTime;
-    if (!(he - ce < 0.04)) {
-      ce = he;
+    if (!(he - lastShellBounceTime < 0.04)) {
+      lastShellBounceTime = he;
       ((): boolean => {
         if (te.surface === 'water') {
           return playOneShot('impact_water', {
-            pos: Hn(te.pos),
+            pos: posOf(te.pos),
             gain: 0.25,
             pitch: 1.7,
           });
         }
         return playOneShot('shell_bounce', {
-          pos: Hn(te.pos),
+          pos: posOf(te.pos),
           gain: te.surface === 'metal' ? 1 : 0.8,
           pitch: te.surface === 'metal' ? 1.12 : 1,
         });
       })();
     }
   });
-  ln(
+  onGameEvent(
     GameEvents.Impact,
     (te: {
       point?: unknown;
@@ -1333,11 +1342,11 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       dir?: unknown;
     }): void => {
       const he = audioCtx.currentTime;
-      if (he - se < 0.022) {
+      if (he - lastImpactTime < 0.022) {
         return;
       }
-      se = he;
-      const pe = Hn(te.point),
+      lastImpactTime = he;
+      const pe = posOf(te.point),
         ge = typeof te.surface === 'string' ? te.surface : '';
       if (te.enemy) {
         playOneShot('impact_enemy', {
@@ -1348,7 +1357,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         return;
       }
       const ye = readPos(te.dir);
-      if (te.from === 'enemy' && pe && ye && he - Te > 0.09) {
+      if (te.from === 'enemy' && pe && ye && he - lastWhizTime > 0.09) {
         const Le = ye.x * ye.x + ye.y * ye.y + ye.z * ye.z || 1,
           ke =
             ((listenerPos.x - pe.x) * ye.x +
@@ -1361,7 +1370,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
             De = pe.z + ye.z * ke,
             it = Math.hypot(listenerPos.x - Ue, listenerPos.y - ct, listenerPos.z - De);
           if (it < 3.2) {
-            Te = he;
+            lastWhizTime = he;
             playOneShot('whiz', {
               pos: { x: Ue, y: ct, z: De },
               gain: fxClamp(1.15 - it / 3.5, 0.3, 1),
@@ -1377,10 +1386,10 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         jitter: 0.07,
       });
       if (
-        he - ae > 0.22 &&
+        he - lastRicochetTime > 0.22 &&
         ((ge === 'metal' && rand() < 0.24) || (ge === 'concrete' && rand() < 0.07))
       ) {
-        ae = he;
+        lastRicochetTime = he;
         playOneShot('ricochet', {
           pos: pe,
           gain: 0.75,
@@ -1390,27 +1399,30 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     },
   );
-  ln(GameEvents.PlayerStep, (te: { surface?: unknown; pos?: unknown; sprint?: unknown }): void => {
-    let he = typeof te.surface === 'string' ? te.surface : 'concrete';
-    try {
-      const pos = readPos(te.pos);
-      const isPuddle = ctx.ground?.['isPuddle'];
-      if (
-        pos &&
-        typeof isPuddle === 'function' &&
-        (isPuddle as (x: number, z: number) => boolean)(pos.x, pos.z)
-      ) {
-        he = 'water';
-      }
-    } catch {}
-    playOneShot(stepBySurface[he] || 'step_concrete', {
-      gain: (te.sprint ? 0.8 : 0.55) * (he === 'water' ? 0.9 : 1),
-      pitch: (te.sprint ? 1.05 : 1) * (he === 'wood' ? 1.18 : 1),
-      jitter: 0.06,
-    });
-  });
-  ln(GameEvents.PlayerJump, (): boolean => playOneShot('jump', { gain: 0.8 }));
-  ln(GameEvents.PlayerLand, (te: { speed?: unknown; surface?: unknown }): void => {
+  onGameEvent(
+    GameEvents.PlayerStep,
+    (te: { surface?: unknown; pos?: unknown; sprint?: unknown }): void => {
+      let he = typeof te.surface === 'string' ? te.surface : 'concrete';
+      try {
+        const pos = readPos(te.pos);
+        const isPuddle = ctx.ground?.['isPuddle'];
+        if (
+          pos &&
+          typeof isPuddle === 'function' &&
+          (isPuddle as (x: number, z: number) => boolean)(pos.x, pos.z)
+        ) {
+          he = 'water';
+        }
+      } catch {}
+      playOneShot(stepBySurface[he] || 'step_concrete', {
+        gain: (te.sprint ? 0.8 : 0.55) * (he === 'water' ? 0.9 : 1),
+        pitch: (te.sprint ? 1.05 : 1) * (he === 'wood' ? 1.18 : 1),
+        jitter: 0.06,
+      });
+    },
+  );
+  onGameEvent(GameEvents.PlayerJump, (): boolean => playOneShot('jump', { gain: 0.8 }));
+  onGameEvent(GameEvents.PlayerLand, (te: { speed?: unknown; surface?: unknown }): void => {
     const he = fxClamp(0.35 + (Math.abs(Number(te.speed)) || 4) / 10, 0.35, 1),
       surface = typeof te.surface === 'string' ? te.surface : '';
     playOneShot('land', { gain: he });
@@ -1421,7 +1433,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       });
     }
   });
-  ln(GameEvents.PlayerHit, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.PlayerHit, (te: AudioEvent): void => {
     const he = Number(te.amount) || 10,
       pe = audioCtx.currentTime;
     playOneShot('hurt', {
@@ -1438,31 +1450,31 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     muffle = Math.max(muffle, fxClamp(he / 40, 0.2, 0.7));
     combatHeat = Math.min(1, Math.max(combatHeat, 0.6) + 0.15);
   });
-  ln(GameEvents.PlayerDead, (): void => {
-    if (audioCtx.currentTime - eRef > 1) {
-      eRef = audioCtx.currentTime;
+  onGameEvent(GameEvents.PlayerDead, (): void => {
+    if (audioCtx.currentTime - lastStingerTime > 1) {
+      lastStingerTime = audioCtx.currentTime;
       playOneShot('death', { gain: 1, jitter: 0 });
     }
     muffle = 1;
   });
-  ln(GameEvents.EnemySpawn, (te: AudioEvent): void => {
-    ho(te.enemy);
+  onGameEvent(GameEvents.EnemySpawn, (te: AudioEvent): void => {
+    trackEnemy(te.enemy);
   });
-  ln(GameEvents.EnemyAlert, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyAlert, (te: AudioEvent): void => {
     combatHeat = Math.max(combatHeat, 0.6);
     const he = audioCtx.currentTime;
-    if (he - ve < 0.12) {
+    if (he - lastAlertTime < 0.12) {
       return;
     }
-    ve = he;
+    lastAlertTime = he;
     const pe = asEnemy(te.enemy) ?? {};
     playOneShot('alert', {
-      pos: Hn(pe.pos) ?? Hn(te.pos),
+      pos: posOf(pe.pos) ?? posOf(te.pos),
       variant: pe.type === 'lurcher' ? 1 : 0,
       gain: 0.9,
     });
   });
-  ln(GameEvents.EnemyFire, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyFire, (te: AudioEvent): void => {
     const enemy = asEnemy(te.enemy);
     const he = (() => {
       if (te.type) {
@@ -1471,10 +1483,10 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       return enemy?.type;
     })();
     const pe =
-      Hn(te.pos) ??
+      posOf(te.pos) ??
       (() => {
         if (enemy) {
-          return Hn(enemy.pos);
+          return posOf(enemy.pos);
         }
         return null;
       })();
@@ -1485,21 +1497,21 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     });
     combatHeat = Math.min(1, Math.max(combatHeat, 0.6) + 0.05);
   });
-  ln(GameEvents.EnemyStep, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyStep, (te: AudioEvent): void => {
     if (te.crash) {
-      playOneShot('lurcher_step', { pos: Hn(te.pos), gain: 1, pitch: 0.72 });
-      playOneShot('impact_metal', { pos: Hn(te.pos), gain: 0.8, pitch: 0.55 });
+      playOneShot('lurcher_step', { pos: posOf(te.pos), gain: 1, pitch: 0.72 });
+      playOneShot('impact_metal', { pos: posOf(te.pos), gain: 0.8, pitch: 0.55 });
       return;
     }
     if (te.type !== 'spotter') {
       playOneShot('lurcher_step', {
-        pos: Hn(te.pos),
+        pos: posOf(te.pos),
         gain: fxClamp(0.6 + (Number(te.speed) || 2) * 0.1, 0.6, 1) * enemyStepGain,
         jitter: 0.06,
       });
     }
   });
-  ln(GameEvents.EnemyTelegraph, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyTelegraph, (te: AudioEvent): void => {
     const he = asEnemy(te.enemy) ?? {};
     const pe = (() => {
       if (te.type) {
@@ -1512,7 +1524,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       ? runVariations.telegraph.audioMeleeGain
       : runVariations.telegraph.audioGain;
     playOneShot('telegraph', {
-      pos: Hn(te.pos) ?? Hn(he.pos),
+      pos: posOf(te.pos) ?? posOf(he.pos),
       variant: pe === 'lurcher' ? 1 : 0,
       pitch: 0.55 / ge,
       gain: teleGain,
@@ -1520,13 +1532,13 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     });
     combatHeat = Math.max(combatHeat, 0.6);
   });
-  ln(GameEvents.EnemyMelee, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyMelee, (te: AudioEvent): void => {
     const enemy = asEnemy(te.enemy);
     const he =
-      Hn(te.pos) ??
+      posOf(te.pos) ??
       (() => {
         if (enemy) {
-          return Hn(enemy.pos);
+          return posOf(enemy.pos);
         }
         return null;
       })();
@@ -1534,7 +1546,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     playOneShot('impact_metal', { pos: he, gain: 0.9, pitch: 0.7 });
     playOneShot('hurt', { gain: 0.6 });
   });
-  ln(GameEvents.EnemyKilled, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.EnemyKilled, (te: AudioEvent): void => {
     const he = asEnemy(te.enemy);
     const pe = (() => {
       if (te.type) {
@@ -1543,15 +1555,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       return he?.type;
     })();
     const ge =
-      Hn(te.pos) ??
+      posOf(te.pos) ??
       (() => {
         if (he) {
-          return Hn(he.pos);
+          return posOf(he.pos);
         }
         return null;
       })();
     if (he) {
-      Rs(he);
+      untrackEnemy(he);
     }
     playOneShot(pe === 'lurcher' ? 'lurcher_die' : 'spotter_die', {
       pos: ge,
@@ -1559,9 +1571,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       jitter: 0.05,
     });
   });
-  ln(GameEvents.Explosion, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.Explosion, (te: AudioEvent): void => {
     const he = fxClamp(Number(te.size) || 1, 0.3, 3),
-      pe = Hn(te.pos);
+      pe = posOf(te.pos);
     playOneShot('explosion', {
       pos: pe,
       gain: fxClamp(0.6 + 0.25 * he, 0.5, 1.1),
@@ -1575,24 +1587,24 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     combatHeat = Math.max(combatHeat, 0.6);
     musicDuck = Math.min(musicDuck, 0.4);
   });
-  ln(GameEvents.ObjectiveDone, (te: AudioEvent): void => {
-    ba(te);
+  onGameEvent(GameEvents.ObjectiveDone, (te: AudioEvent): void => {
+    cutRelayHum(te);
     playOneShot('objective', { delay: 0.35, gain: 1, jitter: 0 });
   });
-  ln(GameEvents.ObjectiveAll, (): boolean =>
+  onGameEvent(GameEvents.ObjectiveAll, (): boolean =>
     playOneShot('objective_all', { delay: 2.2, gain: 1, jitter: 0 }),
   );
-  const Zo = (): void => {
+  const playExtractionStinger = (): void => {
     const te = audioCtx.currentTime;
-    if (te - eRef > 6) {
-      eRef = te;
+    if (te - lastStingerTime > 6) {
+      lastStingerTime = te;
       playOneShot('complete', { gain: 1, jitter: 0 });
     }
   };
-  ln(GameEvents.ExtractionReached, Zo);
+  onGameEvent(GameEvents.ExtractionReached, playExtractionStinger);
   const radioDsp = createRadioDsp(audioCtx, pauseFadeGain, rand);
   let radioDuck = 1;
-  ln(GameEvents.Thunder, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.Thunder, (te: AudioEvent): void => {
     const he = fxClamp(te.intensity !== null ? Number(te.intensity) : 0.6, 0.1, 1);
     playOneShot('thunder', {
       variant: he > 0.6 ? 1 : 0,
@@ -1602,12 +1614,12 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     });
     radioDsp.pulseInterference(0.55 + 0.45 * he);
   });
-  ln(GameEvents.PlayerHit, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.PlayerHit, (te: AudioEvent): void => {
     const dmg = Number(te.amount) || 10;
     radioDsp.pulseInterference(fxClamp(dmg / 35, 0.3, 0.9));
   });
-  ln(GameEvents.UiClick, (): boolean => playOneShot('ui_click'));
-  ln(GameEvents.UiHover, (): boolean => playOneShot('ui_hover'));
+  onGameEvent(GameEvents.UiClick, (): boolean => playOneShot('ui_click'));
+  onGameEvent(GameEvents.UiHover, (): boolean => playOneShot('ui_hover'));
   /** The number of times the enemy's footsteps is down. */
   let enemyStepGain = 1;
   const radioVoice = createAppVoice();
@@ -1649,7 +1661,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     radioPending = 0;
     radioHeldWhilePaused = [];
   };
-  ln(GameEvents.RadioLine, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.RadioLine, (te: AudioEvent): void => {
     const text = typeof te.text === 'string' ? te.text : '';
     const fallbackText = typeof te.fallbackText === 'string' ? te.fallbackText : undefined;
     const mood = asRadioMood(te.mood);
@@ -1665,7 +1677,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     speakRadio(text, fallbackText, mood);
   });
-  ln(GameEvents.GameState, (te: AudioEvent): void => {
+  onGameEvent(GameEvents.GameState, (te: AudioEvent): void => {
     if (te.state === 'paused') {
       radioVoice.cancel();
       radioDsp.cancel();
@@ -1678,15 +1690,15 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     if (gameState === 'playing' && he !== 'paused') {
       combatHeat = 0;
       muffle = 0;
-      ya();
-      for (const pe of pn.keys()) {
+      startRelayHums();
+      for (const pe of enemyTracks.keys()) {
         if (pe.alive === false) {
-          Rs(pe);
+          untrackEnemy(pe);
         }
       }
     }
     if (gameState === 'complete') {
-      Zo();
+      playExtractionStinger();
     }
     if (gameState === 'paused') {
       isPaused = true;
@@ -1791,7 +1803,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     startMusicBeds();
     const Le = audioCtx.currentTime;
     if (lastShotTime > lastTailTime + 0.02 && Le - lastShotTime > 0.1) {
-      fo(0.9);
+      playRifleTail(0.9);
     }
     const ke = gameState === 'playing' || gameState === 'intro';
     ambienceLevel +=
@@ -1803,48 +1815,50 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     muffle += ((gameState === 'dead' ? 0.85 : 0) - muffle) * ye(gameState === 'dead' ? 3 : 0.9);
     muffleFilter.frequency.value = 2e4 * 0.03 ** fxClamp(muffle, 0, 1);
     masterVolumeGain.gain.value = volume;
-    if ((nn -= frameDt) <= 0) {
-      nn = 3 + rand() * 6;
-      ut = 0.12 + rand() * 0.88;
+    if ((windGustTimer -= frameDt) <= 0) {
+      windGustTimer = 3 + rand() * 6;
+      windGustTarget = 0.12 + rand() * 0.88;
     }
-    pt += (ut - pt) * ye(0.5);
+    windGust += (windGustTarget - windGust) * ye(0.5);
     radioDuck += ((radioDsp.isActive() ? 0.56 : 1) - radioDuck) * ye(6);
     const stormDuck = 0.78 + 0.22 * radioDuck;
-    Oe.rain.setGain(ambienceLevel * (1 - 0.93 * interiorMix) * 0.95 * stormDuck);
-    Oe.rainIn.setGain(ambienceLevel * interiorMix * 0.95 * stormDuck);
-    Oe.wind.setGain(ambienceLevel * (0.3 + 0.7 * pt) * (1 - 0.65 * interiorMix) * 0.75 * stormDuck);
-    Oe.wind.setPitch(0.9 + 0.25 * pt);
-    Oe.sea.setGain(ambienceLevel * (1 - 0.5 * interiorMix) * 1 * stormDuck);
+    ambientLoops.rain.setGain(ambienceLevel * (1 - 0.93 * interiorMix) * 0.95 * stormDuck);
+    ambientLoops.rainIn.setGain(ambienceLevel * interiorMix * 0.95 * stormDuck);
+    ambientLoops.wind.setGain(
+      ambienceLevel * (0.3 + 0.7 * windGust) * (1 - 0.65 * interiorMix) * 0.75 * stormDuck,
+    );
+    ambientLoops.wind.setPitch(0.9 + 0.25 * windGust);
+    ambientLoops.sea.setGain(ambienceLevel * (1 - 0.5 * interiorMix) * 1 * stormDuck);
     // Waves outside the dock line 3 m, follow the listeners along the dock, and the range follows the map (world/levels Instruction)
-    Oe.sea.setPos([
+    ambientLoops.sea.setPos([
       seaTerrain.quayX + 3,
       -1,
       fxClamp(listenerPos.z, seaTerrain.min[1] + 2, seaTerrain.max[1] - 4),
     ]);
     if (!isPaused && (ke || gameState === 'title' || gameState === 'complete')) {
-      Os(frameDt, gameState === 'title' ? 0.7 : 1);
+      tickAmbientOneShots(frameDt, gameState === 'title' ? 0.7 : 1);
     }
     if (!isPaused) {
-      zo(frameDt);
+      updateSpatialLoops(frameDt);
     }
-    combatHeat = Math.max(0, combatHeat - frameDt * (pn.size ? 0.045 : 0.14));
+    combatHeat = Math.max(0, combatHeat - frameDt * (enemyTracks.size ? 0.045 : 0.14));
     const ct = ((): number => {
       if (ke || isPaused) {
-        return Math.max(intensityFloor, Re.autoIntensity ? Math.max(0.15, combatHeat) : 0);
+        return Math.max(intensityFloor, audioApi.autoIntensity ? Math.max(0.15, combatHeat) : 0);
       }
       return 0;
     })();
     musicIntensity += (ct - musicIntensity) * ye(2);
     musicDuck += (1 - musicDuck) * ye(3.5);
     musicDuckGain.gain.value = musicDuck * radioDuck * (isPaused ? 0.45 : 1);
-    if (Xe.playing) {
+    if (musicBed.playing) {
       const De = musicMixForState(musicIntensity),
         it = ye(1 / 0.5);
       for (let gt = 0; gt < fxTime.length; gt += 1) {
         const key = fxTime[gt];
         const Ot = (() => {
           if (key) {
-            return Xe.layers[key];
+            return musicBed.layers[key];
           }
           return undefined;
         })();
@@ -1860,22 +1874,21 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         }
       }
     }
-    for (const De of We) {
-      De.viewmodelHash1 += (De.vT - De.viewmodelHash1) * ye(4);
-      De.viewmodelKnuckleSpread +=
-        (De.gT * De.viewmodelHash1 - De.viewmodelKnuckleSpread) * ye(De.rate);
-      if (Number.isFinite(De.viewmodelKnuckleSpread)) {
-        De.g.gain.value = De.viewmodelKnuckleSpread;
+    for (const De of liveLoops) {
+      De.audible += (De.audibleTarget - De.audible) * ye(4);
+      De.gain += (De.gainTarget * De.audible - De.gain) * ye(De.rate);
+      if (Number.isFinite(De.gain)) {
+        De.g.gain.value = De.gain;
       }
-      if (De.src && Math.abs(De.pT - De.viewmodelPalmWidth) > 1e-4) {
-        De.viewmodelPalmWidth += (De.pT - De.viewmodelPalmWidth) * ye(8);
-        if (Number.isFinite(De.viewmodelPalmWidth)) {
-          De.src.playbackRate.value = De.viewmodelPalmWidth;
+      if (De.src && Math.abs(De.pitchTarget - De.pitch) > 1e-4) {
+        De.pitch += (De.pitchTarget - De.pitch) * ye(8);
+        if (Number.isFinite(De.pitch)) {
+          De.src.playbackRate.value = De.pitch;
         }
       }
     }
   };
-  const de = async function de(raw?: SelfTestOpts) {
+  const renderSelfTest = async function renderSelfTest(raw?: SelfTestOpts) {
     const te = raw ?? {};
     await readyPromise;
     const he = audioCtx.sampleRate,
@@ -2060,14 +2073,14 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     return ((Pt.peak = +Pt.peak.toFixed(3)), Pt);
   };
-  return Object.assign(Re, {
+  return Object.assign(audioApi, {
     ctx: audioCtx,
     resume: resumeAudio,
     play: playOneShot,
     loop: playLoop,
     update: updateListener,
     ready: readyPromise,
-    selfTest: de,
+    selfTest: renderSelfTest,
     setIntensity(te: number): void {
       intensityFloor = fxClamp(te || 0, 0, 1);
     },
@@ -2134,9 +2147,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         genMs: Math.round(synthMs),
         bootMs: Math.round(bootMs),
         voices: te,
-        loops: We.size,
-        tracked: pn.size,
-        music: Xe.playing,
+        loops: liveLoops.size,
+        tracked: enemyTracks.size,
+        music: musicBed.playing,
         intensity: +musicIntensity.toFixed(2),
         interior: +interiorMix.toFixed(2),
         gameState: gameState,
@@ -2145,22 +2158,4 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     },
   });
 }
-/** @deprecated Prefer `getActionForCode` from `./keybinds` — kept as default-map snapshot. */
-const audioBuses = { ...DEFAULT_KEY_CODE_TO_ACTION },
-  audioNoiseFloor = 0.0021,
-  audioNoiseCeil = 0.0052,
-  audioPitchScale = 2.1,
-  audioMaxVoices = 3,
-  audioMasterHz = 58,
-  audioGameFlags = { pause: 1 };
-export {
-  audioBuses,
-  audioGameFlags,
-  audioMasterHz,
-  audioMaxVoices,
-  audioNoiseCeil,
-  audioNoiseFloor,
-  audioPitchScale,
-  createAudio,
-  createAudioRuntime,
-};
+export { createAudio, createAudioRuntime };

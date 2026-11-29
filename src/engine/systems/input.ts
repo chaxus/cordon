@@ -8,12 +8,16 @@ import { log } from '../core/log';
 import { onLocaleChange, translate, type MessageKey } from '../../i18n';
 import { GameEvents } from '../core/events';
 
-const audioNoiseFloor = 0.0021;
-const audioNoiseCeil = 0.0052;
-const audioPitchScale = 2.1;
-const audioMaxVoices = 3;
-const audioMasterHz = 58;
-const audioGameFlags: Record<string, number> = { pause: 1 };
+/** Radians of look per pixel of pointer-lock / drag mouse movement, before the sensitivity setting. */
+const MOUSE_LOOK_PER_PX = 0.0021;
+/** Radians of look per pixel of touch-drag look, before the sensitivity setting. */
+const TOUCH_LOOK_PER_PX = 0.0052;
+/** Keyboard turn keys: radians per second (vertical uses 0.6 of it). */
+const KEY_TURN_RATE = 2.1;
+/** Gamepad right stick: radians per second at full deflection (squared response; vertical uses 0.7 of it), before sensitivity. */
+const PAD_LOOK_RATE = 3;
+/** Touch move stick: travel radius in CSS px; full deflection at this distance. */
+const STICK_RADIUS_PX = 58;
 
 type InputMode = 'lock' | 'drag' | 'touch';
 type SourceKind = 'key' | 'mouse' | 'touch' | 'pad';
@@ -33,7 +37,8 @@ interface TouchUi {
   btn: TouchButtons;
 }
 
-const gameFlags: Record<string, number> = audioGameFlags;
+/** Actions that still fire while not in gameplay (menus, pause). */
+const gameFlags: Record<string, number> = { pause: 1 };
 loadKeybinds();
 loadA11y();
 
@@ -259,8 +264,8 @@ function createInput(ctx: GameContext) {
       if (Math.abs(moveX) > 400 || Math.abs(moveY) > 400) {
         return;
       }
-      input.look.dx += moveX * audioNoiseFloor * input.sensitivity;
-      input.look.dy += moveY * audioNoiseFloor * input.sensitivity * (input.invertY ? -1 : 1);
+      input.look.dx += moveX * MOUSE_LOOK_PER_PX * input.sensitivity;
+      input.look.dy += moveY * MOUSE_LOOK_PER_PX * input.sensitivity * (input.invertY ? -1 : 1);
     }
   });
   document.addEventListener('pointerlockchange', (): void => {
@@ -462,8 +467,8 @@ function createInput(ctx: GameContext) {
     return ui;
   };
   function addLookDelta(dx: number, dy: number): void {
-    input.look.dx += dx * audioNoiseCeil * input.sensitivity;
-    input.look.dy += dy * audioNoiseCeil * input.sensitivity * (input.invertY ? -1 : 1);
+    input.look.dx += dx * TOUCH_LOOK_PER_PX * input.sensitivity;
+    input.look.dy += dy * TOUCH_LOOK_PER_PX * input.sensitivity * (input.invertY ? -1 : 1);
   }
   const enableTouch = function enableTouch(): void {
     if (!input.touch) {
@@ -530,12 +535,12 @@ function createInput(ctx: GameContext) {
             let offsetX = touch.clientX - stickOriginX,
               offsetY = touch.clientY - stickOriginY;
             const distance = Math.hypot(offsetX, offsetY);
-            if (distance > audioMasterHz) {
-              offsetX *= audioMasterHz / distance;
-              offsetY *= audioMasterHz / distance;
+            if (distance > STICK_RADIUS_PX) {
+              offsetX *= STICK_RADIUS_PX / distance;
+              offsetY *= STICK_RADIUS_PX / distance;
             }
-            stickX = offsetX / audioMasterHz;
-            stickY = -offsetY / audioMasterHz;
+            stickX = offsetX / STICK_RADIUS_PX;
+            stickY = -offsetY / STICK_RADIUS_PX;
             if (touchUi) {
               touchUi.nub.style.transform = `translate3d(${offsetX.toFixed(1)}px,${offsetY.toFixed(1)}px,0)`;
             }
@@ -631,11 +636,11 @@ function createInput(ctx: GameContext) {
     const lookX = deadzone(pad.axes[2] || 0),
       lookY = deadzone(pad.axes[3] || 0);
     if (gameplay) {
-      input.look.dx += lookX * Math.abs(lookX) * audioMaxVoices * dt * input.sensitivity;
+      input.look.dx += lookX * Math.abs(lookX) * PAD_LOOK_RATE * dt * input.sensitivity;
       input.look.dy +=
         lookY *
         Math.abs(lookY) *
-        audioMaxVoices *
+        PAD_LOOK_RATE *
         0.7 *
         dt *
         input.sensitivity *
@@ -739,10 +744,10 @@ function createInput(ctx: GameContext) {
             return 0;
           })();
       if (turnX) {
-        input.look.dx += turnX * audioPitchScale * dt;
+        input.look.dx += turnX * KEY_TURN_RATE * dt;
       }
       if (turnY) {
-        input.look.dy += turnY * audioPitchScale * 0.6 * dt;
+        input.look.dy += turnY * KEY_TURN_RATE * 0.6 * dt;
       }
     }
     input.move.x = moveX;
