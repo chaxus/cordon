@@ -79,6 +79,8 @@ type RenderApi = {
   lightPool: ReturnType<typeof createLightPool>;
   /** Procedural surface bake: returns GPU-registered shim textures (materials/index.ts). */
   bakeSurface: (req: BakeSurfaceRequest) => { albedo: Texture; orm: Texture; normal: Texture };
+  /** Frees textures bakeSurface returned (their GPU textures are destroyed); materials call it after a rebake. */
+  releaseBake: (textures: readonly Texture[]) => void;
   onLevelReady: () => void;
   /** Called before the main frame (legacy addPrePass: planar reflections update reflection maps here). */
   addPrePass: (pass: PrePass) => void;
@@ -308,6 +310,9 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
   const resources = createResourceTable();
   const registered = new WeakMap<object, GPUTexture>();
   const reflOwners = Array.from({ length: MAX_REFLECTIONS }, () => new Set<ResourceId>());
+  /** GPU textures behind the shim textures bakeSurface hands out, so releaseBake can destroy them. */
+  const bakedGpu = new WeakMap<Texture, GPUTexture>();
+  const releaseQueue: Texture[] = [];
   const api: RenderApi = {
     kind: 'webgpu',
     lightPool,
@@ -332,6 +337,7 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         t.repeat.set(1 / req.tile[0], 1 / req.tile[1]);
         if (srgb) t.colorSpace = SRGBColorSpace;
         gpu.textures.register(resources.id(t), gpuTex);
+        bakedGpu.set(t, gpuTex);
         return t;
       };
       return {
@@ -339,6 +345,11 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
         orm: wrap(baked.orm, false),
         normal: wrap(baked.normal, false),
       };
+    },
+    releaseBake: (textures) => {
+      // Freed at the start of the next frame: a rebake can run inside a frame (the automatic quality drop) whose list
+      // was already extracted with these textures
+      releaseQueue.push(...textures);
     },
     onLevelReady: (): void => {
       const rawBoxes =
@@ -391,6 +402,15 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
       }
     },
     frame: (dt: number): void => {
+      if (releaseQueue.length) {
+        for (const t of releaseQueue.splice(0)) {
+          const gpuTex = bakedGpu.get(t);
+          if (!gpuTex) continue;
+          gpu.textures.drop(resources.id(t));
+          gpuTex.destroy();
+          bakedGpu.delete(t);
+        }
+      }
       // Keep camera aspect in sync on window/fullscreen change (HUD resize listener does not call api.resize)
       gpu.resize();
       const [rw, rh] = gpu.renderSize();
@@ -460,6 +480,10 @@ async function createRender(raw: GameContext): Promise<RenderApi> {
     }): void => {
       // 同旧版 ctx.quality = quality：HUD 调了这里就不再自己写，雨、反射、贴图档都读 ctx.quality
       if (quality) (raw as { quality?: unknown }).quality = { ...quality };
+      // Bakes follow the preset's texture size (only the sets whose size changes are rebaked)
+      const tex = (quality as { tex?: number } | undefined)?.tex;
+      if (tex)
+        (raw as { mats?: { setTexSize?: (size: number) => number } }).mats?.setTexSize?.(tex);
       qualityName = quality?.name ?? qualityName;
       syncQualityToGpu(
         (quality ?? raw.quality) as

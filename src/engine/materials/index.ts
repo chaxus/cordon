@@ -42,6 +42,8 @@ interface MatsHost {
       bump: number;
       tile: readonly [number, number];
     }) => { albedo: Texture; orm: Texture; normal: Texture };
+    /** Frees textures bakeSurface returned (render/index.ts). */
+    releaseBake?: (textures: readonly Texture[]) => void;
   };
   params?: { tex?: string; wet?: string };
   quality?: { tex?: number };
@@ -77,8 +79,8 @@ const createMaterials = async function createMaterials(raw: GameContext) {
   // Bake on GPU via render.bakeSurface; otherwise flat-color fallback below
   const gpuBake = ctx.render?.bakeSurface;
   const params = ctx.params ?? {},
-    requestedTexSize = +(params.tex || 0) || (ctx.quality && ctx.quality.tex) || 1_024,
-    baseTexSize = Math.min(requestedTexSize, 1_024),
+    // A `tex` URL param pins the size; otherwise it follows the quality preset (setTexSize)
+    pinnedTexSize = +(params.tex || 0),
     // WebGPU renderer shell has no capabilities; effectively 1 here—see docs/design-notes.md for aniso 8 benchmarks
     anisotropy = 1,
     sharedUniforms = {
@@ -87,6 +89,8 @@ const createMaterials = async function createMaterials(raw: GameContext) {
       },
     },
     bakeStats = { sets: 0, bytes: 0, ms: 0 };
+  let requestedTexSize = pinnedTexSize || (ctx.quality && ctx.quality.tex) || 1_024,
+    baseTexSize = Math.min(requestedTexSize, 1_024);
   const bakedSets = new Map();
   const resolveTexSize = function resolveTexSize(stamp: TexStamp): number {
     const texSize = Math.round(baseTexSize * stamp.size);
@@ -310,6 +314,36 @@ const createMaterials = async function createMaterials(raw: GameContext) {
         baked += 1;
       }
       return baked;
+    },
+    /**
+     * Follow a new quality preset's texture size: rebakes only the sets whose size changes, swaps the new textures onto
+     * the materials that use them and frees the old ones. Returns how many sets were rebaked.
+     */
+    setTexSize(size: number): number {
+      const next = pinnedTexSize || size || 1_024;
+      if (next === requestedTexSize) return 0;
+      requestedTexSize = next;
+      baseTexSize = Math.min(next, 1_024);
+      let rebaked = 0;
+      for (const [key, old] of [...bakedSets.entries()] as [string, BakedTextureSet][]) {
+        const stamp = atKey(decalsStamp, key) as TexStamp | undefined;
+        if (!stamp || resolveTexSize(stamp) === old.size) continue;
+        bakedSets.delete(key);
+        bakeStats.sets -= 1;
+        bakeStats.bytes -= old.size * old.size * 4 * 1.34 * 3;
+        const fresh = bakeTextureSet(key);
+        for (const mat of materialCache.values()) {
+          if (mat.userData['set'] !== key || !(mat instanceof MeshStandardMaterial)) continue;
+          mat.map = fresh.albedo;
+          mat.normalMap = fresh.normal;
+          mat.roughnessMap = fresh.orm;
+          mat.metalnessMap = fresh.orm;
+          mat.aoMap = fresh.orm;
+        }
+        ctx.render?.releaseBake?.([old.albedo, old.orm, old.normal]);
+        rebaked += 1;
+      }
+      return rebaked;
     },
     stats() {
       return {

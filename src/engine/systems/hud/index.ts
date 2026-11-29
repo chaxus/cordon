@@ -1078,6 +1078,11 @@ const hudLoadSettings = function hudLoadSettings() {
   }
   return settings;
 };
+/** The quality preset the player saved in the menu ('' for auto), so boot bakes materials at its size. */
+export const savedQualityName = (): string => {
+  const { quality } = hudLoadSettings();
+  return quality === 'auto' ? '' : quality;
+};
 const hudSaveSettings = function hudSaveSettings(settings: HudSettings): void {
   try {
     localStorage.setItem(hudSettingsKey, JSON.stringify(settings));

@@ -21,7 +21,7 @@ import { createRadioChatter } from './systems/radio-chatter';
 import { createEnemies, enemiesModule } from './systems/enemies';
 import { createFx, fxModule } from './systems/fx';
 import { createGame } from './systems/game';
-import { createHud } from './systems/hud';
+import { createHud, savedQualityName } from './systems/hud';
 import { createInput } from './systems/input';
 import { createPlayer } from './systems/player';
 import { createWeapon, weaponModule } from './systems/weapon';
@@ -294,7 +294,7 @@ const boot = async function boot(): Promise<void> {
   applyRunVariations(resolvedRun);
   syncEnemyTelegraphFromRun();
 
-  const quality = resolveQuality(params['q'] || (params['shot'] ? 'test' : ''));
+  const quality = resolveQuality(params['q'] || (params['shot'] ? 'test' : savedQualityName()));
   quality.rain = Math.max(0, Math.min(1.6, quality.rain * runVariations.mood.rainScale));
 
   const ctx: GameContext = {
