@@ -210,9 +210,9 @@ export async function createWeapon(raw: GameContext) {
 
   // Shared PBR weapon materials with procedural rifleDetail surface breakup.
   const matAnodised = new MeshStandardMaterial({
-    color: new Color(0.045, 0.048, 0.055),
-    roughness: 0.4,
-    metalness: 0.45,
+    color: new Color(0.05, 0.053, 0.06),
+    roughness: 0.34,
+    metalness: 0.55,
     vertexColors: true,
   });
   matAnodised.name = 'rifle_anodised';
@@ -227,9 +227,9 @@ export async function createWeapon(raw: GameContext) {
   matMatte.name = 'rifle_matte';
 
   const matPhosphate = new MeshStandardMaterial({
-    color: new Color(0.055, 0.055, 0.058),
-    roughness: 0.5,
-    metalness: 0.7,
+    color: new Color(0.065, 0.064, 0.066),
+    roughness: 0.46,
+    metalness: 0.78,
     vertexColors: true,
   });
   matPhosphate.name = 'rifle_phosphate';
@@ -243,6 +243,28 @@ export async function createWeapon(raw: GameContext) {
   });
   matPolymer.name = 'rifle_polymer';
   rifleDetail(matPolymer, 2);
+
+  // Oiled wood furniture: warmer, glossier, a dielectric whose albedo comes from the vertex tone and the grain
+  const matWood = new MeshStandardMaterial({
+    color: new Color(0.026, 0.028, 0.034),
+    roughness: 0.48,
+    metalness: 0,
+    vertexColors: true,
+  });
+  matWood.name = 'rifle_wood';
+  rifleDetail(matWood, 3);
+
+  // Cerakote / baked paint over a chassis: satin, a hint of metal flake showing through
+  const matCerakote = new MeshStandardMaterial({
+    color: new Color(0.05, 0.05, 0.048),
+    roughness: 0.55,
+    metalness: 0.08,
+    vertexColors: true,
+  });
+  matCerakote.name = 'rifle_cerakote';
+  rifleDetail(matCerakote, 4);
+
+  const furnitureMat = { polymer: matPolymer, wood: matWood, cerakote: matCerakote } as const;
 
   const matBrass = getMat('brass');
   const gloveMaterial = getMat('glove_fabric');
@@ -564,7 +586,7 @@ export async function createWeapon(raw: GameContext) {
     group.add(
       makeMesh(geos.ano, matAnodised),
       makeMesh(geos.gun, matPhosphate),
-      makeMesh(geos.poly, matPolymer),
+      makeMesh(geos.poly, furnitureMat[def.model.furniture ?? 'polymer']),
       makeMesh(geos.plain, matMatte),
     );
     const boltMesh = makeMesh(geos.bolt, matPhosphate);

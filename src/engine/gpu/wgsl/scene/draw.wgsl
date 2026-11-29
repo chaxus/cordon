@@ -98,7 +98,8 @@ fn dDrops(uv: vec2f, cell: f32, seed: f32) -> vec2f {
 override ALPHA_COVERAGE: bool = false;
 // Normal map at 2× screen derivatives (one mip earlier): sub-pixel detail no longer moiré; lost detail folded into roughness via normal length below
 const NRM_LOD = 2.0;
-struct Pac { rough: f32, wet: f32, drop: f32, h: f32 };
+/** tint: albedo multiplier (wood grain, paint mottling); 1 = unchanged. */
+struct Pac { rough: f32, wet: f32, drop: f32, h: f32, tint: vec3f };
 fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
   let dAn = abs(oN);
   let dUV = select(select(dP.xy, dP.zy, dAn.x > dAn.z), dP.xz, dAn.y > dAn.x && dAn.y > dAn.z);
@@ -107,6 +108,7 @@ fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
   let dFine = dn3(dP * 2400.0);
   var dHt = 0.0;
   var dR = 0.0;
+  var tint = vec3f(1.0);
   if (kind < 0.5) {
     let scuff = smoothstep(0.70, 0.9, dn3(dP * vec3f(420.0, 420.0, 26.0) + 3.0));
     let smudge = smoothstep(0.55, 0.8, dn3(dP * 55.0 + 11.0));
@@ -117,10 +119,30 @@ fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
     let streak = dn3(vec3f(dP.z * 950.0, 1.0, 2.0));
     dR = (streak - 0.5) * 0.26 + (dSm - 0.5) * 0.14 + (dFine - 0.5) * 0.10;
     dHt = ring * 0.000014 + dFine * 0.000010;
-  } else {
+  } else if (kind < 2.5) {
     let st = dn3(dP * 1500.0) * 0.6 + dn3(dP * 3100.0 + 5.0) * 0.4;
     dR = (dSm - 0.5) * 0.18 + (st - 0.5) * 0.14 - smoothstep(0.6, 0.85, dSm2) * 0.10;
     dHt = st * 0.000075;
+  } else if (kind < 3.5) {
+    // Wood (oiled / lacquered birch-walnut): fine grain lines (a few mm apart) run along the gun (z), wavy and
+    // uneven, over broad darker figure; pores between the lines
+    let warp = dn3(dP * vec3f(90.0, 90.0, 8.0)) * 2.0 + dn3(dP * vec3f(300.0, 300.0, 20.0)) * 0.6;
+    let grain = sin(dP.x * 700.0 + dP.y * 900.0 + warp * 7.0);
+    let lines = smoothstep(0.35, 1.0, grain);
+    let latewood = smoothstep(-0.6, 0.2, sin(dP.x * 230.0 + dP.y * 300.0 + warp * 3.0));
+    let figure = dn3(dP * vec3f(22.0, 22.0, 4.0));
+    let base = (0.62 + 0.55 * figure) * (1.0 - 0.18 * latewood);
+    tint = vec3f(base) * (vec3f(1.0) - vec3f(0.22, 0.26, 0.28) * lines);
+    // Lacquer worn duller where hands go (broad patches), glossy elsewhere; pores rough
+    dR = -0.14 + smoothstep(0.55, 0.8, dSm) * 0.24 + lines * 0.14 + (dFine - 0.5) * 0.05;
+    dHt = -lines * 0.00003 + dFine * 0.000008;
+  } else {
+    // Cerakote / baked paint: fine orange-peel speckle, faint mottling, scuffed lighter on high spots
+    let peel = dn3(dP * 2600.0) * 0.6 + dn3(dP * 900.0 + 3.0) * 0.4;
+    let mottle = dn3(dP * 40.0 + 2.0);
+    tint = vec3f(0.92 + 0.16 * mottle) + vec3f(0.06) * smoothstep(0.72, 0.9, dSm2);
+    dR = (peel - 0.5) * 0.10 + (dSm - 0.5) * 0.10 + smoothstep(0.72, 0.9, dSm2) * -0.15;
+    dHt = peel * 0.00003;
   }
   let dUp = smoothstep(0.30, 0.75, wN.y) * rain;
   // Droplets only on upward faces: dUp=0 zeros result anyway — skip 18 taps (dDrops no derivatives, non-uniform branch OK)
@@ -135,6 +157,7 @@ fn rifleDetail(dP: vec3f, oN: vec3f, wN: vec3f, kind: f32, rain: f32) -> Pac {
   o.wet = dUp * (0.5 + 0.5 * smoothstep(0.3, 0.7, dSm));
   o.rough = dR;
   o.h = dHt + max(dD1.x, dD2.x) * dUp * 0.32;
+  o.tint = tint;
   return o;
 }
 
@@ -186,7 +209,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let mapUvWidth = fwidth(mapUv);
   let faceN = normalize(cross(posDx, posDy));
   // Rifle detail: height inside branch; dpdx/dpdy taken at top-level uniform flow
-  var pac = Pac(0.0, 0.0, 0.0, 0.0);
+  var pac = Pac(0.0, 0.0, 0.0, 0.0, vec3f(1.0));
   let pacOn = (f & FLAG_RIFLE) != 0u;
   if (pacOn) {
     pac = rifleDetail(in.opos, in.onrm, normalize(model3Of(obj) * in.onrm), obj.n1.w, obj.n2.w);
@@ -392,8 +415,8 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   if (pacOn) {
     rough = clamp(rough + pac.rough, 0.10, 1.0);
     rough = mix(rough, rough * 0.5, pac.wet);
-    rough = mix(rough, 0.10, pac.drop);
-    diffuseColor = vec4f(diffuseColor.rgb * (1.0 - 0.18 * pac.wet), diffuseColor.a);
+    rough = mix(rough, 0.16, pac.drop * 0.7);
+    diffuseColor = vec4f(diffuseColor.rgb * pac.tint * (1.0 - 0.18 * pac.wet), diffuseColor.a);
   }
   if ((sl & SL_FX) != 0u) {
     rough += obj.slMacro.y * ((slMac2 - 0.5) * 1.4 + (slMac - 0.5) * 0.8);
@@ -469,6 +492,20 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let diffuseI = diffuse * (1.0 - max(max(total.r, total.g), total.b));
   let cwIrr = irradiance / PI;
   color += diffuseI * cwIrr * ao;
+  // Viewmodel light rig (as a product shot's): a key from above-right of the camera and a rim from behind the gun,
+  // fixed to the view so the weapon always shows its form and gloss, scaled by the scene's ambient so a night stays dark
+  if (frame.screen.z > 0.0) {
+    let toWorld = transpose(mat3x3f(frame.view[0].xyz, frame.view[1].xyz, frame.view[2].xyz));
+    let amb = dot(cwIrr, vec3f(0.2126, 0.7152, 0.0722)) * frame.screen.z * ao;
+    let keyL = normalize(toWorld * vec3f(0.55, 0.7, 0.45));
+    let rimL = normalize(toWorld * vec3f(-0.5, 0.45, -0.75));
+    if (dot(N, keyL) > 0.0) {
+      color += directLight(keyL, vec3f(1.0, 0.96, 0.9) * amb * 2.2, N, V, diffuse, spec, rough, dk);
+    }
+    if (dot(N, rimL) > 0.0) {
+      color += directLight(rimL, vec3f(0.85, 0.92, 1.0) * amb * 1.6, N, V, diffuse, spec, rough, dk);
+    }
+  }
   color += (radiance * fssEss + multi * cwIrr) * specOcclusion(dotNV, ao, rough);
   color += obj.emissive.rgb;
   return vec4f(color, diffuseColor.a);

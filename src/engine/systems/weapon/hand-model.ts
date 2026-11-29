@@ -59,16 +59,16 @@ const tint = (hex: number): RGB => {
   return [rgb[0]! / FABRIC_BASE[0]!, rgb[1]! / FABRIC_BASE[1]!, rgb[2]! / FABRIC_BASE[2]!];
 };
 
-/** The colours of the various parts of the gloves are: wolf tans, a deeper fingertip and suture, black pads, gray wrist bands, orange zipper, deep blue sleeves. */
+/** Glove colours: ranger-green fabric, dark leather palm and fingertips, black pads, gray straps, a muted pull tab, navy sleeves. */
 const TINT = {
-  fabric: tint(0xb9976b),
-  suede: tint(0x8c6c4c),
-  seam: tint(0x86694b),
+  fabric: tint(0x55574b),
+  suede: tint(0x3b352e),
+  seam: tint(0x3f3d35),
   pad: tint(0x3a3a3c),
   strap: tint(0x6e6a64),
-  tab: tint(0xf06a1e),
-  sleeve: tint(0x283a58),
-  cuff: tint(0x1f2a40),
+  tab: tint(0x8a5a32),
+  sleeve: tint(0x2a3346),
+  cuff: tint(0x1d2330),
   groove: tint(0x1c1c1d),
   /** Armored rubber material, vertex only slightly. */
   armor: [1, 1, 1.05],
