@@ -80,7 +80,14 @@ import {
   genShellBounce,
   genWhiz,
 } from './weapons';
-import { genPistolShot, genShotgunShot, genSmgShot } from './weapon-shots';
+import {
+  genAkShot,
+  genBoltCycle,
+  genPistolShot,
+  genShotgunShot,
+  genSmgShot,
+  genSniperShot,
+} from './weapon-shots';
 
 export type SoundGenFn = (
   sampleRate: number,
@@ -158,6 +165,26 @@ export const fxSoundBank: Record<string, SoundSpec> = {
     pri: 9,
     boot: 1,
   },
+  ak_shot: {
+    gen: genAkShot,
+    n: 4,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.97,
+    bus: 'near',
+    max: 5,
+    pri: 9,
+    boot: 1,
+  },
+  sniper_shot: {
+    gen: genSniperShot,
+    n: 3,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.95,
+    bus: 'near',
+    max: 3,
+    pri: 9,
+    boot: 1,
+  },
   rifle_tail_out: {
     gen: genRifleTailOut,
     n: 2,
@@ -211,6 +238,15 @@ export const fxSoundBank: Record<string, SoundSpec> = {
     n: 1,
     sampleRate: SAMPLE_RATE_UI,
     peak: 0.8,
+    bus: 'near',
+    max: 2,
+    pri: 6,
+  },
+  bolt_cycle: {
+    gen: genBoltCycle,
+    n: 2,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.7,
     bus: 'near',
     max: 2,
     pri: 6,
@@ -752,6 +788,7 @@ export const fxBusWorld: readonly string[] = [
   'reload_magout',
   'reload_magin',
   'reload_bolt',
+  'bolt_cycle',
   'shell_bounce',
   'impact_concrete',
   'impact_metal',

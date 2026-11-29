@@ -1,5 +1,6 @@
 /**
- * Carvings on the gun (laser etching): Directed by a poster at the time of operation, with a small set of diamonds attached to the gun ' s surface.
+ * Stamped markings on the rifle: drawn into a canvas atlas at run time, applied as small quads on the gun's surface.
+ * All text is fictional / generic (selector letters, serial, range scale); no real maker marks.
  *
  * Atlas is automatically lined by labels (a row of rows of rows and lines of rows of rows); each label starts with a dark side (striped shadow), followed by a grey word.
  * In the end, the words were worn a little bit with hundreds of scratches. The location table of the sticker is in rifle-model.ts (RIFLE MARKINGS).
@@ -23,10 +24,8 @@ type Draw = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 type Label = { h: number; measure: (g: CanvasRenderingContext2D) => number; draw: Draw };
 
 const ETCH = 'rgba(206, 210, 206, 0.95)';
-const ETCH_RED = 'rgba(232, 86, 52, 0.96)';
 const ETCH_SHADOW = 'rgba(0, 0, 0, 0.5)';
-// Use all the fonts on the system and do not wait for web fonts to be loaded
-const DISPLAY = '"Avenir Next Condensed", "DIN Condensed", "Arial Narrow", sans-serif';
+// Use system fonts (with Cyrillic coverage) and do not wait for web fonts to load
 const LABEL = '"DIN Alternate", "Helvetica Neue", Arial, sans-serif';
 const MONO = '"SF Mono", Menlo, Consolas, monospace';
 /** The distance staggered from the shadow to the right is measured by the proportion of the word. */
@@ -56,34 +55,8 @@ const text = (s: string, size: number, font: string, color = ETCH, weight = 'nor
   };
 };
 
-/** A few lines of small words (alert), left alignment, with a maximum width. */
-const lines = (rows: readonly string[], size: number): Label => {
-  const f = `${size}px ${LABEL}`,
-    step = size * 1.35;
-  return {
-    h: Math.ceil(step * rows.length),
-    measure: (g) => {
-      g.font = f;
-      return Math.ceil(Math.max(...rows.map((r) => g.measureText(r).width))) + MARGIN * 2;
-    },
-    draw: (g) => {
-      g.font = f;
-      g.textAlign = 'left';
-      g.textBaseline = 'middle';
-      const d = Math.max(1, size * DEPTH);
-      rows.forEach((row, i) => {
-        const y = step * (i + 0.5);
-        g.fillStyle = ETCH_SHADOW;
-        g.fillText(row, MARGIN + d, y + d);
-        g.fillStyle = ETCH;
-        g.fillText(row, MARGIN, y);
-      });
-    },
-  };
-};
-
-/** Plant indicator: An arrow consisting of three slashes, placed in a rounded box. */
-const emblem = (s: number): Label => ({
+/** Fictional arsenal proof: an arrow inside a triangle. */
+const proof = (s: number): Label => ({
   h: s,
   measure: () => s,
   draw: (g) => {
@@ -92,43 +65,36 @@ const emblem = (s: number): Label => ({
       [ETCH, 0],
     ] as const) {
       g.strokeStyle = color;
-      g.fillStyle = color;
-      g.lineWidth = s * 0.07;
+      g.lineWidth = s * 0.08;
       g.beginPath();
-      g.roundRect(s * 0.08 + d, s * 0.08 + d, s * 0.84, s * 0.84, s * 0.16);
+      g.moveTo(s * 0.5 + d, s * 0.1 + d);
+      g.lineTo(s * 0.92 + d, s * 0.86 + d);
+      g.lineTo(s * 0.08 + d, s * 0.86 + d);
+      g.closePath();
       g.stroke();
-      for (let k = 0; k < 3; k += 1) {
-        const x = s * (0.24 + k * 0.17) + d;
-        g.beginPath();
-        g.moveTo(x, s * 0.74 + d);
-        g.lineTo(x + s * 0.12, s * 0.74 + d);
-        g.lineTo(x + s * 0.26, s * 0.26 + d);
-        g.lineTo(x + s * 0.14, s * 0.26 + d);
-        g.closePath();
-        g.fill();
-      }
+      g.beginPath();
+      g.moveTo(s * 0.5 + d, s * 0.74 + d);
+      g.lineTo(s * 0.5 + d, s * 0.34 + d);
+      g.moveTo(s * 0.38 + d, s * 0.48 + d);
+      g.lineTo(s * 0.5 + d, s * 0.34 + d);
+      g.lineTo(s * 0.62 + d, s * 0.48 + d);
+      g.stroke();
     }
   },
 });
 
-/** All labels. The font Estimate by the height upheld on the gun: 90 upper and lower, 24 to 36. */
+/** All labels; font size in pixels is chosen from the label's height on the gun. */
 const LABELS: Record<string, Label> = {
-  model: text('TR-4', 90, DISPLAY, ETCH, 'bold'),
-  maker: text('LINESMAN ARMS · K-LINE', 34, LABEL, ETCH, '500'),
-  cal: text('CAL 5.8×40 · SN TR-004217', 26, MONO),
-  safe: text('S', 36, LABEL, ETCH, 'bold'),
-  semi: text('1', 36, LABEL, ETCH, 'bold'),
-  auto: text('A', 36, LABEL, ETCH_RED, 'bold'),
-  rack: text('P9-07', 96, DISPLAY, 'rgba(226, 220, 196, 0.93)', 'bold'),
-  warn: lines(['CLEAR CHAMBER BEFORE STOWAGE', 'CONTRACTED PERSONNEL ONLY', 'KL-REG 44/7'], 24),
-  optic: text('HX-2 REFLEX', 44, LABEL, ETCH, '600'),
-  logo: emblem(104),
-  r2: text('T2', 28, MONO),
-  r4: text('T4', 28, MONO),
-  r6: text('T6', 28, MONO),
-  r8: text('T8', 28, MONO),
-  r10: text('T10', 28, MONO),
-  r12: text('T12', 28, MONO),
+  av: text('АВ', 40, LABEL, ETCH, 'bold'),
+  od: text('ОД', 40, LABEL, ETCH, 'bold'),
+  serial: text('ТЛ 1959 № 0471', 30, MONO),
+  cover: text('0471', 30, MONO),
+  proof: proof(96),
+  lp: text('П', 32, LABEL, ETCH, 'bold'),
+  l2: text('2', 30, MONO),
+  l4: text('4', 30, MONO),
+  l6: text('6', 30, MONO),
+  l8: text('8', 30, MONO),
 };
 
 const ATLAS_W = 1024;

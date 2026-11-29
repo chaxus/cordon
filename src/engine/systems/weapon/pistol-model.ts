@@ -1,10 +1,19 @@
 /**
- * Procedural first-person model for the P12 Sidearm, a compact striker-fired 9mm pistol.
+ * Procedural first-person model for the P12 Sidearm, a full-size striker-fired 9mm pistol
+ * built on the Glock 17 Gen 4 pattern (fictional name, no maker's logo or real markings).
+ *
+ * Read-as-Glock cues: boxy slide with a flat top, small 45° top chamfers and a squared nose;
+ * vertical rear-only slide serrations; polymer U-notch rear sight with a white U outline and
+ * a white-dot front post; flat extractor plate on the right; squared, slightly hooked trigger
+ * guard with a checkered front; single-slot accessory rail; horizontal takedown lever recess
+ * above the guard; small slide-stop lever pivoting on the trigger pin; curved polymer trigger
+ * with the central safety blade; finger-grooved front strap, humped backstrap and RTF-style
+ * pyramid texture on the grip.
  *
  * Uses `RifleGeometries` material channels:
- * - `bolt` holds the entire reciprocating steel slide (blows back on every shot and locks
+ * - `bolt` holds the entire reciprocating nitrided slide (blows back on every shot and locks
  *   rearward on an empty magazine): core, side skins with cut serrations, ejection port,
- *   optic cover plate, three-dot sights, extractor;
+ *   sights, extractor, slide cover plate, engraving blocks;
  * - `handle` holds the left-side slide-stop lever;
  * - `mag` + `round` represent the removable angled grip magazine + top 9mm round.
  * The barrel (its hood fills the ejection port) stays in `gun`, so a locked-back slide exposes
@@ -46,20 +55,24 @@ export const PISTOL = {
 
 type P2 = readonly [number, number];
 
-/** 顶点色：材质底色都很暗，这里只乘明暗；白点、氚光点要乘很大才亮得起来。 */
+/**
+ * 顶点色：材质底色都很暗，这里只乘明暗；白色瞄具要乘很大才亮得起来。
+ * 套筒（磷化金属材质）偏冷灰黑，框架（聚合物材质）是中性纯黑，两种黑要能分得开。
+ */
 const T = {
-  slide: [1.0, 1.02, 1.1],
+  slide: [1.12, 1.13, 1.2],
   slideEdge: [1.6, 1.62, 1.72],
   slideDark: [0.5, 0.5, 0.54],
-  plate: [1.35, 1.37, 1.45],
+  cover: [0.72, 0.72, 0.75],
+  engrave: [2.3, 2.3, 2.4],
   screw: [3.2, 3.2, 3.3],
   white: [15, 15, 14.5],
-  tritium: [3, 26, 7],
   barrel: [2.7, 2.62, 2.5],
   steel: [0.85, 0.85, 0.9],
   blade: [2.4, 2.4, 2.5],
-  frame: [1.55, 1.5, 1.36],
-  frameDeep: [1.2, 1.16, 1.06],
+  frame: [1.3, 1.3, 1.27],
+  frameDeep: [1.02, 1.02, 1.0],
+  trigger: [1.15, 1.15, 1.13],
   pin: [2.4, 2.4, 2.5],
   dark: [0.03, 0.03, 0.035],
   magBody: [2.3, 2.35, 2.5],
@@ -266,14 +279,23 @@ const stipple = (
 // ---------------------------------------------------------------------------------------------
 // Dimensions
 
-/** Slide: half width, inner core half width, bottom, top, chamfer start on the side, top flat half width. */
-const SL = { hw: 0.0125, core: 0.011, y0: -0.0065, y1: 0.0245, cy: 0.0185, top: 0.0094 };
+/** Slide: half width, inner core half width, bottom, top, top-chamfer start on the side, top flat half width. */
+const SL = { hw: 0.0125, core: 0.011, y0: -0.0065, y1: 0.0245, cy: 0.0222, top: 0.0103 };
 /** Slide stations along the bore (u = −z): rear face, port rear / front, front face, nose. */
 const SU = { rear: -0.053, portR: 0.0145, portF: 0.0515, front: 0.162, nose: 0.1665 };
 /** Grip tube stations along U from G0: magwell flare bottom, tube bottom, tube top (meets frame). */
 const GA = { flare: -0.06, bottom: -0.0505, top: 0.036 };
 /** Frame half width. */
 const FW = 0.0118;
+/** Trigger pin (the slide-stop lever pivots on it): y, z. */
+const TRIGGER_PIN = [-0.0098, -0.0455] as const;
+
+/** Arc points (centre ca, cb; radius r) from angle t0 to t1, inclusive. */
+const arc = (ca: number, cb: number, r: number, t0: number, t1: number, segs: number): P2[] =>
+  Array.from({ length: segs + 1 }, (_, k) => {
+    const t = t0 + ((t1 - t0) * k) / segs;
+    return [ca + Math.cos(t) * r, cb + Math.sin(t) * r] as P2;
+  });
 
 // ---------------------------------------------------------------------------------------------
 // Slide (`bolt`)
@@ -301,24 +323,25 @@ const slideCore = (): BufferGeometry[] => {
     [-hw, cy],
     [-core, cy - 0.0013],
   ];
+  // Squared nose with a broad chamfer all round, a touch narrower than the slide.
   const nose: P2[] = [
-    [-0.0113, -0.0058],
-    [0.0113, -0.0058],
-    [0.0113, 0.0168],
-    [0.0086, 0.0233],
-    [-0.0086, 0.0233],
-    [-0.0113, 0.0168],
+    [-0.0119, -0.006],
+    [0.0119, -0.006],
+    [0.0119, 0.0205],
+    [0.0098, 0.0236],
+    [-0.0098, 0.0236],
+    [-0.0119, 0.0205],
   ];
   return [
     paint(section(full, SU.rear, SU.portR, 0.0006), T.slide),
     // Unbevelled and overlapping its neighbours, so the left wall reads as one piece.
     paint(section(port, SU.portR - 0.001, SU.portF + 0.001, 0), T.slide),
     paint(section(full, SU.portF, SU.front, 0.0006), T.slide),
-    paint(section(nose, SU.front - 0.001, SU.nose, 0.0012), T.slide),
+    paint(section(nose, SU.front - 0.001, SU.nose, 0.0013), T.slide),
   ];
 };
 
-/** Side skin over the core: the serrations are slots through it, so they are real grooves. */
+/** Side skin over the core: the rear serrations are slots through it, so they are real grooves. */
 const slideSkin = (sx: 1 | -1): BufferGeometry => {
   const { y0, cy, hw, core } = SL;
   const yTop = cy - 0.0004;
@@ -335,12 +358,10 @@ const slideSkin = (sx: 1 | -1): BufferGeometry => {
           [SU.rear, yTop],
         ]
       : rect(SU.rear, y0, SU.front, yTop);
+  // Gen 4 pattern: straight vertical cuts at the rear only, wide grooves, narrow lands.
   const holes: P2[][] = [];
-  for (let k = 0; k < 8; k += 1) {
-    holes.push(groove(-0.0485 + k * 0.0029, -0.0028, 0.0158, 0.0016, 0.0026));
-  }
-  for (let k = 0; k < 6; k += 1) {
-    holes.push(groove(0.1285 + k * 0.0029, -0.0028, 0.0158, 0.0016, 0.0026));
+  for (let k = 0; k < 9; k += 1) {
+    holes.push(groove(-0.0485 + k * 0.0034, -0.0035, 0.0196, 0.0019, 0));
   }
   const b = 0; // sharp machined slot edges, a third of the wall triangles
   return paint(
@@ -351,70 +372,73 @@ const slideSkin = (sx: 1 | -1): BufferGeometry => {
 
 const sights = (): BufferGeometry[] => {
   const out: BufferGeometry[] = [];
-  // Rear sight: square notch, two dots on the face toward the eye.
+  // Rear sight: polymer block with a round-bottomed U notch; the front dot sits inside the U.
+  const rn = 0.0017,
+    yc = 0.0285,
+    yt = 0.0316;
   const rear: P2[] = [
-    [-0.0074, 0.0238],
-    [0.0074, 0.0238],
-    [0.0074, 0.031],
-    [0.0064, 0.0318],
-    [0.0017, 0.0318],
-    [0.0017, 0.0268],
-    [-0.0017, 0.0268],
-    [-0.0017, 0.0318],
-    [-0.0064, 0.0318],
-    [-0.0074, 0.031],
+    [-0.0068, 0.0238],
+    [0.0068, 0.0238],
+    [0.0068, 0.0306],
+    [0.0059, yt],
+    [rn, yt],
+    ...arc(0, yc, rn, 0, -Math.PI, 6),
+    [-rn, yt],
+    [-0.0059, yt],
+    [-0.0068, 0.0306],
   ];
-  out.push(paint(section(rear, -0.0505, -0.0395, 0.0005), T.slideDark));
+  out.push(paint(section(rear, -0.0505, -0.0405, 0.0004), T.slideDark));
+  // White U outline on the face toward the eye.
+  const ro = rn + 0.0009,
+    ri = rn + 0.00028,
+    yU = yt - 0.0003;
+  const band: P2[] = [
+    [ri, yU],
+    [ro, yU],
+    ...arc(0, yc, ro, 0, -Math.PI, 8),
+    [-ro, yU],
+    [-ri, yU],
+    ...arc(0, yc, ri, -Math.PI, 0, 8),
+  ];
+  out.push(paint(flat(band, X, Y, new Vector3(0, 0, 0.05055)), T.white, 0));
+  // Front post with a white dot on the sight line.
   const front: P2[] = [
-    [-0.0019, 0.0238],
-    [0.0019, 0.0238],
-    [0.0019, 0.0304],
-    [0.0012, 0.0313],
-    [-0.0012, 0.0313],
-    [-0.0019, 0.0304],
+    [-0.0018, 0.0238],
+    [0.0018, 0.0238],
+    [0.0018, 0.0305],
+    [0.0011, 0.0313],
+    [-0.0011, 0.0313],
+    [-0.0018, 0.0305],
   ];
-  out.push(paint(section(front, 0.1445, 0.1555, 0.0005), T.slideDark));
-  const dot = (x: number, z: number) => {
-    out.push(paint(disc(0.00125, 10, X, Y, new Vector3(x, PISTOL.sightY, z)), T.white, 0));
-    out.push(
-      paint(disc(0.00065, 8, X, Y, new Vector3(x, PISTOL.sightY, z + 0.00008)), T.tritium, 0),
-    );
-  };
-  dot(-0.0043, 0.0506);
-  dot(0.0043, 0.0506);
-  dot(0, -0.1444);
+  out.push(paint(section(front, 0.1445, 0.1545, 0.0004), T.slideDark));
+  out.push(paint(disc(0.00115, 10, X, Y, new Vector3(0, PISTOL.sightY, -0.14445)), T.white, 0));
+  return out;
+};
+
+/**
+ * Engraving-style blocks (abstract glyph cells, no real text) on one slide side, laid
+ * forward from u0. A width of 0 is a space.
+ */
+const glyphs = (sx: 1 | -1, u0: number, y0: number, h: number, widths: readonly number[]) => {
+  const out: BufferGeometry[] = [];
+  const x = sx * (SL.hw + 0.00005);
+  let u = u0;
+  for (const w of widths) {
+    if (w > 0) {
+      out.push(
+        sx > 0
+          ? paint(flat(rect(u, y0, u + w, y0 + h), FWD, Y, new Vector3(x, 0, 0)), T.engrave, 0)
+          : paint(flat(rect(-u - w, y0, -u, y0 + h), Z, Y, new Vector3(x, 0, 0)), T.engrave, 0),
+      );
+    }
+    u += (w > 0 ? w : 0.0008) + 0.00045;
+  }
   return out;
 };
 
 const slideDetails = (): BufferGeometry[] => {
   const out: BufferGeometry[] = [];
-  // Optic-cut cover plate over a dark seam, two screws.
-  out.push(
-    paint(
-      planY(
-        roundRect(0.0082, -0.036, -0.004, 0.0018, 0.0018, 2),
-        SL.y1 - 0.0004,
-        SL.y1 + 0.0002,
-        0,
-      ),
-      T.slideDark,
-    ),
-  );
-  out.push(
-    paint(
-      planY(roundRect(0.0075, -0.0353, -0.0047, 0.0014, 0.0014, 2), SL.y1, SL.y1 + 0.0013, 0.0004),
-      T.plate,
-    ),
-  );
-  for (const u of [-0.032, -0.008]) {
-    out.push(
-      paint(
-        new CylinderGeometry(0.0011, 0.0011, 0.0006, 6).translate(0, SL.y1 + 0.0014, -u),
-        T.screw,
-      ),
-    );
-  }
-  // Extractor: raised claw plate behind the port on the right, with its pin.
+  // Extractor: flat plate set in the right side behind the port, its claw bulging at the port.
   const ext = zy([
     [-0.0142, 0.0108],
     [0.006, 0.0112],
@@ -422,9 +446,9 @@ const slideDetails = (): BufferGeometry[] => {
     [0.006, 0.0163],
     [-0.0142, 0.0163],
   ]);
-  out.push(paint(side(ext, SL.hw - 0.0002, SL.hw + 0.0008, 0.0003), T.slideEdge));
-  out.push(paint(pinX(0.0008, SL.hw, SL.hw + 0.0011, 0.0136, 0.0035, 6), T.screw));
-  // Rear cover plate on the slide's back face.
+  out.push(paint(side(ext, SL.hw - 0.0002, SL.hw + 0.0006, 0.0003), T.slideEdge));
+  out.push(paint(pinX(0.0007, SL.hw, SL.hw + 0.0009, 0.0136, 0.0035, 6), T.screw));
+  // Polymer slide cover plate on the back face.
   const back: P2[] = [
     [-0.0078, -0.0045],
     [0.0078, -0.0045],
@@ -433,11 +457,16 @@ const slideDetails = (): BufferGeometry[] => {
     [-0.0062, 0.0195],
     [-0.0078, 0.0175],
   ];
-  out.push(paint(section(back, SU.rear - 0.0009, SU.rear + 0.0004, 0.0003), T.steel));
-  // Guide-rod hole in the front face.
+  out.push(paint(section(back, SU.rear - 0.0009, SU.rear + 0.0004, 0.0003), T.cover));
+  // Recoil-spring hole in the front face.
   out.push(
     paint(disc(0.0032, 10, Y, X, new Vector3(0, -0.0025, -SU.nose - 0.00005)), T.slideDark, 0),
   );
+  // Left side, ahead of the port: model number over a caliber line. Right side: serial.
+  const g = 0.0009;
+  out.push(...glyphs(-1, 0.098, 0.0052, 0.0028, [0.0017, 0.0017]));
+  out.push(...glyphs(-1, 0.098, 0.0012, 0.0016, [g, g, g, g, g, g, g, 0, g, 0.0006, g, g]));
+  out.push(...glyphs(1, 0.0565, -0.0012, 0.0017, [g, g, g, g, g, g]));
   return out;
 };
 
@@ -479,11 +508,8 @@ const barrel = (gun: BufferGeometry[], plain: BufferGeometry[], ano: BufferGeome
     [-0.0078, 0.0222],
   ];
   gun.push(paint(section(hood, 0.015, 0.0512, 0.0006), T.barrel, 0.04));
-  // Chamber mouth (seen with the slide locked back) and loaded-chamber notch.
+  // Chamber mouth (seen with the slide locked back).
   plain.push(paint(disc(0.0049, 10, X, Y, new Vector3(0, y, -0.0149)), T.dark, 0));
-  plain.push(
-    paint(planY(roundRect(0.0011, 0.0156, 0.0196, 0.0008, 0.0008, 1), 0.0228, 0.0233, 0), T.dark),
-  );
   // Guide rod: hidden in the slide, protrudes once the slide locks back.
   ano.push(
     paint(
@@ -495,31 +521,32 @@ const barrel = (gun: BufferGeometry[], plain: BufferGeometry[], ano: BufferGeome
   );
 };
 
-const trigger = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
-  // Flat-faced shoe with a curved toe, recessed above the guard's floor.
+const trigger = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
+  // Curved polymer shoe, toe swept forward, recessed above the guard's floor.
   const shoe = zy([
-    [-0.0205, -0.0172],
-    [-0.0258, -0.0172],
-    [-0.0264, -0.0245],
-    [-0.0268, -0.0305],
-    [-0.0262, -0.0352],
-    [-0.0246, -0.0376],
-    [-0.0228, -0.0374],
-    [-0.0222, -0.0342],
-    [-0.0208, -0.0272],
-    [-0.0198, -0.0215],
+    [-0.0204, -0.0172],
+    [-0.0252, -0.0172],
+    [-0.0262, -0.0225],
+    [-0.027, -0.028],
+    [-0.0268, -0.033],
+    [-0.0257, -0.0368],
+    [-0.0242, -0.0384],
+    [-0.0229, -0.0378],
+    [-0.0229, -0.0338],
+    [-0.022, -0.0285],
+    [-0.0207, -0.0232],
   ]);
-  gun.push(paint(side(shoe, -0.0031, 0.0031, 0.0007), T.steel));
+  poly.push(paint(side(shoe, -0.0031, 0.0031, 0.0008), T.trigger));
   // Safety blade standing proud of the face out of a dark slot.
   const blade = zy([
-    [-0.0258, -0.0252],
-    [-0.0276, -0.0262],
-    [-0.0281, -0.0318],
-    [-0.0272, -0.0346],
-    [-0.0257, -0.034],
+    [-0.0262, -0.024],
+    [-0.0277, -0.0262],
+    [-0.0282, -0.031],
+    [-0.0277, -0.0345],
+    [-0.0262, -0.035],
   ]);
-  gun.push(paint(side(blade, -0.0009, 0.0009, 0.0002), T.blade));
-  plain.push(paint(side(zy(rect(-0.0271, -0.0352, -0.0256, -0.0248)), -0.0014, 0.0014, 0), T.dark));
+  poly.push(paint(side(blade, -0.0009, 0.0009, 0.0002), T.frame));
+  plain.push(paint(side(zy(rect(-0.0272, -0.0352, -0.0256, -0.0238)), -0.0014, 0.0014, 0), T.dark));
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -557,13 +584,15 @@ const frame = (
   ]);
   poly.push(paint(side(profile, -FW, FW, 0.0012), T.frame));
 
-  // Trigger guard: narrow U, squared front, high undercut rear blending into the front strap.
+  // Trigger guard: big squared front leaning slightly forward into a small hook, flat floor,
+  // high undercut rear blending into the front strap.
   const guard = zy([
     [-0.054, -0.0162],
-    [-0.0582, -0.0165],
-    [-0.0586, -0.0452],
-    [-0.0566, -0.0486],
-    [-0.012, -0.0486],
+    [-0.0575, -0.0165],
+    [-0.0592, -0.044],
+    [-0.059, -0.0472],
+    [-0.0574, -0.0487],
+    [-0.012, -0.0487],
     [-0.005, -0.0479],
     [0.0035, -0.0462],
     [0.003, -0.036],
@@ -573,76 +602,93 @@ const frame = (
     [-0.0063, -0.0378],
     [-0.0093, -0.0418],
     [-0.0137, -0.0432],
-    [-0.0506, -0.0432],
-    [-0.0526, -0.0412],
+    [-0.05, -0.0432],
+    [-0.0524, -0.0414],
     [-0.0526, -0.0186],
   ]);
   poly.push(paint(side(guard, -0.0058, 0.0058, 0.0013), T.frame));
+  // Checkered front face: fine horizontal ribs down the guard's front.
+  for (let k = 0; k < 6; k += 1) {
+    const y = -0.0215 - k * 0.0037;
+    const z = -0.0575 + (y + 0.0165) * 0.0618;
+    poly.push(
+      paint(
+        side(zy(rect(z - 0.0006, y - 0.0006, z + 0.0004, y + 0.0006)), -0.0042, 0.0042, 0),
+        T.frameDeep,
+      ),
+    );
+  }
 
-  // Accessory rail under the dust cover: neck + slotted head.
+  // Accessory rail: grooved dust cover with a single cross slot.
   poly.push(
     paint(side(zy(rect(-0.1435, -0.0198, -0.066, -0.017)), -0.0082, 0.0082, 0.0004), T.frameDeep),
   );
+  const slot = -0.112;
   const head: P2[] = [
     [-0.1435, -0.0196],
     [-0.066, -0.0196],
     [-0.0665, -0.0236],
-    [-0.0745, -0.0236],
+    [slot + 0.002, -0.0236],
+    [slot + 0.002, -0.0211],
+    [slot - 0.002, -0.0211],
+    [slot - 0.002, -0.0236],
+    [-0.1428, -0.0236],
   ];
-  for (const zc of [-0.0815, -0.0965, -0.1115, -0.1265]) {
-    head.push(
-      [zc + 0.0019, -0.0236],
-      [zc + 0.0019, -0.0208],
-      [zc - 0.0019, -0.0208],
-      [zc - 0.0019, -0.0236],
-    );
-  }
-  head.push([-0.1428, -0.0236]);
   poly.push(paint(side(zy(head), -0.0099, 0.0099, 0.0005), T.frame));
+  // Steel serial plate under the dust cover, just ahead of the guard.
+  ano.push(paint(planY(rect(-0.0042, 0.0692, 0.0042, 0.0785), -0.024, -0.0233, 0.0002), T.pin));
 
-  // Frame pins (trigger, locking block, striker housing) through both sides.
-  for (const [y, z] of [
-    [-0.0125, -0.0145],
-    [-0.0102, -0.0405],
-    [-0.0132, 0.0395],
-  ] as const) {
+  // Frame pins: locking block (above the takedown), trigger, trigger housing.
+  for (const [y, z] of [[-0.0084, -0.06], TRIGGER_PIN, [-0.0132, 0.0395]] as const) {
     ano.push(paint(pinX(0.00125, -FW - 0.0003, FW + 0.0003, y, z, 8), T.pin));
   }
 
-  // Takedown lever (left, ahead of the slide stop) and its slot through the frame.
-  const takedown = zy([
-    [-0.0695, -0.0148],
-    [-0.0605, -0.0148],
-    [-0.0592, -0.0127],
-    [-0.0605, -0.0106],
-    [-0.0695, -0.0106],
-  ]);
-  gun.push(paint(side(takedown, -FW - 0.0011, -FW + 0.0003, 0.0004), T.steel));
-  plain.push(
-    paint(side(zy(rect(-0.0715, -0.0093, -0.0575, -0.0088)), -FW - 0.0002, FW + 0.0002, 0), T.dark),
-  );
+  // Takedown lever: a thin ribbed tab in a horizontal recess on both sides above the guard.
+  for (const sx of [-1, 1] as const) {
+    const x = sx * (FW + 0.00008);
+    plain.push(
+      paint(
+        sx > 0
+          ? flat(rect(0.0545, -0.0153, 0.0715, -0.0101), FWD, Y, new Vector3(x, 0, 0))
+          : flat(rect(-0.0715, -0.0153, -0.0545, -0.0101), Z, Y, new Vector3(x, 0, 0)),
+        T.dark,
+        0,
+      ),
+    );
+    const tab = zy([
+      [-0.0688, -0.0146],
+      [-0.0598, -0.0146],
+      [-0.0588, -0.0127],
+      [-0.0598, -0.0108],
+      [-0.0688, -0.0108],
+    ]);
+    const [x0, x1] = sx > 0 ? [FW - 0.0003, FW + 0.0007] : [-FW - 0.0007, -FW + 0.0003];
+    gun.push(paint(side(tab, x0, x1, 0.0003), T.steel));
+    for (const z of [-0.0675, -0.0655, -0.0635]) {
+      const [r0, r1] = sx > 0 ? [FW + 0.0006, FW + 0.0011] : [-FW - 0.0011, -FW - 0.0006];
+      gun.push(paint(side(zy(rect(z - 0.0003, -0.0141, z + 0.0003, -0.0113)), r0, r1, 0), T.blade));
+    }
+  }
 
-  // Mag release: ribbed oval button at the guard / grip junction (left side).
-  const button = roundRect(0.0042, -0.0335, -0.0255, 0.002, 0.002, 2).map(
-    ([z, y]) => [z + 0.0038, y] as P2,
+  // Mag release: textured rectangular button at the guard / grip junction (left side).
+  const button = roundRect(0.0045, -0.036, -0.0245, 0.0009, 0.0009, 1).map(
+    ([z, y]) => [z + 0.0036, y] as P2,
   );
   gun.push(paint(side(zy(button), -FW - 0.0016, -FW + 0.0004, 0.0004), T.steel));
-  for (const z of [0.0018, 0.0038, 0.0058]) {
+  for (const z of [0.0012, 0.0029, 0.0046, 0.0063]) {
     gun.push(
       paint(
-        side(
-          zy(rect(z - 0.0004, -0.0322, z + 0.0004, -0.0268)),
-          -FW - 0.0021,
-          -FW - 0.0012,
-          0.0002,
-        ),
+        side(zy(rect(z - 0.0004, -0.0348, z + 0.0004, -0.0257)), -FW - 0.0021, -FW - 0.0012, 0),
         T.blade,
       ),
     );
   }
 };
 
-/** Hollow raked grip: flared magwell, stippled side panels, stippled front strap, backstrap. */
+/**
+ * Hollow raked grip: flared magwell, RTF-style pyramid panels on the sides, finger-grooved
+ * front strap, humped backstrap.
+ */
 const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
   const b = 0.001;
   // With a hole the outline grows by b and the hole shrinks by b: final 27 × 46 mm outside, 19 × 33 mm well.
@@ -670,7 +716,7 @@ const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
     ),
   );
 
-  // Raised stippling panels on both grip sides.
+  // Raised RTF texture panels on both grip sides (smooth border and thumb area above).
   const panel: P2[] = [
     [-0.0155, -0.046],
     [0.0155, -0.046],
@@ -691,52 +737,94 @@ const grip = (poly: BufferGeometry[], plain: BufferGeometry[]) => {
     const face = gripPoint(0, -0.0095).addScaledVector(X, sx * (gx + 0.0006));
     poly.push(
       paint(
-        stipple(face, F, U, X.clone().multiplyScalar(sx), 6, 13, 0.0049, 0.0018, 0.0006),
+        stipple(face, F, U, X.clone().multiplyScalar(sx), 7, 16, 0.0042, 0.0016, 0.0005),
         T.frameDeep,
       ),
     );
   }
-  // Front strap: straight (no finger grooves), stippled down its flat.
-  poly.push(
-    paint(stipple(gripPoint(0.0225, -0.0105), X, U, F, 3, 13, 0.0047, 0.0016, 0.0006), T.frameDeep),
-  );
-  // Backstrap insert.
+
+  // Front strap: three finger humps over four textured channels.
+  const fc = 0.0229;
+  const humps = [-0.0325, -0.0125, 0.0075];
+  const strap: P2[] = [
+    [0.019, -0.0488],
+    [fc, -0.0488],
+  ];
+  for (const a of humps) {
+    strap.push(
+      [fc, a - 0.0055],
+      [0.0236, a - 0.004],
+      [0.0249, a - 0.0022],
+      [0.0254, a],
+      [0.0249, a + 0.0022],
+      [0.0236, a + 0.004],
+      [fc, a + 0.0055],
+    );
+  }
+  strap.push([fc, 0.0262], [0.019, 0.0262]);
+  poly.push(paint(gripSide(strap, -0.0102, 0.0102, 0.0022), T.frame));
+  for (const [a, rows] of [
+    [0.0195, 3],
+    [-0.0025, 2],
+    [-0.0225, 2],
+    [-0.0434, 2],
+  ] as const) {
+    poly.push(
+      paint(stipple(gripPoint(fc, a), X, U, F, 3, rows, 0.0042, 0.0015, 0.0005), T.frameDeep),
+    );
+  }
+
+  // Backstrap: palm-swell hump low, a straight textured run, a short beavertail into the frame.
+  const backPts: P2[] = [
+    [-0.0205, -0.0488],
+    [-0.0243, -0.0488],
+    [-0.0255, -0.044],
+    [-0.0262, -0.036],
+    [-0.0258, -0.026],
+    [-0.025, -0.018],
+    [-0.0258, 0.022],
+    [-0.0268, 0.03],
+    [-0.0275, 0.0352],
+    [-0.0205, 0.0352],
+  ];
+  poly.push(paint(gripSide(backPts, -0.0108, 0.0108, 0.0025), T.frame));
+  const p1 = gripPoint(-0.025, -0.018),
+    p2 = gripPoint(-0.0258, 0.022);
+  const eb = p2.clone().sub(p1).normalize();
+  const en = new Vector3().crossVectors(X, eb);
   poly.push(
     paint(
-      gripSection(roundRect(0.0078, -0.0247, -0.0215, 0.0008, 0.0012, 1), -0.047, 0.031, 0.0005),
+      stipple(p1.clone().add(p2).multiplyScalar(0.5), X, eb, en, 3, 11, 0.0042, 0.0015, 0.0005),
       T.frameDeep,
     ),
   );
 };
 
-/** Slide-stop lever (`handle`): pivot boss forward, ribbed thumb pad aft, astride the slide's lower edge. */
+/** Slide-stop lever (`handle`): thin plate pivoting on the trigger pin, small ribbed tab aft. */
 const slideStop = (): BufferGeometry => {
-  const plate: P2[] = [];
-  for (let k = 0; k <= 6; k += 1) {
-    const t = Math.PI / 2 + (k / 6) * Math.PI;
-    plate.push([0.0505 - Math.cos(t) * 0.0028, -0.0101 + Math.sin(t) * 0.0028]);
-  }
-  plate.push(
-    [0.036, -0.0118],
-    [0.0255, -0.0112],
-    [0.0168, -0.0108],
-    [0.0158, -0.0072],
-    [0.0168, -0.0036],
-    [0.0295, -0.004],
-    [0.044, -0.0068],
-  );
+  const [py, pz] = TRIGGER_PIN;
+  const pu = -pz;
+  const plate: P2[] = [
+    ...arc(pu, py, 0.0021, Math.PI / 2, -Math.PI / 2, 6),
+    [0.027, -0.0119],
+    [0.0195, -0.0121],
+    [0.0182, -0.0105],
+    [0.0185, -0.0058],
+    [0.0262, -0.0056],
+    [0.029, -0.0077],
+  ];
   const parts = [
-    paint(side(plate, -FW - 0.0012, -FW + 0.0002, 0.0004), T.steel),
+    paint(side(plate, -FW - 0.001, -FW + 0.0002, 0.0003), T.steel),
     paint(
-      side(rect(0.0172, -0.0102, 0.0262, -0.0042), -FW - 0.0019, -FW - 0.0009, 0.0003),
+      side(rect(0.0187, -0.0108, 0.0258, -0.0061), -FW - 0.0016, -FW - 0.0008, 0.0003),
       T.steel,
     ),
-    paint(pinX(0.0016, -FW - 0.0016, -FW + 0.0002, -0.0101, -0.0505, 6), T.blade),
+    paint(pinX(0.0014, -FW - 0.0014, -FW + 0.0002, py, pz, 6), T.blade),
   ];
-  for (const u of [0.0188, 0.0208, 0.0228]) {
+  for (const u of [0.0205, 0.023]) {
     parts.push(
       paint(
-        side(rect(u - 0.0004, -0.0099, u + 0.0004, -0.0045), -FW - 0.0023, -FW - 0.0017, 0),
+        side(rect(u - 0.0004, -0.0104, u + 0.0004, -0.0065), -FW - 0.002, -FW - 0.0014, 0),
         T.blade,
       ),
     );
@@ -749,7 +837,7 @@ const slideStop = (): BufferGeometry => {
 
 const magazine = (): BufferGeometry => {
   const parts: BufferGeometry[] = [];
-  // Steel body with a rounded front for the cartridge noses.
+  // Polymer-jacketed steel body with a rounded front for the cartridge noses.
   parts.push(
     paint(
       gripSection(
@@ -773,14 +861,12 @@ const magazine = (): BufferGeometry => {
     );
     parts.push(paint(gripSection(lip, -0.0045, -0.0018, 0.0003, [], MAG0), T.magBody));
   }
-  // Witness holes down both sides.
-  for (const sx of [-1, 1] as const) {
-    for (let k = 0; k < 6; k += 1) {
-      const p = gripPoint(-0.0095, -0.03 - k * 0.0115, MAG0).addScaledVector(X, sx * 0.00905);
-      parts.push(paint(sx < 0 ? disc(0.0012, 8, U, F, p) : disc(0.0012, 8, F, U, p), T.magHole, 0));
-    }
+  // Round-count witness holes down the back of the body.
+  for (let k = 0; k < 6; k += 1) {
+    const p = gripPoint(-0.01505, -0.022 - k * 0.0125, MAG0);
+    parts.push(paint(disc(0.0011, 8, X, U, p), T.magHole, 0));
   }
-  // Polymer base pad with a forward finger lip, seated just under the flared magwell.
+  // Flat polymer base pad with a small forward lip, seated just under the magwell.
   const pad: P2[] = [
     [-0.0185, -0.118],
     [0.0195, -0.118],
@@ -840,7 +926,7 @@ export function buildPistolModel(): RifleGeometries {
   frame(poly, gun, plain, ano);
   grip(poly, plain);
   barrel(gun, plain, ano);
-  trigger(gun, plain);
+  trigger(poly, plain);
 
   return {
     ano: merge(ano),

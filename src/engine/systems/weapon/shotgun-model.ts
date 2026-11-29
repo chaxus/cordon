@@ -1,14 +1,17 @@
 /**
- * Procedural first-person model for the M87 Breacher: a short, heavy pump-action breaching shotgun.
+ * Procedural first-person model for the M87 Breacher, modelled on a classic police pump gun of the 870 pattern
+ * (tactical black furniture, extended magazine tube).
  *
- * Silhouette: a tall slab-sided steel receiver, a fat oval pump with deep grooves, a slotted heat shield,
- * a toothed breaching standoff, a side saddle of shells and a stubby skeleton stock with a ribbed pad.
+ * Silhouette: a smooth machined steel receiver with a rounded crown, ejection port right and loading port below,
+ * a round ribbed pump on the magazine tube, a plain 18.5" barrel whose ring clamps the tube, a tube extension with
+ * a barrel clamp, a receiver-mounted ghost ring and a front ramp with a bead, a side saddle of shells, a cross-bolt
+ * safety and slide release in the trigger plate, and a solid pistol-grip buttstock with a recoil pad.
  *
  * Uses `RifleGeometries` material channels:
- * - `gun` phosphated steel (receiver, barrel, tube, sights, pins, brass shell heads via a strong tint);
- * - `ano` black coated parts (heat shield, side-saddle plate);
- * - `poly` polymer furniture (grip, stock, trigger guard, saddle strap);
- * - `plain` matte (dark cavities, rubber, coloured shell hulls, fiber insert);
+ * - `gun` blued / phosphated steel (receiver, barrel, tube, sights, pins, brass bead and shell heads via a strong tint);
+ * - `ano` black coated parts (side-saddle plate);
+ * - `poly` black synthetic furniture (pistol-grip stock, trigger guard, saddle strap);
+ * - `plain` matte (dark cavities, rubber, coloured shell hulls);
  * - `handle` the sliding pump forend + action bars (travels along +Z by `boltTravel` on every pump cycle);
  * - `bolt` the breech bolt visible inside the right ejection port;
  * - `mag` + `round` a single 12-gauge shell fed into the bottom loading port during tube reload
@@ -17,7 +20,6 @@
  * Coordinates: metres, barrel toward −Z, +Y up; `u` below is the distance forward (u = −z).
  */
 import {
-  BufferAttribute,
   BufferGeometry,
   CylinderGeometry,
   ExtrudeGeometry,
@@ -156,10 +158,6 @@ const circle = (cx: number, cy: number, r: number, n: number): P2[] =>
 const loop = (u: number, y: number) =>
   side(circle(u, y, 0.0058, 10), -0.0012, 0.0012, 0, [circle(u, y, 0.0036, 10)]);
 
-/** Rotate a part around the barrel-parallel axis through (0, cy). */
-const around = (geo: BufferGeometry, angle: number, cy: number) =>
-  geo.translate(0, -cy, 0).rotateZ(angle).translate(0, cy, 0);
-
 // ---------------------------------------------------------------------------------------------
 // Finish: the vertex tint multiplies the dark material colour (create.ts), so > 1 brightens.
 // `plain` is a white matte material: its tints are real colours.
@@ -171,7 +169,6 @@ const TONE = {
   bright: [4.2, 4.2, 4.4],
   rail: [2.4, 2.4, 2.5],
   coat: [1.05, 1.07, 1.12],
-  coatEdge: [3.0, 3.0, 3.1],
   poly: [1.0, 1.0, 1.02],
   brass: [13, 9.6, 4.6],
   hole: [0.018, 0.018, 0.02],
@@ -179,7 +176,6 @@ const TONE = {
   hullRed: [0.5, 0.06, 0.045],
   hullGreen: [0.1, 0.24, 0.1],
   hullOrange: [0.8, 0.3, 0.05],
-  fiber: [1.0, 0.09, 0.05],
   safetyRed: [0.62, 0.05, 0.04],
   shell: [1, 1, 1],
 } as const satisfies Record<string, RGB>;
@@ -224,25 +220,44 @@ const W = 0.019;
 /** Loading port half width (x); catalog.test.ts casts rays up this cavity. */
 const PORT = 0.0115;
 
-/** Steel receiver: two bevelled walls (the right one with the ejection port) around a core notched for the loading port. */
+/** Top corners of a cross-section rounded with radius r (bottom corners square). */
+const crown = (x: number, y0: number, y1: number, r: number): P2[] => {
+  const out: P2[] = [
+    [x, y0],
+    [x, y1 - r],
+  ];
+  for (let k = 1; k <= 4; k += 1) {
+    const t = (k / 5) * (Math.PI / 2);
+    out.push([x - r + Math.cos(t) * r, y1 - r + Math.sin(t) * r]);
+  }
+  for (let k = 0; k <= 5; k += 1) {
+    const t = Math.PI / 2 + (k / 5) * (Math.PI / 2);
+    out.push([-x + r + Math.cos(t) * r, y1 - r + Math.sin(t) * r]);
+  }
+  out.push([-x, y0]);
+  return out;
+};
+
+/**
+ * Machined steel receiver: two flat walls (the right one with the ejection port) around a core notched for the
+ * loading port, under a crown whose rounded shoulders run the full length; the flat front face meets the barrel.
+ */
 const receiver = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const top = 0.034,
+    shoulder = 0.022,
     bot = -0.026;
   // The lower front steps back to u = 0.128 so the pump clears it at full travel.
   const wall: P2[] = [
-    [-0.09, bot],
+    [-0.088, bot],
     [0.128, bot],
     [0.128, 0.002],
     [0.136, 0.005],
     [0.142, 0.009],
-    [0.142, 0.027],
-    [0.137, top],
-    [-0.062, top],
-    [-0.083, 0.031],
-    [-0.09, 0.025],
+    [0.142, shoulder + 0.002],
+    [-0.088, shoulder + 0.002],
   ];
   const core: P2[] = [
-    [-0.09, bot],
+    [-0.088, bot],
     [0.022, bot],
     [0.022, -0.004],
     [0.088, -0.004],
@@ -253,13 +268,9 @@ const receiver = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   gun.push(finish(side(wall, PORT, W, 0.0012, [ejection]), TONE.steel, 0, 2.4));
   gun.push(finish(side(wall, -W, -PORT, 0.0012), TONE.steel, 0, 2.4));
   gun.push(finish(side(core, -PORT - 0.0002, PORT + 0.0002, 0), TONE.steel, 0));
-  // Raised top rib with anti-glare cross serrations
-  gun.push(finish(block(0.012, 0.003, 0.17, 0, top + 0.0012, 0.05, 0.0007), TONE.steel, 2, 2.6));
-  for (let i = 0; i < 12; i += 1) {
-    plain.push(
-      paint(block(0.0122, 0.0006, 0.0011, 0, top + 0.0027, -0.01 + i * 0.0105, 0), TONE.hole),
-    );
-  }
+  gun.push(
+    finish(section(crown(W, shoulder, top, 0.0085), -0.088, 0.142, 0.0014), TONE.steel, 2, 2.4),
+  );
   // Dark interiors: ejection port backing, loading port roof and liners
   plain.push(paint(block(0.0008, 0.019, 0.064, PORT - 0.0002, 0.008, 0.035, 0), TONE.hole));
   plain.push(paint(block(0.023, 0.0012, 0.066, 0, -0.0048, 0.055, 0), TONE.hole));
@@ -277,8 +288,8 @@ const receiver = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
       TONE.dark,
     ),
   );
-  // Exposed trigger-group and hammer pins plus the front takedown screw, through both walls
-  for (const [y, u] of pts([-0.017, -0.02, -0.017, -0.066, 0.012, -0.072, -0.012, 0.114])) {
+  // The two trigger-plate pins through both walls, ahead of and behind the trigger guard
+  for (const [y, u] of pts([-0.019, 0.016, -0.019, -0.06])) {
     gun.push(paint(pin(0.0021, 2 * W + 0.0014, 0, y, u), TONE.bright, 0.1));
     for (const sx of [-1, 1]) {
       plain.push(paint(block(0.0003, 0.0028, 0.0006, sx * (W + 0.0007), y, u, 0), TONE.hole));
@@ -286,8 +297,8 @@ const receiver = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   }
 };
 
-/** Ghost-ring rear sight with protective ears, and a winged front post with a red fiber insert. */
-const sights = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
+/** Receiver-mounted ghost-ring rear sight with protective ears, and a front ramp with a bead near the muzzle. */
+const sights = (gun: BufferGeometry[]) => {
   const y = SHOTGUN.sightY;
   gun.push(finish(block(0.026, 0.005, 0.028, 0, 0.0365, -0.05, 0.0008), TONE.steel, 2, 2.6));
   const ear = pts([
@@ -305,27 +316,38 @@ const sights = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
     ),
   );
   gun.push(paint(block(0.0035, 0.004, 0.004, 0, 0.0405, -0.05, 0.0004), TONE.steel));
-  // Front sight on the barrel just behind the standoff
-  gun.push(finish(block(0.012, 0.006, 0.02, 0, 0.0215, 0.515, 0.0008), TONE.steel, 2, 2.4));
-  const post: P2[] = [
-    [0.508, 0.024],
-    [0.522, 0.024],
-    [0.52, 0.036],
-    [0.5175, y],
-    [0.5115, y],
-    [0.51, 0.036],
-  ];
-  gun.push(finish(side(post, -0.00125, 0.00125, 0.0003), TONE.steel, 0, 2.6));
-  plain.push(paint(block(0.0027, 0.0036, 0.004, 0, y - 0.0028, 0.5145, 0), TONE.fiber, 0.02));
-  const wing = pts([
-    0.506, 0.024, 0.524, 0.024, 0.522, 0.04, 0.518, 0.045, 0.511, 0.045, 0.507, 0.038,
+  // Front ramp brazed to a band on the barrel near the muzzle: a sloped blade with a brass bead on top
+  const by = SHOTGUN.muzzle[1];
+  gun.push(finish(lathe(pts([0.0124, 0.544, 0.0124, 0.566]), 0, by, 14), TONE.steel, 2, 2.6));
+  const ramp = pts([0.545, 0.019, 0.566, 0.019, 0.566, 0.024, 0.5545, 0.024]);
+  gun.push(finish(side(ramp, -0.0042, 0.0042, 0.0006), TONE.steel, 0, 2.4));
+  const blade = pts([
+    0.547,
+    0.023,
+    0.565,
+    0.023,
+    0.5645,
+    0.03,
+    0.562,
+    y - 0.0015,
+    0.5575,
+    y - 0.0015,
+    0.552,
+    0.03,
   ]);
-  for (const x0 of [-0.0066, 0.0046]) {
-    gun.push(finish(side(wing, x0, x0 + 0.002, 0.0005), TONE.steel, 0, 2.6));
-  }
+  gun.push(finish(side(blade, -0.0014, 0.0014, 0.0004), TONE.steel, 0, 2.6));
+  gun.push(
+    finish(
+      lathe(pts([0, 0.5575, 0.0021, 0.5585, 0.0021, 0.5612, 0, 0.5622]), 0, y - 0.0012, 8),
+      TONE.brass,
+      2,
+      1.3,
+      0.05,
+    ),
+  );
 };
 
-/** Barrel and the toothed breaching standoff on its muzzle. */
+/** Plain cylinder-bore barrel: a stepped breech section ahead of the receiver and a crowned, hollow muzzle. */
 const barrel = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
   const by = SHOTGUN.muzzle[1];
   gun.push(
@@ -333,72 +355,57 @@ const barrel = (gun: BufferGeometry[], plain: BufferGeometry[]) => {
       lathe(
         pts([
           0.0145, 0.13, 0.0145, 0.148, 0.0136, 0.151, 0.0128, 0.152, 0.0128, 0.165, 0.0121, 0.17,
-          0.0116, 0.2, 0.0116, 0.532,
+          0.0116, 0.2, 0.0116, 0.5745, 0.0109, 0.578, 0.0094, 0.578, 0.0094, 0.568,
         ]),
         0,
         by,
-        16,
+        18,
       ),
       TONE.barrel,
       2,
       2.2,
     ),
   );
-  // Vented sleeve whose crown carries six breaching teeth; the bore sits recessed behind them.
-  gun.push(
-    finish(
-      lathe(
-        pts([
-          0.0116, 0.528, 0.0142, 0.528, 0.0157, 0.531, 0.0157, 0.545, 0.0149, 0.547, 0.0157, 0.549,
-          0.0157, 0.566, 0.0149, 0.569, 0.0097, 0.569, 0.0093, 0.556,
-        ]),
-        0,
-        by,
-        16,
-      ),
-      TONE.dark,
-      2,
-      3.4,
-    ),
-  );
-  plain.push(paint(lathe(pts([0.0093, 0.5562, 0, 0.5562]), 0, by, 16), TONE.hole, 0));
-  // Teeth end exactly on the muzzle plane (u = 0.578).
-  for (let k = 0; k < 6; k += 1) {
-    const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-    const tooth = new CylinderGeometry(0.0005, 0.0026, 0.009, 4)
-      .rotateX(-Math.PI / 2)
-      .rotateZ(a + Math.PI / 4)
-      .translate(Math.cos(a) * 0.0127, by + Math.sin(a) * 0.0127, -(0.569 + 0.0045));
-    gun.push(finish(tooth, TONE.dark, 2, 3.8));
-  }
-  for (let k = 0; k < 3; k += 1) {
-    const vent = block(0.0036, 0.0012, 0.011, 0, by + 0.0153, 0.5575, 0);
-    plain.push(paint(around(vent, (k / 3) * Math.PI * 2, by), TONE.hole));
-  }
+  plain.push(paint(lathe(pts([0.0094, 0.568, 0, 0.568]), 0, by, 14), TONE.hole, 0));
 };
 
-/** Magazine tube with knurled cap, barrel clamp and front sling swivel. */
+/**
+ * Magazine tube: the factory tube held by the barrel ring forged under the barrel, an extension coupled ahead of it,
+ * a two-piece barrel clamp near the muzzle and the extension cap with the front sling swivel.
+ */
 const tube = (gun: BufferGeometry[]) => {
   const by = SHOTGUN.muzzle[1],
     ty = -0.018;
-  gun.push(finish(lathe(pts([0.0115, 0.12, 0.0115, 0.516]), 0, ty, 16), TONE.barrel, 2));
+  gun.push(finish(lathe(pts([0.0115, 0.12, 0.0115, 0.55]), 0, ty, 16), TONE.barrel, 2));
+  // Barrel ring: a web hanging from the barrel that wraps the tube
+  const ring: P2[] = [
+    [0.0066, by],
+    [-0.0066, by],
+  ];
+  const a0 = Math.acos(-0.0066 / 0.0138);
+  for (let k = 0; k <= 10; k += 1) {
+    const t = a0 + (k / 10) * (3 * Math.PI - 2 * a0);
+    ring.push([Math.cos(t) * 0.0138, ty + Math.sin(t) * 0.0138]);
+  }
+  gun.push(finish(section(ring, 0.398, 0.413, 0.0012), TONE.barrel, 2, 2.4));
+  // Extension coupling (where the factory cap was) with a knurl groove
   gun.push(
     finish(
       lathe(
         pts([
-          0.0115, 0.515, 0.0129, 0.516, 0.0129, 0.522, 0.0121, 0.5235, 0.0129, 0.525, 0.0129, 0.54,
-          0.0112, 0.544, 0, 0.545,
+          0.0115, 0.413, 0.0128, 0.4135, 0.0128, 0.418, 0.0121, 0.419, 0.0128, 0.42, 0.0128, 0.425,
+          0.0115, 0.4258,
         ]),
         0,
         ty,
-        12,
+        14,
       ),
       TONE.steel,
       2,
       2.6,
     ),
   );
-  // Clamp: a capsule band around barrel and tube, with a cross screw
+  // Barrel clamp: a capsule band around barrel and tube, with a cross screw
   const clamp: P2[] = [];
   for (let k = 0; k <= 6; k += 1) {
     const t = (k / 6) * Math.PI;
@@ -408,109 +415,22 @@ const tube = (gun: BufferGeometry[]) => {
     const t = Math.PI + (k / 6) * Math.PI;
     clamp.push([Math.cos(t) * 0.0146, ty + Math.sin(t) * 0.0146]);
   }
-  gun.push(finish(section(clamp, 0.47, 0.486, 0.001), TONE.steel, 2, 2.6));
-  gun.push(paint(pin(0.0024, 0.0322, 0, -0.005, 0.478), TONE.bright, 0.1));
-  gun.push(paint(block(0.005, 0.005, 0.008, 0, ty - 0.0145, 0.536, 0.0005), TONE.steel));
-  gun.push(finish(loop(0.536, ty - 0.0225), TONE.steel, 0, 1, 0.1));
+  gun.push(finish(section(clamp, 0.505, 0.519, 0.001), TONE.dark, 2, 2.8));
+  gun.push(paint(pin(0.0024, 0.0322, 0, -0.005, 0.512), TONE.bright, 0.1));
+  // Extension cap with a swivel stud underneath
+  gun.push(
+    finish(
+      lathe(pts([0.0115, 0.549, 0.0127, 0.55, 0.0127, 0.566, 0.0112, 0.569, 0, 0.5695]), 0, ty, 12),
+      TONE.steel,
+      2,
+      2.6,
+    ),
+  );
+  gun.push(paint(block(0.005, 0.005, 0.008, 0, ty - 0.0145, 0.558, 0.0005), TONE.steel));
+  gun.push(finish(loop(0.558, ty - 0.0225), TONE.steel, 0, 1, 0.1));
 };
 
-/**
- * Slotted heat shield over the barrel: a partial cylinder (upper 200°, clear of the pump) built as a cell grid
- * with staggered long slots punched out; the outer skin plus walls around every slot and the border give it thickness.
- */
-const heatShield = (ano: BufferGeometry[], gun: BufferGeometry[]) => {
-  const cy = SHOTGUN.muzzle[1],
-    rIn = 0.0146,
-    rOut = 0.0158,
-    u0 = 0.168,
-    u1 = 0.462,
-    a0 = (-10 * Math.PI) / 180,
-    a1 = (190 * Math.PI) / 180,
-    rows = 16,
-    cols = 12,
-    du = (u1 - u0) / rows,
-    da = (a1 - a0) / cols;
-  const hole = (i: number, j: number) =>
-    i % 2 === 1 && i <= rows - 3 && j >= 1 && j <= cols - 2 && (j + (i >> 1)) % 2 === 0;
-  const solid = (i: number, j: number) => i >= 0 && i < rows && j >= 0 && j < cols && !hole(i, j);
-  const skin: number[] = [],
-    skinN: number[] = [],
-    walls: number[] = [],
-    wallN: number[] = [];
-  const P = (a: number, u: number, r: number) => [r * Math.cos(a), cy + r * Math.sin(a), -u];
-  const quad = (pos: number[], nor: number[], pts: number[][], ns: number[][]) => {
-    for (const k of [0, 1, 2, 0, 2, 3]) {
-      pos.push(...pts[k]!);
-      nor.push(...ns[k]!);
-    }
-  };
-  for (let i = 0; i < rows; i += 1) {
-    for (let j = 0; j < cols; j += 1) {
-      if (!solid(i, j)) continue;
-      const ua = u0 + i * du,
-        ub = ua + du,
-        aa = a0 + j * da,
-        ab = aa + da,
-        ra = [Math.cos(aa), Math.sin(aa), 0],
-        rb = [Math.cos(ab), Math.sin(ab), 0];
-      quad(
-        skin,
-        skinN,
-        [P(aa, ua, rOut), P(aa, ub, rOut), P(ab, ub, rOut), P(ab, ua, rOut)],
-        [ra, ra, rb, rb],
-      );
-      if (!solid(i, j + 1)) {
-        const t = [-Math.sin(ab), Math.cos(ab), 0];
-        quad(
-          walls,
-          wallN,
-          [P(ab, ua, rIn), P(ab, ua, rOut), P(ab, ub, rOut), P(ab, ub, rIn)],
-          [t, t, t, t],
-        );
-      }
-      if (!solid(i, j - 1)) {
-        const t = [Math.sin(aa), -Math.cos(aa), 0];
-        quad(
-          walls,
-          wallN,
-          [P(aa, ub, rIn), P(aa, ub, rOut), P(aa, ua, rOut), P(aa, ua, rIn)],
-          [t, t, t, t],
-        );
-      }
-      if (!solid(i + 1, j)) {
-        const f = [0, 0, -1];
-        quad(
-          walls,
-          wallN,
-          [P(aa, ub, rIn), P(ab, ub, rIn), P(ab, ub, rOut), P(aa, ub, rOut)],
-          [f, f, f, f],
-        );
-      }
-      if (!solid(i - 1, j)) {
-        const b = [0, 0, 1];
-        quad(
-          walls,
-          wallN,
-          [P(aa, ua, rOut), P(ab, ua, rOut), P(ab, ua, rIn), P(aa, ua, rIn)],
-          [b, b, b, b],
-        );
-      }
-    }
-  }
-  const mesh = (pos: number[], nor: number[]) => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-    return g;
-  };
-  ano.push(finish(mesh(skin, skinN), TONE.coat, 2, 1, 0.09));
-  ano.push(paint(mesh(walls, wallN), TONE.coatEdge, 0.12));
-  for (const u of [u0 + du / 2, u1 - du / 2]) {
-    gun.push(paint(pin(0.0019, 2 * rOut + 0.001, 0, cy, u), TONE.bright, 0.1));
-  }
-};
-
-/** Polymer pistol grip with finger grooves and rubber panels, trigger guard, trigger and cross-bolt safety. */
+/** Pistol grip of the stock with stippled panels, the trigger plate's guard, trigger and cross-bolt safety. */
 const gripGroup = (gun: BufferGeometry[], poly: BufferGeometry[], plain: BufferGeometry[]) => {
   const rake = 0.34,
     o: P2 = [-0.026, -0.024],
@@ -520,13 +440,10 @@ const gripGroup = (gun: BufferGeometry[], poly: BufferGeometry[], plain: BufferG
   const g = (s: number, t: number): P2 => [o[0] + s * d[0] + t * n[0], o[1] + s * d[1] + t * n[1]];
   const outline: P2[] = [
     g(-0.003, 0),
-    g(0.014, -0.0025),
-    g(0.025, 0.0025),
-    g(0.037, -0.0025),
-    g(0.049, 0.0025),
-    g(0.061, -0.0018),
-    g(0.08, 0.0008),
-    g(0.097, -0.0025),
+    g(0.02, -0.0015),
+    g(0.045, 0.0012),
+    g(0.07, -0.0012),
+    g(0.092, -0.0022),
     g(0.1, 0.002),
     g(0.1, 0.046),
     g(0.07, 0.047),
@@ -558,20 +475,20 @@ const gripGroup = (gun: BufferGeometry[], poly: BufferGeometry[], plain: BufferG
   plain.push(paint(pin(0.00265, 0.0016, -0.0082, -0.0335, -0.0255, 10), TONE.safetyRed, 0.04));
 };
 
-/** Stubby skeleton stock, ribbed rubber recoil pad and rear sling swivel. */
+/** Solid synthetic buttstock flowing into the pistol grip, recoil pad with spacer and rear sling swivel stud. */
 const stock = (gun: BufferGeometry[], poly: BufferGeometry[], plain: BufferGeometry[]) => {
   const outline = pts([
-    -0.084, -0.026, -0.084, 0.026, -0.1, 0.0266, -0.1575, 0.0232, -0.1575, -0.047, -0.14, -0.0487,
-    -0.112, -0.046, -0.09, -0.041, -0.078, -0.037, -0.072, -0.026,
+    -0.084, -0.026, -0.084, 0.024, -0.1, 0.0252, -0.1575, 0.0232, -0.1575, -0.05, -0.14, -0.0512,
+    -0.112, -0.048, -0.094, -0.043, -0.08, -0.037, -0.072, -0.026,
   ]);
-  const cutout = rrect(-0.142, -0.099, -0.0325, -0.0105, 0.0065);
-  poly.push(finish(side(outline, -0.0165, 0.0165, 0.0025, [cutout]), TONE.poly, 0, 1.7));
-  // Recoil pad: an inset core plus five ribs, the last closing the butt (maxZ stays < 0.17)
+  poly.push(finish(side(outline, -0.0168, 0.0168, 0.0028), TONE.poly, 0, 1.7));
+  // Comb line: a shallow raised cheek ridge along the top
+  poly.push(finish(block(0.022, 0.003, 0.06, 0, 0.0245, -0.128, 0.0012), TONE.poly, 1, 1.5));
   const padOutline = (inset: number): P2[] => {
     const x = 0.0172 - inset,
-      y0 = -0.0485 + inset,
+      y0 = -0.0515 + inset,
       y1 = 0.0245 - inset,
-      c = 0.0045;
+      c = 0.005;
     return [
       [-x + c, y0],
       [x - c, y0],
@@ -583,13 +500,20 @@ const stock = (gun: BufferGeometry[], poly: BufferGeometry[], plain: BufferGeome
       [-x, y0 + c],
     ];
   };
-  plain.push(paint(section(padOutline(0.0014), -0.1672, -0.1575, 0), TONE.rubber, 0.2));
-  for (let k = 0; k < 5; k += 1) {
-    const ub = -0.1581 - k * 0.002;
-    plain.push(paint(section(padOutline(0), ub - 0.0014, ub, 0), [0.07, 0.07, 0.074], 0.2));
-  }
-  gun.push(paint(block(0.006, 0.005, 0.009, 0, -0.0505, -0.138, 0.0005), TONE.steel));
-  gun.push(finish(loop(-0.138, -0.0585), TONE.steel, 0, 1, 0.1));
+  // Spacer, pad body, then a slightly inset butt face (maxZ stays < 0.17)
+  plain.push(paint(section(padOutline(0.0004), -0.1595, -0.1575, 0), [0.03, 0.03, 0.032], 0.1));
+  plain.push(paint(section(padOutline(0), -0.1662, -0.1595, 0.0008), TONE.rubber, 0.2));
+  plain.push(paint(section(padOutline(0.0018), -0.1672, -0.1662, 0), [0.04, 0.04, 0.043], 0.2));
+  gun.push(paint(block(0.006, 0.005, 0.009, 0, -0.053, -0.138, 0.0005), TONE.steel));
+  gun.push(finish(loop(-0.138, -0.0612), TONE.steel, 0, 1, 0.1));
+};
+
+/** Slide (action bar lock) release lever on the left of the trigger plate, just ahead of the guard. */
+const slideRelease = (gun: BufferGeometry[]) => {
+  const lever = pts([
+    0.012, -0.0262, 0.024, -0.0262, 0.0235, -0.0292, 0.017, -0.0335, 0.012, -0.0335,
+  ]);
+  gun.push(finish(side(lever, -0.0068, -0.0048, 0.0004), TONE.steel, 0, 2.6));
 };
 
 /**
@@ -657,46 +581,57 @@ const sideSaddle = (
   }
 };
 
-/** Oval pump forend around the magazine tube: flared lips and seven deep grooves; action bars run back into the receiver. */
+/** Round ribbed synthetic forend on the magazine tube with its tube nut; twin action bars run back into the receiver. */
 const pump = (): BufferGeometry => {
   const ri = 0.0118,
     ty = -0.018,
-    ridge = 0.0227,
-    groove = 0.0181,
-    lip = 0.0243,
-    sx = 1.12,
-    sy = 0.96;
+    ridge = 0.0218,
+    groove = 0.0196,
+    lip = 0.0229;
   const prof: P2[] = [
     [ri, 0.223],
-    [0.0205, 0.223],
-    [0.0233, 0.2245],
-    [lip, 0.2282],
-    [lip, 0.237],
-    [ridge - 0.0006, 0.2405],
+    [0.0196, 0.223],
+    [0.0222, 0.2248],
+    [lip, 0.229],
+    [lip, 0.236],
+    [ridge, 0.2395],
   ];
-  for (let k = 0; k < 7; k += 1) {
-    const s = 0.242 + k * 0.0181;
-    prof.push([ridge, s + 0.002], [ridge, s + 0.009], [groove, s + 0.0112], [groove, s + 0.0158]);
+  for (let k = 0; k < 9; k += 1) {
+    const s = 0.2415 + k * 0.0145;
+    prof.push([ridge, s + 0.002], [ridge, s + 0.0085], [groove, s + 0.0102], [groove, s + 0.0128]);
   }
   prof.push(
-    [ridge - 0.0006, 0.3705],
-    [lip, 0.374],
-    [lip, 0.3825],
-    [0.0233, 0.3858],
-    [0.0205, 0.387],
+    [ridge, 0.3735],
+    [lip - 0.0004, 0.377],
+    [lip - 0.0004, 0.3825],
+    [0.0208, 0.3862],
+    [0.0172, 0.387],
     [ri, 0.387],
   );
-  const body = paint(lathe(prof, 0, 0, 12).scale(sx, sy, 1).translate(0, ty, 0), TONE.poly, 0.1);
+  const body = paint(lathe(prof, 0, 0, 16).scale(1.03, 1, 1).translate(0, ty, 0), TONE.poly, 0.1);
   // Ridge tops and lips rubbed lighter, groove floors in shadow
   const pos = body.getAttribute('position');
   if (pos) {
     tintBy(body, (i) => {
-      const rr = Math.hypot(pos.getX(i) / sx, (pos.getY(i) - ty) / sy);
+      const rr = Math.hypot(pos.getX(i) / 1.03, pos.getY(i) - ty);
       const t = Math.min(1, Math.max(0, (rr - groove) / (lip - groove)));
-      return 0.42 + t * t * 1.5;
+      return 0.5 + t * t * 1.3;
     });
   }
-  const parts = [body];
+  const parts = [
+    body,
+    finish(
+      lathe(
+        pts([ri, 0.3868, 0.0136, 0.387, 0.0136, 0.3915, 0.0124, 0.3925, ri, 0.3925]),
+        0,
+        ty,
+        12,
+      ),
+      TONE.steel,
+      2,
+      2.6,
+    ),
+  ];
   for (const s of [-1, 1]) {
     parts.push(
       finish(block(0.0016, 0.0036, 0.104, s * 0.0124, -0.0075, 0.172, 0.0003), TONE.rail, 2, 1.6),
@@ -719,10 +654,10 @@ export function buildShotgunModel(): RifleGeometries {
     poly: BufferGeometry[] = [],
     plain: BufferGeometry[] = [];
   receiver(gun, plain);
-  sights(gun, plain);
+  sights(gun);
   barrel(gun, plain);
   tube(gun);
-  heatShield(ano, gun);
+  slideRelease(gun);
   gripGroup(gun, poly, plain);
   stock(gun, poly, plain);
   sideSaddle(ano, gun, poly, plain);

@@ -10,9 +10,10 @@ import { buildRifleModel, MAG, RIFLE, type RifleGeometries } from './rifle-model
 import { TR4_RIG_SPEC, type Vec3Tuple, type WeaponRigSpec } from './rig-spec';
 import { buildShotgunModel, SHOTGUN } from './shotgun-model';
 import { buildSmgModel, SMG } from './smg-model';
+import { buildSniperModel, SNIPER } from './sniper-model';
 
-export type WeaponId = 'tr4' | 'vx9' | 'm87' | 'p12';
-export type WeaponClass = 'rifle' | 'smg' | 'shotgun' | 'pistol';
+export type WeaponId = 'tr4' | 'vx9' | 'm87' | 'p12' | 'awm';
+export type WeaponClass = 'rifle' | 'smg' | 'shotgun' | 'pistol' | 'sniper';
 export type ReloadStyle = 'box' | 'tube' | 'pistol';
 
 export interface WeaponBallistics {
@@ -62,7 +63,9 @@ export interface WeaponModelConfig {
     window: readonly (readonly [number, number])[];
     lensZ: number;
   };
-  /** Whether the weapon has TR-4 receiver markings and fire-mode selector lever. */
+  /** Charging handle is fixed to the bolt carrier and reciprocates with it on every shot (AK). */
+  handleRides?: boolean;
+  /** Whether the weapon has the slot-1 rifle's receiver markings and fire-mode selector lever. */
   hasRifleMarkings?: boolean;
   /** Magazine polymer tint color [r, g, b] linear. */
   magColor: Vec3Tuple;
@@ -72,7 +75,7 @@ export interface WeaponModelConfig {
 
 export interface WeaponDef {
   readonly id: WeaponId;
-  readonly slot: 1 | 2 | 3 | 4;
+  readonly slot: 1 | 2 | 3 | 4 | 5;
   readonly name: string;
   readonly shortName: string;
   readonly weaponClass: WeaponClass;
@@ -85,6 +88,10 @@ export interface WeaponDef {
   readonly model: WeaponModelConfig;
   /** Loaded weight (kg): sets how heavily the viewmodel lags, sways and settles (create.ts `applyHandling`). */
   readonly mass: number;
+  /** Aimed world field of view (degrees) for a magnified scope; omitted = the player's default ADS view. */
+  readonly adsFov?: number;
+  /** Bolt action: after each shot the bolt handle lifts about the bore axis (height boreY), cycles and locks down. */
+  readonly boltAction?: { readonly boreY: number; readonly lift: number };
 }
 
 export const VX9_RIG_SPEC: WeaponRigSpec = {
@@ -165,6 +172,35 @@ export const P12_RIG_SPEC: WeaponRigSpec = {
   },
 };
 
+/** AWM-pattern bolt-action rifle: long and heavy, held lower and further out; ADS brings the eyepiece to the eye. */
+export const AWM_RIG_SPEC: WeaponRigSpec = {
+  id: 'awm-warden',
+  pivot: [0, -0.07, 0.03],
+  idle: {
+    p: [0.13, -0.15, -0.3],
+    r: [0.03, 0.1, -0.05],
+  },
+  // The stock runs back to z 0.165: ADS sits far enough forward that the butt stays in front of VIEW_NEAR (the scope
+  // overlay takes over once aimed, so the eyepiece distance is not seen)
+  ads: {
+    p: [0, -SNIPER.sightY, -0.18],
+    r: [0, 0, 0],
+  },
+  sprint: {
+    p: [-0.05, -0.05, 0.02],
+    r: [-0.3, 0.72, 0.4],
+  },
+  viewFovHip: 56,
+  viewFovAds: 40,
+  sockets: {
+    grip: SNIPER.grip,
+    foregrip: SNIPER.foregrip,
+    magWell: SNIPER.magPos,
+    chargingHandle: SNIPER.handlePos,
+    muzzle: SNIPER.muzzle,
+  },
+};
+
 export const WEAPON_CATALOG: readonly WeaponDef[] = [
   {
     id: 'tr4',
@@ -205,9 +241,10 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magUpper: MAG.upper,
       magHalf: MAG.half,
       magRake: MAG.rake,
-      reflex: { window: RIFLE.window, lensZ: -0.024 },
       hasRifleMarkings: true,
-      magColor: [0.105, 0.08, 0.05],
+      // Stamped steel magazine (AK), and the charging handle rides the bolt carrier on every shot
+      magColor: [0.05, 0.05, 0.055],
+      handleRides: true,
       reloadSpeed: 1,
     },
   },
@@ -250,7 +287,6 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magUpper: SMG.magUpper,
       magHalf: SMG.magHalf,
       magRake: SMG.magRake,
-      reflex: { window: SMG.window, lensZ: SMG.lensZ },
       magColor: [0.055, 0.058, 0.064],
       reloadSpeed: 1.12,
     },
@@ -340,6 +376,54 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magColor: [0.06, 0.062, 0.068],
       // Pistol choreography is already short (buildPistolReloadPlans): slow it to a readable ~1.3 s
       reloadSpeed: 0.65,
+    },
+  },
+  {
+    id: 'awm',
+    slot: 5,
+    name: SNIPER.name,
+    shortName: 'KR-338',
+    weaponClass: 'sniper',
+    reloadStyle: 'box',
+    fireModes: ['semi'],
+    defaultFireMode: 'semi',
+    rig: AWM_RIG_SPEC,
+    ballistics: {
+      // One body shot drops a lurcher (140 hp) or a spotter (45 hp)
+      damage: 150,
+      range: 400,
+      rpm: 45,
+      pellets: 1,
+      pelletSpread: 0,
+      magSize: 5,
+      reserve: 25,
+      spreadHip: 0.06,
+      spreadAds: 0.0002,
+      adsBlendSec: 0.32,
+      recoilScale: 2.4,
+      springScale: 1.6,
+      holsterSec: 0.3,
+      drawSec: 0.45,
+      // Bolt cycle after each shot (create.ts, timed to fx-synth bolt_cycle)
+      pumpCycleSec: 0.9,
+    },
+    mass: 6.5,
+    adsFov: 12,
+    boltAction: { boreY: 0, lift: 1.05 },
+    // reloadPitch 1: the bolt_cycle sound's clicks are timed to the bolt animation (create.ts)
+    audio: { shotPitch: 1, shotGain: 1, reloadPitch: 1 },
+    model: {
+      build: buildSniperModel,
+      eject: SNIPER.eject,
+      sightY: SNIPER.sightY,
+      boltTravel: SNIPER.boltTravel,
+      magPos: SNIPER.magPos,
+      magLen: SNIPER.magLen,
+      magUpper: SNIPER.magUpper,
+      magHalf: SNIPER.magHalf,
+      magRake: SNIPER.magRake,
+      magColor: [0.05, 0.05, 0.052],
+      reloadSpeed: 0.9,
     },
   },
 ] as const;

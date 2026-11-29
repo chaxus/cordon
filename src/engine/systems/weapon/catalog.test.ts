@@ -5,12 +5,14 @@ import { getWeaponDef, WEAPON_CATALOG } from './catalog';
 const VIEW_NEAR = 0.01;
 
 describe('multi-weapon catalog', () => {
-  it('registers 4 distinct weapons across slots 1..4 with valid specs and ballistics', () => {
-    expect(WEAPON_CATALOG).toHaveLength(4);
+  it('registers 5 distinct weapons across slots 1..5 with valid specs and ballistics', () => {
+    expect(WEAPON_CATALOG).toHaveLength(5);
     const ids = new Set(WEAPON_CATALOG.map((w) => w.id));
     const slots = WEAPON_CATALOG.map((w) => w.slot);
-    expect(ids.size).toBe(4);
-    expect(slots).toEqual([1, 2, 3, 4]);
+    expect(ids.size).toBe(5);
+    expect(slots).toEqual([1, 2, 3, 4, 5]);
+    expect(getWeaponDef('awm').boltAction).toBeDefined();
+    expect(getWeaponDef('awm').adsFov).toBeLessThan(20);
     expect(getWeaponDef('m87').ballistics.pellets).toBeGreaterThan(1);
     expect(getWeaponDef('unknown').id).toBe('tr4');
   });
@@ -118,16 +120,15 @@ describe('multi-weapon catalog', () => {
     }> = [
       {
         id: 'tr4',
-        // TR-4 magwell mouth at y = -0.056, z = -0.0665; cavity roof at y = -0.0065 (~4.95 cm deep)
-        mouth: new Vector3(0, -0.057, -0.0665),
+        // AK magazine opening: mouth at y = -0.042, z = -0.179 (rifle-model.ts magPos), ~3 cm deep to the roof
+        mouth: new Vector3(0, -0.042, -0.179),
         dir: up,
-        minDepth: 0.045,
-        maxDepth: 0.06,
+        minDepth: 0.026,
+        maxDepth: 0.034,
         sampleOffsets: [
           [0, 0],
-          [0.006, 0.015],
-          [-0.006, -0.015],
-          [0, -0.0215], // front pivot-pin z = -0.088 must also be clear inside the well
+          [0.006, 0.02],
+          [-0.006, -0.03],
         ],
       },
       {

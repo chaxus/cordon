@@ -214,10 +214,14 @@ describe('input polarity / viewmodel guards', () => {
     expect(diamond).toMatch(/0\.7071067811865476/);
   });
 
-  it('weapon rail markings include r8 atlas rect', () => {
+  it('weapon markings are drawn as atlas text and carry no real maker or model names', () => {
     const markings = read('./systems/weapon/markings.ts');
-    expect(markings).toMatch(/\br8:\s*text\(/);
+    expect(markings).toMatch(/text\(/);
     expect(markings).not.toMatch(/fxGenStepConcrete:\s*\[/);
+    // Look-alikes of real guns (AK, MP5, 870, Glock, AWM) must not print their trademarks
+    expect(markings).not.toMatch(
+      /KALASHNIKOV|IZHMASH|HECKLER|REMINGTON|GLOCK|ACCURACY INT|\bAK-?47\b|\bAWM\b/i,
+    );
   });
 
   it('muzzle flash jets are gated on flash intensity only (not residual heat)', () => {
@@ -288,7 +292,6 @@ describe('input polarity / viewmodel guards', () => {
   it('weapon maker stamp does not carry the original draft name', () => {
     // Stenciled factory names in markings.ts
     const markings = read('./systems/weapon/markings.ts');
-    expect(markings).toMatch(/LINESMAN ARMS · K-LINE/);
     expect(markings).not.toMatch(/LONGSHORE|PAC-9/);
   });
 

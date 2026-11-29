@@ -633,6 +633,24 @@ body {
 .h-fl.out {
   opacity: 0;
 }
+.h-scope {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s linear;
+}
+.h-scope.on {
+  opacity: 1;
+}
+.h-scope svg {
+  width: 100%;
+  height: 100%;
+}
+.h-scope-ret {
+  stroke: #0b0d0f;
+  fill: #0b0d0f;
+}
 .h-msg {
   position: absolute;
   left: 50%;

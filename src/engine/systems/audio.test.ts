@@ -223,10 +223,11 @@ describe('audio runtime regressions', () => {
     createAudioRuntime(ctx, fakeCtx as unknown as Parameters<typeof createAudioRuntime>[1], null);
 
     const cases: Array<[string | undefined, string]> = [
-      ['tr4', 'rifle_shot'],
+      ['tr4', 'ak_shot'],
       ['vx9', 'smg_shot'],
       ['m87', 'shotgun_shot'],
       ['p12', 'pistol_shot'],
+      ['awm', 'sniper_shot'],
       ['zz1', 'rifle_shot'],
       [undefined, 'rifle_shot'],
     ];

@@ -86,7 +86,7 @@ describe('fx-synth DSP & bank', () => {
 
   it('keeps all routing / alias / preload tables referencing valid bank entries', () => {
     const names = new Set(Object.keys(fxSoundBank));
-    expect(names.size).toBe(61);
+    expect(names.size).toBe(64);
     for (const target of Object.values(fxEventAliases)) {
       expect(names.has(target)).toBe(true);
     }
@@ -169,6 +169,62 @@ describe('fx-synth DSP & bank', () => {
     expect(stats['smg_shot']!.t90).toBeLessThan(0.03);
   });
 
+  it('renders the AK and AWM shots: AK darker than the 5.56 rifle, AWM darkest and longest of all', () => {
+    const shots = [
+      'rifle_shot',
+      'ak_shot',
+      'smg_shot',
+      'shotgun_shot',
+      'pistol_shot',
+      'sniper_shot',
+    ];
+    const stats: Record<string, { fc: number; t90: number }> = {};
+    for (const name of shots) {
+      const spec = fxSoundBank[name]!;
+      expect(spec.bus).toBe('near');
+      expect(spec.boot).toBe(1);
+      let fc = 0;
+      let t90 = 0;
+      for (let v = 0; v < spec.n; v += 1) {
+        const clip = fxRenderSound(name, v)!;
+        const ch = clip.channels[0]!;
+        expect(clip.sampleRate).toBe(44100);
+        expect(ch.every((x) => Number.isFinite(x))).toBe(true);
+        expect(peakAbs(ch)).toBeCloseTo(spec.peak, 5);
+        fc += rmsFrequency(ch, clip.sampleRate) / spec.n;
+        t90 += decayTime90(ch, clip.sampleRate) / spec.n;
+      }
+      stats[name] = { fc, t90 };
+    }
+    expect(fxSoundBank['ak_shot']!.n).toBe(4);
+    expect(fxSoundBank['sniper_shot']!.n).toBe(3);
+    expect(stats['ak_shot']!.fc).toBeLessThan(stats['rifle_shot']!.fc);
+    for (const name of shots.filter((n) => n !== 'sniper_shot')) {
+      expect(stats['sniper_shot']!.fc, name).toBeLessThan(stats[name]!.fc);
+      expect(stats['sniper_shot']!.t90, name).toBeGreaterThan(stats[name]!.t90);
+    }
+  });
+
+  it('renders the bolt-action cycle as four separated clicks over ~0.9 s', () => {
+    const spec = fxSoundBank['bolt_cycle']!;
+    expect(spec.n).toBe(2);
+    expect(spec.bus).toBe('near');
+    for (let v = 0; v < spec.n; v += 1) {
+      const clip = fxRenderSound('bolt_cycle', v)!;
+      const ch = clip.channels[0]!;
+      const sr = clip.sampleRate;
+      expect(ch.length / sr).toBeCloseTo(0.9, 2);
+      expect(ch.every((x) => Number.isFinite(x))).toBe(true);
+      expect(peakAbs(ch)).toBeCloseTo(spec.peak, 5);
+      const windowPeak = (t: number): number =>
+        peakAbs(ch.subarray(Math.round(t * sr), Math.round((t + 0.012) * sr)));
+      const quiet = windowPeak(0.07);
+      for (const t of [0, 0.34, 0.62, 0.76]) {
+        expect(windowPeak(t), String(t)).toBeGreaterThan(quiet * 3);
+      }
+    }
+  });
+
   it('renders generator sounds incrementally via fxRenderSoundAsync with identical output', () => {
     const syncClip = fxRenderSound('rifle_tail_in', 0)!;
     const job = fxRenderSoundAsync('rifle_tail_in', 0)!;
@@ -198,7 +254,7 @@ describe('fx-synth DSP & bank', () => {
 
     const silent = createSilentAudio();
     expect(silent.silent).toBe(true);
-    expect(silent.names.length).toBe(61);
+    expect(silent.names.length).toBe(64);
     expect(fxRenderSound('nonexistent_sound')).toBeNull();
     expect(fxRenderSoundAsync('nonexistent_sound')).toBeNull();
   });

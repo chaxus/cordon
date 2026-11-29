@@ -40,18 +40,20 @@ export interface WeaponRigSpec {
   };
 }
 
-/** Default rig spec for the TR-4 Linesman carbine. */
+/** Default rig spec for the slot-1 rifle (Kalashnikov-pattern model in rifle-model.ts). */
 export const TR4_RIG_SPEC: WeaponRigSpec = {
   id: 'tr4-linesman',
-  // Fulcrum near right-hand grip / cheek-weld axis so recoil, sway, ADS cant, and reload tilts feel shouldered.
-  pivot: [0, -0.062, 0.035],
+  // Fulcrum just ahead of the pistol grip, under the receiver: recoil, sway, ADS cant and reload tilts feel shouldered.
+  pivot: [0, -0.062, -0.073],
   idle: {
-    // Lower-right third with stronger inward perspective depth; clears VIEW_NEAR (0.01 m) with margin.
-    p: [0.124, -0.128, -0.305],
+    // Lower-right third with inward perspective; the receiver sits ~0.11 m further forward than the old carbine's,
+    // so the pose is pulled in by the same amount. Butt plate stays > 0.03 m in front of VIEW_NEAR.
+    p: [0.124, -0.128, -0.215],
     r: [0.026, 0.112, -0.042],
   },
   ads: {
-    p: [0, -RIFLE.sightY, -0.2],
+    // Rear notch and front post on the camera axis; the eye sits ~0.39 m behind the notch.
+    p: [0, -RIFLE.sightY, -0.185],
     r: [0, 0, 0],
   },
   sprint: {
@@ -63,7 +65,7 @@ export const TR4_RIG_SPEC: WeaponRigSpec = {
   viewFovAds: 44,
   sockets: {
     grip: RIFLE.grip,
-    foregrip: [-0.017, -0.055, -0.238],
+    foregrip: RIFLE.foregrip,
     magWell: RIFLE.magPos,
     chargingHandle: RIFLE.handlePos,
     muzzle: RIFLE.muzzle,

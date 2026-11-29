@@ -17,15 +17,7 @@ import {
   Quaternion,
   Vector3,
 } from '../../three/binds';
-import {
-  clamp,
-  damp,
-  lerp,
-  makeBoxGeometry,
-  qualityScale,
-  saturate,
-  smoothstep,
-} from '../../core/prelude';
+import { clamp, damp, lerp, qualityScale, saturate, smoothstep } from '../../core/prelude';
 import {
   canStartReload,
   type FireMode,
@@ -50,7 +42,7 @@ import {
 } from './viewmodel';
 import type { GameContext } from '../../context';
 import type { BufferGeometry, EulerOrder, Material, Object3D } from 'three';
-import { RIFLE_MARKINGS } from './rifle-model';
+import { buildRifleSelector, RIFLE, RIFLE_MARKINGS } from './rifle-model';
 import {
   WEAPON_CATALOG,
   type ReloadStyle,
@@ -75,6 +67,7 @@ import { buildMarkings } from './markings';
 import { buildMuzzleFlash } from './muzzle-flash';
 import { buildReflexLens } from './reflex-lens';
 import {
+  buildBoltActionReloadPlans,
   buildPistolReloadPlans,
   buildReloadPlans,
   buildSmgReloadPlans,
@@ -107,10 +100,10 @@ import { log } from '../../core/log';
 import { readDefined, type ReloadAnim, type WeaponDebug, type WeaponWorld } from './types';
 import { GameEvents } from '../../core/events';
 
-const SELECTOR_PIVOT = [-0.04, -0.047] as const;
+/** Selector rotation per fire mode (rifle-model.ts RIFLE.selector: the AK's right-side lever). */
 const SELECTOR_ANGLE: Record<'auto' | 'semi', number> = {
-  auto: Math.atan2(-0.0335 - SELECTOR_PIVOT[1], -0.027 - SELECTOR_PIVOT[0]),
-  semi: Math.atan2(-0.049 - SELECTOR_PIVOT[1], -0.0262 - SELECTOR_PIVOT[0]),
+  auto: RIFLE.selector.angle.auto,
+  semi: RIFLE.selector.angle.semi,
 };
 const SEMI_QUEUE_SEC = 0.25;
 const FIRE_MODE_KEY = 'cordon.fireMode';
@@ -451,7 +444,7 @@ export async function createWeapon(raw: GameContext) {
     _wristCam = new Vector3(),
     _wristHintCam = new Vector3();
   const updateArmIk = (): void => {
-    const showArms = root.visible && root.parent === ctx.camera;
+    const showArms = root.visible && root.parent === ctx.camera && weaponBody.visible;
     armsRoot.visible = showArms;
     if (!showArms) return;
     root.updateMatrix();
@@ -554,7 +547,7 @@ export async function createWeapon(raw: GameContext) {
     };
   };
 
-  // Build all 4 weapons in WEAPON_CATALOG once at startup.
+  // Build all 5 weapons in WEAPON_CATALOG once at startup.
   const buildWeaponInstance = (def: WeaponDef): BuiltWeapon => {
     const group = new Group();
     group.name = `weapon-${def.id}`;
@@ -595,11 +588,8 @@ export async function createWeapon(raw: GameContext) {
     let selectorLever: Group | null = null;
     if (def.model.hasRifleMarkings) {
       selectorLever = Object.assign(new Group(), { name: 'selector' });
-      const selectorArm = makeMesh(makeBoxGeometry(0.0026, 0.011, 0.0042), selectorMat);
-      const selectorHub = makeMesh(makeBoxGeometry(0.0024, 0.0068, 0.0068), selectorMat);
-      selectorLever.position.set(-0.0182, SELECTOR_PIVOT[0], SELECTOR_PIVOT[1]);
-      selectorArm.position.set(0, 0.0055, 0);
-      selectorLever.add(selectorHub, selectorArm);
+      selectorLever.add(makeMesh(buildRifleSelector(), selectorMat));
+      selectorLever.position.fromArray(RIFLE.selector.pivot);
       group.add(selectorLever);
       try {
         const markings = buildMarkings(RIFLE_MARKINGS);
@@ -638,9 +628,11 @@ export async function createWeapon(raw: GameContext) {
       new Vector3(magPos.x, magPos.y - def.model.magLen / 2, magPos.z),
       0.25,
     );
+    // Charging handle side: left on M4-style guns, right on the AK and the bolt action — present that side to the eye
+    const handleSide = Math.sign(def.rig.sockets.chargingHandle[0]) || -1;
     const showLeft = presentFor(
       def,
-      new Vector3(-1, 0, 0),
+      new Vector3(handleSide, 0, 0),
       Math.PI / 3,
       new Vector3().fromArray(def.rig.sockets.chargingHandle),
       0.25,
@@ -665,7 +657,7 @@ export async function createWeapon(raw: GameContext) {
         FOREARM_HANG,
       ),
       [
-        def.rig.sockets.chargingHandle[0] - 0.013,
+        def.rig.sockets.chargingHandle[0] + handleSide * 0.013,
         def.rig.sockets.chargingHandle[1] - 0.006,
         def.rig.sockets.chargingHandle[2] + 0.008,
       ],
@@ -678,7 +670,9 @@ export async function createWeapon(raw: GameContext) {
             ? buildPistolReloadPlans
             : def.weaponClass === 'smg'
               ? buildSmgReloadPlans
-              : buildReloadPlans)({
+              : def.boltAction
+                ? buildBoltActionReloadPlans
+                : buildReloadPlans)({
             rest: supportRestPose,
             grip: magGripPose,
             handle: handlePose,
@@ -687,6 +681,7 @@ export async function createWeapon(raw: GameContext) {
             magPull: def.model.magUpper + 0.01,
             magRake: def.model.magRake,
             left: new Vector3(-1, 0, 0),
+            rackOut: new Vector3(handleSide, 0, 0),
             pouch: pouchRifle,
             rackTravel: def.model.boltTravel,
             showWell: showWell.offset,
@@ -949,6 +944,7 @@ export async function createWeapon(raw: GameContext) {
     weapon.shortName = active.def.shortName;
     weapon.weaponClass = active.def.weaponClass;
     weapon.reloadStyle = active.def.reloadStyle;
+    weapon.adsFov = active.def.adsFov;
     weapon.fireMode = active.fireMode;
     weapon.ammo = active.ammo;
     weapon.magSize = active.def.ballistics.magSize;
@@ -1046,6 +1042,10 @@ export async function createWeapon(raw: GameContext) {
 
   const weapon = {
     id: active.def.id as WeaponId,
+    /** True while a magnified scope is aimed (create.ts hides the gun; the HUD draws the scope). */
+    scoped: false,
+    /** Aimed field of view of the active weapon's scope (player.ts reads it); undefined = default ADS view. */
+    adsFov: active.def.adsFov as number | undefined,
     slot: active.def.slot as number,
     name: active.def.name,
     shortName: active.def.shortName,
@@ -1196,6 +1196,12 @@ export async function createWeapon(raw: GameContext) {
   function startReload(): boolean {
     if (weaponState.meleeT >= 0 || equipAnim) return false;
     if (weaponState.reload || weaponState.tubeReload) return false;
+    // A bolt action finishes working its bolt first: the reload waits for the cycle (queued as an auto reload)
+    const cycleLeft = 0.15 + active.def.ballistics.pumpCycleSec - weaponState.pumpT;
+    if (active.def.boltAction && cycleLeft > 0) {
+      weaponState.autoReload = cycleLeft + 0.02;
+      return false;
+    }
     cancelBlend = null;
     // Allow resuming a staged `'mag_in'` chamber-rack even if ammo is now full!
     const needsChamberOnly = active.checkpoint === 'mag_in' && weaponState.boltLocked;
@@ -1365,13 +1371,17 @@ export async function createWeapon(raw: GameContext) {
     handsRoot.scale.set(flashScale, flashScale, flashScale * (0.8 + random() * 0.5));
 
     weaponState.boltT = 0;
-    if (bal.pumpCycleSec > 0 && weapon.ammo > 0) {
+    // Pumps only cycle with rounds left; a bolt is worked after every shot, the last one included
+    if (bal.pumpCycleSec > 0 && (weapon.ammo > 0 || active.def.boltAction)) {
       weaponState.pumpT = 0;
       weaponState.pumpCueDone = false;
     }
     if (weapon.ammo <= 0) {
-      weaponState.boltLocked = true;
-      active.boltLocked = true;
+      // Bolt actions are cycled by hand, never held open by the magazine
+      if (!active.def.boltAction) {
+        weaponState.boltLocked = true;
+        active.boltLocked = true;
+      }
       active.roundMesh.visible = false;
     }
     syncSlotSummaries();
@@ -1457,12 +1467,13 @@ export async function createWeapon(raw: GameContext) {
     }
     weaponState.t += dt;
 
-    // Weapon switch inputs (1..4, Q quick-switch, mouse wheel)
+    // Weapon switch inputs (1..5, Q quick-switch, mouse wheel)
     if (input.pressed && root.visible && !debug.noFire) {
       if (input.pressed('slot1')) selectWeapon(1);
       else if (input.pressed('slot2')) selectWeapon(2);
       else if (input.pressed('slot3')) selectWeapon(3);
       else if (input.pressed('slot4')) selectWeapon(4);
+      else if (input.pressed('slot5')) selectWeapon(5);
       else if (input.pressed('lastWeapon')) switchLastWeapon();
       else if (input.pressed('weaponNext')) cycleWeapon(1);
       else if (input.pressed('weaponPrev')) cycleWeapon(-1);
@@ -1598,6 +1609,8 @@ export async function createWeapon(raw: GameContext) {
     }
 
     let rackPull = 0;
+    /** Bolt-action handle lift, 0 (down, locked) .. 1 (up), during the post-shot bolt cycle. */
+    let boltLift = 0;
     if (debug.reloadT !== null && !weaponState.reload && active.reloadPlans) {
       weaponState.reload = {
         t: 0,
@@ -1928,9 +1941,56 @@ export async function createWeapon(raw: GameContext) {
       weaponState.cooldown = Math.max(weaponState.cooldown, -0.001);
     }
 
-    // Post-shot shotgun pump cycle
+    // Post-shot cycle: shotgun pump (support hand) or bolt action (right hand lifts, pulls, pushes, locks)
     const pumpDur = active.def.ballistics.pumpCycleSec;
-    if (pumpDur > 0 && weaponState.pumpT < 0.1 + pumpDur && !weaponState.tubeReload) {
+    const boltAction = active.def.boltAction;
+    if (boltAction && pumpDur > 0 && weaponState.pumpT < 0.15 + pumpDur && !weaponState.reload) {
+      weaponState.pumpT += dt;
+      // Short pause after the shot (recoil settles), then the four strokes of the bolt
+      const u = saturate((weaponState.pumpT - 0.15) / pumpDur);
+      const seg = (a: number, b: number): number => {
+        const x = saturate((u - a) / (b - a));
+        return x * x * (3 - 2 * x);
+      };
+      // Strokes land on bolt_cycle's clicks (fx-synth/weapon-shots.ts, 0.9 s): lift 0, rear stop 0.34 s,
+      // forward stop 0.62 s, lock 0.76 s — as fractions of the 0.9 s cycle
+      boltLift = seg(0, 0.12) * (1 - seg(0.72, 0.845));
+      rackPull = Math.max(rackPull, seg(0.15, 0.378) * (1 - seg(0.52, 0.69)));
+      // Right hand leaves the grip for the bolt knob and comes back
+      const reach = seg(0, 0.12) * (1 - seg(0.9, 1));
+      // Knob position with the handle lifted about the bore axis (same rotation as the handle mesh below)
+      const knob = active.def.rig.sockets.chargingHandle;
+      const th = boltLift * boltAction.lift;
+      const ky = knob[1] - boltAction.boreY;
+      const knobX = knob[0] * Math.cos(th) - ky * Math.sin(th);
+      const knobY = boltAction.boreY + knob[0] * Math.sin(th) + ky * Math.cos(th);
+      triggerHandGroup.position.set(
+        lerp(active.triggerHandPos.x, knobX + 0.01, reach),
+        lerp(active.triggerHandPos.y, knobY - 0.02, reach),
+        lerp(
+          active.triggerHandPos.z,
+          knob[2] + 0.02 + rackPull * active.def.model.boltTravel,
+          reach,
+        ),
+      );
+      // The gun rolls a little toward the working hand
+      rifleOffset[5] = (rifleOffset[5] ?? 0) - 0.12 * reach;
+      if (!weaponState.pumpCueDone && u > 0) {
+        weaponState.pumpCueDone = true;
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'cycle',
+          empty: false,
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+      }
+      if (u >= 1) triggerHandGroup.position.copy(active.triggerHandPos);
+    } else if (
+      !boltAction &&
+      pumpDur > 0 &&
+      weaponState.pumpT < 0.1 + pumpDur &&
+      !weaponState.tubeReload
+    ) {
       weaponState.pumpT += dt;
       if (weaponState.pumpT >= 0.1) {
         const u = saturate((weaponState.pumpT - 0.1) / pumpDur);
@@ -2088,14 +2148,32 @@ export async function createWeapon(raw: GameContext) {
 
     weaponState.boltT += dt;
     const boltCycle = 0.072;
+    // Bolt actions have no blowback: the bolt only moves when the hand works it
     let boltOffset =
-      weaponState.boltT < boltCycle ? Math.sin((Math.PI * weaponState.boltT) / boltCycle) : 0;
+      !active.def.boltAction && weaponState.boltT < boltCycle
+        ? Math.sin((Math.PI * weaponState.boltT) / boltCycle)
+        : 0;
     if (weaponState.boltLocked && weaponState.boltT > boltCycle * 0.5) {
       boltOffset = Math.max(boltOffset, 0.86);
     }
     active.boltMesh.position.z =
       active.def.model.boltTravel * Math.max(boltOffset * 0.95, rackPull);
-    active.handleMesh.position.z = active.def.model.boltTravel * rackPull;
+    // AK-style handles are part of the bolt carrier and ride it on every shot
+    active.handleMesh.position.z =
+      active.def.model.boltTravel *
+      Math.max(rackPull, active.def.model.handleRides ? boltOffset * 0.95 : 0);
+    if (active.def.boltAction) {
+      // Lift = rotation about the bore axis (0, boreY): position c − R·c keeps that axis fixed
+      const theta = boltLift * active.def.boltAction.lift;
+      const boreY = active.def.boltAction.boreY;
+      active.handleMesh.rotation.z = theta;
+      active.handleMesh.position.x = Math.sin(theta) * boreY;
+      active.handleMesh.position.y = boreY - Math.cos(theta) * boreY;
+    }
+    // A magnified scope fills the view once aimed: the gun and arms step out of the way
+    const scoped = Boolean(active.def.adsFov) && weaponState.adsE > 0.92 && weaponState.meleeT < 0;
+    weaponBody.visible = !scoped;
+    weapon.scoped = scoped;
 
     weaponState.finger = damp(
       weaponState.finger,

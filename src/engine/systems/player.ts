@@ -69,7 +69,8 @@ interface PlayerHost {
     /** Settings → Aim assist (systems/aim-assist.ts). */
     aimAssist?: boolean;
   };
-  weapon?: { stub?: boolean; ads?: number };
+  /** `adsFov`: the active weapon's aimed field of view (a scope's magnification); default inputMt.fovAds. */
+  weapon?: { stub?: boolean; ads?: number; adsFov?: number };
   params?: { fov?: string };
 }
 function createPlayer(raw: GameContext) {
@@ -328,7 +329,9 @@ function createPlayer(raw: GameContext) {
       return;
     }
     const enabled = player.enabled;
-    player.lookScale = lerp(1, inputMt.adsLook, player.ads);
+    // Aimed look speed follows the zoom: a narrower scope view turns proportionally slower
+    const adsFov = ctx.weapon?.adsFov ?? inputMt.fovAds;
+    player.lookScale = lerp(1, inputMt.adsLook * (adsFov / inputMt.fovAds), player.ads);
     if (enabled) {
       let lookDx = input.look.dx;
       let lookDy = input.look.dy;
@@ -341,6 +344,8 @@ function createPlayer(raw: GameContext) {
             ads: player.ads,
             moving: input.move.x !== 0 || input.move.y !== 0,
             dt,
+            // A scope magnifies the view: the assist acts in screen terms, so it shrinks with the zoom
+            zoom: 1 + (inputMt.fovAds / adsFov - 1) * player.ads,
           },
           aimCandidates(),
           (p) => ctx.physics.lineOfSight?.(player.eye, p) ?? true,
@@ -662,7 +667,7 @@ function createPlayer(raw: GameContext) {
     if (!ctx.params || !ctx.params.fov) {
       const targetFov = lerp(
         player.baseFov + (player.sprinting ? inputMt.fovSprint : 0),
-        inputMt.fovAds,
+        ctx.weapon?.adsFov ?? inputMt.fovAds,
         player.ads,
       );
       currentFov = ((): number => {
