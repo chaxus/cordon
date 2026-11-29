@@ -190,6 +190,7 @@ interface AudioEvent {
   pos?: unknown;
   point?: unknown;
   enemy?: unknown;
+  weaponId?: unknown;
   shotPitch?: unknown;
   shotGain?: unknown;
   reloadPitch?: unknown;
@@ -295,6 +296,14 @@ const createAudio = async function createAudio(ctx: GameContext) {
     }
     return (log.warn('[audio] WebAudio unavailable \u2014 running silent'), fxSetPos());
   })();
+};
+/** Weapon id → its shot sound and tail gain; unknown ids fall back to the rifle. */
+const DEFAULT_SHOT = { sound: 'rifle_shot', tail: 1 } as const;
+const WEAPON_SHOTS: Readonly<Record<string, { sound: string; tail: number }>> = {
+  tr4: DEFAULT_SHOT,
+  vx9: { sound: 'smg_shot', tail: 0.6 },
+  m87: { sound: 'shotgun_shot', tail: 1.35 },
+  p12: { sound: 'pistol_shot', tail: 0.8 },
 };
 function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: AudioShared | null) {
   const seaTerrain = resolveLevelDef(ctx.params).terrain;
@@ -615,6 +624,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     ambienceLevel = 0,
     lastShotTime = -9,
     lastTailTime = -9,
+    lastShotTail = 1,
     shotVariant = 0,
     lastImpactTime = -9,
     lastRicochetTime = -9,
@@ -1268,18 +1278,23 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   };
   onGameEvent(GameEvents.WeaponFire, (fireEv: AudioEvent): void => {
     shotVariant = (shotVariant + 1) & 3;
+    // Each weapon has its own sample, so the event's shotPitch is only a small trim.
     const pitch = typeof fireEv.shotPitch === 'number' ? fireEv.shotPitch : 1;
     const gain = typeof fireEv.shotGain === 'number' ? fireEv.shotGain : 1;
+    const shot =
+      (typeof fireEv.weaponId === 'string' ? WEAPON_SHOTS[fireEv.weaponId] : undefined) ??
+      DEFAULT_SHOT;
     playOneShot(
-      'rifle_shot',
+      shot.sound,
       fireEv.suppressed
         ? { variant: shotVariant, gain: 0.35 * gain, pitch: 0.8 * pitch, jitter: 0.012 }
         : { variant: shotVariant, gain, pitch, jitter: 0.012 },
     );
     const te = audioCtx.currentTime;
     lastShotTime = te;
+    lastShotTail = shot.tail;
     if (te - lastTailTime > 0.28) {
-      playRifleTail(1);
+      playRifleTail(shot.tail);
     }
     musicDuck = Math.min(musicDuck, 0.55);
     if (combatHeat > 0.3) {
@@ -1826,7 +1841,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     startMusicBeds();
     const Le = audioCtx.currentTime;
     if (lastShotTime > lastTailTime + 0.02 && Le - lastShotTime > 0.1) {
-      playRifleTail(0.9);
+      playRifleTail(0.9 * lastShotTail);
     }
     const ke = gameState === 'playing' || gameState === 'intro';
     ambienceLevel +=

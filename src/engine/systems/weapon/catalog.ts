@@ -39,7 +39,7 @@ export interface WeaponBallistics {
 }
 
 export interface WeaponAudioProfile {
-  /** Pitch multiplier applied to procedural gunshot synth. */
+  /** Trim on the weapon's own gunshot sound (audio.ts picks the sound by weapon id); 1 = as synthesized. */
   shotPitch: number;
   /** Gain multiplier applied to procedural gunshot synth. */
   shotGain: number;
@@ -66,7 +66,7 @@ export interface WeaponModelConfig {
   hasRifleMarkings?: boolean;
   /** Magazine polymer tint color [r, g, b] linear. */
   magColor: Vec3Tuple;
-  /** Speed multiplier for box/pistol reload choreography (1.0 = TR-4 baseline). */
+  /** Tempo multiplier for the weapon's reload choreography (each class has its own plan; 1.0 = as authored). */
   reloadSpeed: number;
 }
 
@@ -83,6 +83,8 @@ export interface WeaponDef {
   readonly ballistics: WeaponBallistics;
   readonly audio: WeaponAudioProfile;
   readonly model: WeaponModelConfig;
+  /** Loaded weight (kg): sets how heavily the viewmodel lags, sways and settles (create.ts `applyHandling`). */
+  readonly mass: number;
 }
 
 export const VX9_RIG_SPEC: WeaponRigSpec = {
@@ -191,6 +193,7 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       drawSec: 0.28,
       pumpCycleSec: 0,
     },
+    mass: 3.4,
     audio: { shotPitch: 1, shotGain: 1, reloadPitch: 1 },
     model: {
       build: buildRifleModel,
@@ -235,7 +238,8 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       drawSec: 0.22,
       pumpCycleSec: 0,
     },
-    audio: { shotPitch: 1.24, shotGain: 0.86, reloadPitch: 1.15 },
+    mass: 2.3,
+    audio: { shotPitch: 1, shotGain: 1, reloadPitch: 1.15 },
     model: {
       build: buildSmgModel,
       eject: SMG.eject,
@@ -248,7 +252,7 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magRake: SMG.magRake,
       reflex: { window: SMG.window, lensZ: SMG.lensZ },
       magColor: [0.055, 0.058, 0.064],
-      reloadSpeed: 1.22,
+      reloadSpeed: 1.12,
     },
   },
   {
@@ -278,7 +282,8 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       drawSec: 0.32,
       pumpCycleSec: 0.44,
     },
-    audio: { shotPitch: 0.64, shotGain: 1.28, reloadPitch: 0.82 },
+    mass: 3.9,
+    audio: { shotPitch: 1, shotGain: 1, reloadPitch: 0.82 },
     model: {
       build: buildShotgunModel,
       eject: SHOTGUN.eject,
@@ -320,7 +325,8 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       drawSec: 0.2,
       pumpCycleSec: 0,
     },
-    audio: { shotPitch: 1.38, shotGain: 0.82, reloadPitch: 1.32 },
+    mass: 0.95,
+    audio: { shotPitch: 1, shotGain: 1, reloadPitch: 1.32 },
     model: {
       build: buildPistolModel,
       eject: PISTOL.eject,
@@ -332,7 +338,8 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magHalf: PISTOL.magHalf,
       magRake: PISTOL.magRake,
       magColor: [0.06, 0.062, 0.068],
-      reloadSpeed: 1.35,
+      // Pistol choreography is already short (buildPistolReloadPlans): slow it to a readable ~1.3 s
+      reloadSpeed: 0.65,
     },
   },
 ] as const;

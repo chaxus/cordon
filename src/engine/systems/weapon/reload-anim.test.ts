@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from '../../three/binds';
 import {
+  buildPistolReloadPlans,
   buildReloadPlans,
+  buildSmgReloadPlans,
   fromRotationVector,
   magStateAt,
   rotationVector,
@@ -157,5 +159,65 @@ describe('reload easing profiles', () => {
     expect(sampleKeys(keys, 0.85, [])[0]!).toBeLessThan(0);
     // anticipation dips slightly negative before moving toward +1
     expect(sampleKeys(keys, 1.045, [])[0]!).toBeLessThan(0);
+  });
+});
+
+const pistol = buildPistolReloadPlans(rig);
+const smg = buildSmgReloadPlans(rig);
+const styled: [string, ReloadPlan][] = [
+  ['pistol tactical', pistol.tactical],
+  ['pistol empty', pistol.empty],
+  ['smg empty', smg.empty],
+];
+
+describe.each(styled)('%s reload plan', (_name, plan) => {
+  it('starts and ends at rest, with the magazine back in the gun', () => {
+    for (const t of [0, plan.T]) {
+      const v = sampleKeys(plan.hand, t, []);
+      expect(v.slice(0, 3)).toEqual([...rig.rest.p.toArray()].map((x) => expect.closeTo(x, 9)));
+    }
+    expect(sampleKeys(plan.rifle, plan.T, []).every((x) => Math.abs(x) < 1e-9)).toBe(true);
+    expect(magStateAt(plan, plan.cues.magin)).toBe('gun');
+    expect(magStateAt(plan, plan.T)).toBe('gun');
+    expect(magStateAt(plan, plan.cues.magout + 0.01)).not.toBe('gun');
+  });
+
+  it('fires cues in order inside the reload, camera cues included', () => {
+    const order = [
+      plan.cues.magout,
+      plan.cues.magin,
+      plan.cues.tap,
+      plan.cues.bolt ?? plan.cues.tap,
+    ];
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(order.at(-1)!).toBeLessThan(plan.T);
+    for (let i = 1; i < plan.camCues.length; i += 1) {
+      expect(plan.camCues[i]!.t).toBeGreaterThanOrEqual(plan.camCues[i - 1]!.t);
+    }
+  });
+
+  it('moves the hand without jumps', () => {
+    const step = 1 / 240;
+    let prev = sampleKeys(plan.hand, 0, []);
+    for (let t = step; t <= plan.T; t += step) {
+      const v = sampleKeys(plan.hand, t, []);
+      expect(Math.hypot(v[0]! - prev[0]!, v[1]! - prev[1]!, v[2]! - prev[2]!)).toBeLessThan(0.02);
+      prev = v;
+    }
+  });
+});
+
+describe('reload styles', () => {
+  it('gives the pistol a shorter reload than the rifle, and drops its magazine at once', () => {
+    expect(pistol.tactical.T).toBeLessThan(plans.tactical.T);
+    expect(pistol.empty.T).toBeLessThan(plans.empty.T);
+    expect(pistol.tactical.cues.magout).toBeLessThan(0.1);
+    expect(pistol.empty.rack).toBeUndefined();
+  });
+
+  it('releases the SMG bolt on the strike, after the pull', () => {
+    expect(smg.empty.rack).toBeDefined();
+    expect(smg.empty.cues.bolt!).toBeCloseTo(smg.empty.rack!.release, 9);
+    expect(smg.empty.rack!.release).toBeGreaterThan(smg.empty.rack!.pulled);
   });
 });
