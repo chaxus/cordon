@@ -1,5 +1,6 @@
 // Service worker: vite.config.ts serviceWorker plugin fills version + precache list at build → dist/sw.js.
-// Hashed /assets/ are immutable: cache-first; navigations network-first, offline fallback. New version deletes old caches.
+// Hashed /assets/ are immutable: cache-first; the head's manifest and icons too (their bytes are in VERSION);
+// navigations network-first, offline fallback. New version deletes old caches.
 // Cache only successful responses; public/404.html makes Pages return 404 for missing paths (else index.html with 200).
 const VERSION = '__VERSION__';
 const PRECACHE = __PRECACHE__;
@@ -32,7 +33,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/assets/')) {
+  // Hashed /assets/ and the precached shell files (manifest, icons) are served cache-first
+  if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) {
     event.respondWith(
       caches.match(request).then(
         (hit) =>

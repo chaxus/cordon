@@ -21,7 +21,7 @@
     "test:e2e": "playwright test",
     "bench": "node scripts/bench.mjs",
     "bench:passes": "node scripts/pass-costs.mjs",
-    "lint": "oxlint --deny-warnings src e2e scripts",
+    "lint": "oxlint --deny-warnings src e2e scripts build",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
