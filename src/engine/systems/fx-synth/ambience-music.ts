@@ -1,22 +1,16 @@
 /**
  * Ambience (thunder, foghorn, seagulls, halyard, container bang, rain, wind, sea),
- * adaptive music layers (drone, ostinato, percussion, brass, motif),
- * objective / completion / death stingers, and outdoor / shed reverb impulse responses.
+ * and outdoor / shed reverb impulse responses. Music and stingers live in music.ts.
  */
 import {
   allocSamples,
   applyEnvelope,
-  bassPluckVoice,
-  bellTone,
   biquadFilter,
   biquadFilterSweep,
-  brassVoice,
-  chirpTone,
   createRng,
   crossfadeTrim,
   decayEnvelope,
   expoCurve,
-  midiToFreq,
   mixAt,
   mixCircular,
   mixWeighted,
@@ -25,28 +19,11 @@ import {
   partialRing,
   processNoiseTail,
   randRange,
-  sawPadVoice,
   sweepTone,
-  tanhLimit,
   TAU,
   type Rand,
   type SoundGenerator,
 } from './dsp';
-
-export const MUSIC_CONFIG = { bpm: 100, bar: 2.4, loopBars: 8, sampleRate: 32e3 } as const;
-
-interface ChordDef {
-  root: number;
-  tones: readonly [number, number, number, number, number];
-  base: number;
-}
-
-const MUSIC_CHORDS: readonly ChordDef[] = [
-  { root: 38, tones: [0, 3, 7, 12, 10], base: 50 },
-  { root: 34, tones: [0, 4, 7, 12, 11], base: 46 },
-  { root: 31, tones: [0, 3, 7, 12, 10], base: 43 },
-  { root: 33, tones: [0, 5, 7, 12, 10], base: 45 },
-];
 
 const FOGHORN_HARMONIC_AMPS = [0, 1, 0.435, 0.268, 0.19, 0.145, 0.116, 0.097] as const;
 
@@ -354,285 +331,6 @@ export function* genSea(sampleRate: number, rand: Rand): SoundGenerator {
       (hiss[i] ?? 0) * hissEnv * 0.35;
   }
   return crossfadeTrim(surf, sampleRate * 8, true);
-}
-
-export function* genMusicDrone(sampleRate: number, rand: Rand): SoundGenerator {
-  const loopDur = MUSIC_CONFIG.bar * 8;
-  const len = Math.round(loopDur * sampleRate);
-
-  function* renderChannel(rng: Rand): Generator<undefined, Float32Array, unknown> {
-    const out = new Float32Array(len);
-    for (let chordIdx = 0; chordIdx < 4; chordIdx += 1) {
-      const chord = MUSIC_CHORDS[chordIdx]!;
-      const chordTime = chordIdx * 4.8;
-      const intervals: ReadonlyArray<readonly [number, number]> = [
-        [0, 1],
-        [7, 0.6],
-        [12, 0.5],
-        [chord.tones[1] + 12, 0.28],
-      ];
-      for (const [semitones, gain] of intervals) {
-        mixCircular(
-          out,
-          sawPadVoice(sampleRate, midiToFreq(chord.root + semitones), 4.6, 1.3, 1.8, 0.0035, rng),
-          chordTime - 0.5,
-          gain * 0.3,
-          sampleRate,
-        );
-        yield;
-      }
-    }
-    mixCircular(
-      out,
-      sawPadVoice(sampleRate, midiToFreq(26), loopDur - 0.2, 2.5, 0.2, 0.002, rng),
-      0.1,
-      0.16,
-      sampleRate,
-    );
-    yield;
-    biquadFilterSweep(
-      out,
-      'lp',
-      (frac) => 560 + 300 * Math.sin(TAU * frac * 2) + 120 * Math.sin(TAU * frac * 5 + 1),
-      0.9,
-      sampleRate,
-      2,
-    );
-    yield;
-    return out;
-  }
-
-  return [
-    yield* renderChannel(createRng(Math.floor(rand() * 1e9))),
-    yield* renderChannel(createRng(Math.floor(rand() * 1e9))),
-  ];
-}
-
-const OST_PATTERN = [0, 0, 2, 0, 1, 0, 2, 0, 3, 0, 2, 0, 1, 0, 4, 2] as const;
-const OST_ACCENTS = [
-  1, 0.45, 0.7, 0.45, 0.85, 0.45, 0.7, 0.5, 1, 0.45, 0.7, 0.45, 0.85, 0.5, 0.8, 0.6,
-] as const;
-
-export function* genMusicOst(sampleRate: number): SoundGenerator {
-  const loopDur = MUSIC_CONFIG.bar * 8;
-  const out = new Float32Array(Math.round(loopDur * sampleRate));
-  for (let step = 0; step < 128; step += 1) {
-    const chord = MUSIC_CHORDS[(step >> 5) & 3]!;
-    const stepInBar = step & 15;
-    const toneIdx = OST_PATTERN[stepInBar] ?? 0;
-    const accent = OST_ACCENTS[stepInBar] ?? 0.5;
-    const note = bassPluckVoice(
-      sampleRate,
-      midiToFreq(chord.base + (chord.tones[toneIdx] ?? 0)),
-      accent,
-    );
-    mixCircular(out, note, step * 0.15, 0.5 * (0.5 + 0.5 * accent), sampleRate);
-    mixCircular(out, note, step * 0.15 + 0.45, 0.14, sampleRate);
-    if ((step & 7) === 7) yield;
-  }
-  return out;
-}
-
-const PERC_FILL_TOMS: ReadonlyArray<readonly [number, number]> = [
-  [12, 120],
-  [13, 104],
-  [14, 88],
-  [15, 74],
-];
-
-export function* genMusicPerc(sampleRate: number, rand: Rand): SoundGenerator {
-  const loopDur = MUSIC_CONFIG.bar * 4;
-  const out = new Float32Array(Math.round(loopDur * sampleRate));
-
-  const kick = (): Float32Array =>
-    mixWeighted(
-      Math.round(0.9 * sampleRate),
-      [chirpTone(sampleRate, 0.9, 74, 34, 0.07, 0.24, 0.002), 1],
-      [noiseBurst(sampleRate, rand, 0.4, 0.07, { lpFreq: 240 }), 1.2],
-      [noiseBurst(sampleRate, rand, 0.05, 0.008, { bpFreq: 1_400, q: 0.8 }), 0.25],
-    );
-  const tom = (freq: number): Float32Array =>
-    mixWeighted(
-      Math.round(0.5 * sampleRate),
-      [chirpTone(sampleRate, 0.5, freq, freq * 0.55, 0.05, 0.12, 0.002), 1],
-      [noiseBurst(sampleRate, rand, 0.1, 0.02, { lpFreq: 600 }), 0.5],
-    );
-  const hat = (open: number): Float32Array =>
-    noiseBurst(sampleRate, rand, 0.06, 0.008 + open * 0.01, { hpFreq: 6_500 });
-
-  for (let bar = 0; bar < 4; bar += 1) {
-    const barTime = bar * 2.4;
-    mixCircular(out, kick(), barTime, 1, sampleRate);
-    mixCircular(out, tom(104), barTime + 1.5, 0.55, sampleRate);
-    if (bar % 2 === 1) {
-      mixCircular(out, kick(), barTime + 2.1, 0.6, sampleRate);
-    }
-    for (let step = 0; step < 16; step += 1) {
-      const isOffbeat = step % 4 === 2;
-      const gain = isOffbeat ? 0.34 : step % 2 ? 0.11 : 0.2;
-      mixCircular(out, hat(isOffbeat ? 1 : 0), barTime + step * 0.15, gain, sampleRate);
-    }
-    yield;
-  }
-
-  for (const [tomStep, tomFreq] of PERC_FILL_TOMS) {
-    mixCircular(out, tom(tomFreq), 7.2 + tomStep * 0.15, 0.6, sampleRate);
-  }
-  return tanhLimit(out, 1.3);
-}
-
-export function* genMusicBrass(sampleRate: number): SoundGenerator {
-  const loopDur = MUSIC_CONFIG.bar * 8;
-  const out = new Float32Array(Math.round(loopDur * sampleRate));
-  for (let chordIdx = 0; chordIdx < 4; chordIdx += 1) {
-    const chord = MUSIC_CHORDS[chordIdx]!;
-    const voices: ReadonlyArray<readonly [number, number]> = [
-      [12, 1],
-      [19, 0.7],
-      [24 + chord.tones[1], 0.5],
-      [24, 0.4],
-    ];
-    for (const [semitones, gain] of voices) {
-      mixCircular(
-        out,
-        brassVoice(sampleRate, midiToFreq(chord.root + semitones), 4.7),
-        chordIdx * 4.8 + 0.05,
-        gain * 0.3,
-        sampleRate,
-      );
-      yield;
-    }
-  }
-  return out;
-}
-
-const MOTIF_A: ReadonlyArray<readonly [number, number]> = [
-  [0, 62],
-  [0.9, 69],
-  [1.8, 70],
-  [3, 65],
-];
-
-const MOTIF_B: ReadonlyArray<readonly [number, number]> = [
-  [0, 62],
-  [0.9, 69],
-  [1.8, 72],
-  [3, 67],
-];
-
-export function* genMusicMotif(sampleRate: number): SoundGenerator {
-  const loopDur = MUSIC_CONFIG.bar * 8;
-  const out = new Float32Array(Math.round(loopDur * sampleRate));
-  const addNote = (time: number, note: number, gain: number): void => {
-    const tone = bellTone(sampleRate, midiToFreq(note), 3.2);
-    mixCircular(out, tone, time, gain, sampleRate);
-    mixCircular(out, tone, time + 0.45, gain * 0.28, sampleRate);
-    mixCircular(out, tone, time + 0.9, gain * 0.1, sampleRate);
-  };
-  for (const [noteTime, midiNote] of MOTIF_A) {
-    addNote(noteTime, midiNote, 0.5);
-    yield;
-  }
-  for (const [noteTime, midiNote] of MOTIF_B) {
-    addNote(9.6 + noteTime, midiNote, 0.42);
-    yield;
-  }
-  return out;
-}
-
-export function* genObjective(sampleRate: number): SoundGenerator {
-  const out = allocSamples(sampleRate, 2.8);
-  const arpNotes = [57, 62, 65, 69] as const;
-  for (let idx = 0; idx < arpNotes.length; idx += 1) {
-    const freq = midiToFreq(arpNotes[idx]!);
-    mixAt(out, bellTone(sampleRate, freq, 1.6), idx * 0.15, 0.45 + idx * 0.08, sampleRate);
-    mixAt(out, bassPluckVoice(sampleRate, freq, 1), idx * 0.15, 0.3, sampleRate);
-  }
-  mixAt(out, chirpTone(sampleRate, 0.8, 73.4, 36.7, 0.1, 0.25, 0.002), 0.45, 0.7, sampleRate);
-  for (const note of [50, 57, 62, 64]) {
-    mixAt(out, brassVoice(sampleRate, midiToFreq(note), 2.2), 0.45, 0.14, sampleRate);
-    yield;
-  }
-  return out;
-}
-
-export function* genObjectiveAll(sampleRate: number): SoundGenerator {
-  const out = allocSamples(sampleRate, 4.2);
-  mixAt(out, chirpTone(sampleRate, 1, 73.4, 36.7, 0.1, 0.3, 0.002), 0, 0.9, sampleRate);
-  mixAt(out, chirpTone(sampleRate, 1, 73.4, 36.7, 0.1, 0.3, 0.002), 0.6, 0.7, sampleRate);
-  for (const note of [50, 57, 62, 65]) {
-    mixAt(out, brassVoice(sampleRate, midiToFreq(note), 1.5), 0, 0.16, sampleRate);
-    yield;
-  }
-  for (const note of [48, 55, 60, 64]) {
-    mixAt(out, brassVoice(sampleRate, midiToFreq(note), 1.4), 0.6, 0.16, sampleRate);
-    yield;
-  }
-  for (const note of [50, 57, 62, 65, 69]) {
-    mixAt(out, brassVoice(sampleRate, midiToFreq(note), 2.9), 1.2, 0.17, sampleRate);
-    yield;
-  }
-  const finale = [62, 65, 69, 74] as const;
-  for (let idx = 0; idx < finale.length; idx += 1) {
-    mixAt(
-      out,
-      bellTone(sampleRate, midiToFreq(finale[idx]!), 2),
-      1.2 + idx * 0.15,
-      0.4,
-      sampleRate,
-    );
-  }
-  return out;
-}
-
-const COMPLETE_BRASS: ReadonlyArray<readonly [number, number]> = [
-  [38, 1],
-  [50, 0.8],
-  [57, 0.7],
-  [62, 0.7],
-  [66, 0.7],
-  [69, 0.5],
-];
-
-export function* genComplete(sampleRate: number): SoundGenerator {
-  const out = allocSamples(sampleRate, 6);
-  mixAt(out, chirpTone(sampleRate, 1.4, 73.4, 36.7, 0.15, 0.4, 0.003), 0, 0.9, sampleRate);
-  for (const [midiNote, voiceGain] of COMPLETE_BRASS) {
-    mixAt(out, brassVoice(sampleRate, midiToFreq(midiNote), 5.6), 0, 0.14 * voiceGain, sampleRate);
-    yield;
-  }
-  const chimeNotes = [62, 66, 69, 74, 78, 81] as const;
-  for (let idx = 0; idx < chimeNotes.length; idx += 1) {
-    const freq = midiToFreq(chimeNotes[idx]!);
-    mixAt(out, bellTone(sampleRate, freq, 3), 0.3 + idx * 0.3, 0.42, sampleRate);
-    mixAt(out, bellTone(sampleRate, freq, 3), 0.75 + idx * 0.3, 0.12, sampleRate);
-  }
-  return out;
-}
-
-const DEATH_VOICES = [73.42, 110, 146.83] as const;
-
-export function genDeath(sampleRate: number, rand: Rand): Float32Array {
-  const out = allocSamples(sampleRate, 3.8);
-  const len = out.length;
-  const phases = [0, 0, 0];
-  for (let i = 0; i < len; i += 1) {
-    const t = i / sampleRate;
-    const pitchScale = Math.pow(2, -1.1 * (t / 3.8) ** 0.7);
-    let sum = 0;
-    for (let voice = 0; voice < 3; voice += 1) {
-      const freq = DEATH_VOICES[voice]!;
-      let phase = (phases[voice] ?? 0) + (freq * pitchScale * (1 + voice * 0.002)) / sampleRate;
-      phase -= Math.floor(phase);
-      phases[voice] = phase;
-      sum += (2 * phase - 1) * (voice === 1 ? 0.6 : 1);
-    }
-    out[i] = sum * 0.3 * (1 - t / 3.8) ** 1.3 * (1 - Math.exp(-t / 0.01));
-  }
-  biquadFilterSweep(out, 'lp', expoCurve(1_500, 110, 0.7), 1.2, sampleRate);
-  mixAt(out, chirpTone(sampleRate, 1.2, 82, 30, 0.12, 0.35, 0.002), 0, 1, sampleRate);
-  mixAt(out, noiseBurst(sampleRate, rand, 0.3, 0.06, { lpFreq: 300 }), 0, 0.8, sampleRate);
-  return out;
 }
 
 const OUTDOOR_IR_REFLECTIONS: ReadonlyArray<readonly [number, number]> = [

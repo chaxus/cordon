@@ -3,28 +3,30 @@
  * bus routing metadata, and silent-audio fallback handle.
  */
 import {
-  genComplete,
   genContainerBang,
-  genDeath,
   genFoghorn,
   genHalyard,
   genIrOutdoor,
   genIrShed,
-  genMusicBrass,
-  genMusicDrone,
-  genMusicMotif,
-  genMusicOst,
-  genMusicPerc,
-  genObjective,
-  genObjectiveAll,
   genRain,
   genRainInterior,
   genSea,
   genSeagullCry,
   genThunder,
   genWind,
-  MUSIC_CONFIG,
 } from './ambience-music';
+import {
+  genComplete,
+  genDeath,
+  genMusicBed,
+  genMusicCello,
+  genMusicPerc,
+  genMusicPulse,
+  genMusicSignal,
+  genObjective,
+  genObjectiveAll,
+  MUSIC_CONFIG,
+} from './music';
 import {
   createRng,
   fadeEdges,
@@ -610,16 +612,16 @@ export const fxSoundBank: Record<string, SoundSpec> = {
     ref: 10,
     roll: 0.6,
   },
-  music_drone: {
-    gen: genMusicDrone,
+  music_bed: {
+    gen: genMusicBed,
     n: 1,
     sampleRate: MUSIC_CONFIG.sampleRate,
     peak: 0.5,
     loop: 1,
     music: 1,
   },
-  music_ost: {
-    gen: genMusicOst,
+  music_pulse: {
+    gen: genMusicPulse,
     n: 1,
     sampleRate: MUSIC_CONFIG.sampleRate,
     peak: 0.45,
@@ -634,16 +636,16 @@ export const fxSoundBank: Record<string, SoundSpec> = {
     loop: 1,
     music: 1,
   },
-  music_brass: {
-    gen: genMusicBrass,
+  music_cello: {
+    gen: genMusicCello,
     n: 1,
     sampleRate: MUSIC_CONFIG.sampleRate,
     peak: 0.45,
     loop: 1,
     music: 1,
   },
-  music_motif: {
-    gen: genMusicMotif,
+  music_signal: {
+    gen: genMusicSignal,
     n: 1,
     sampleRate: MUSIC_CONFIG.sampleRate,
     peak: 0.45,
@@ -725,9 +727,9 @@ export const fxBusWorld: readonly string[] = [
   'land',
   'jump',
   'hurt',
-  'music_drone',
+  'music_bed',
   'wind',
-  'music_motif',
+  'music_signal',
   'impact_enemy',
   'impact_wood',
   'impact_water',
@@ -751,9 +753,9 @@ export const fxBusWorld: readonly string[] = [
   'explosion',
   'ear_ring',
   'death',
-  'music_ost',
+  'music_pulse',
   'music_perc',
-  'music_brass',
+  'music_cello',
   'relay_cut',
   'objective',
   'thunder',
@@ -766,11 +768,11 @@ export const fxBusWorld: readonly string[] = [
 ];
 
 export const fxTime: readonly string[] = [
-  'music_drone',
-  'music_ost',
+  'music_bed',
+  'music_pulse',
   'music_perc',
-  'music_brass',
-  'music_motif',
+  'music_cello',
+  'music_signal',
 ];
 
 function isGenerator(value: unknown): value is SoundGenerator {
