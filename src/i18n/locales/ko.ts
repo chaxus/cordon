@@ -221,6 +221,10 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': '작전 보류',
   'ui.pickup.ammo': '+{amount} 탄약',
   'ui.pickup.med': '+{amount} 체력',
+  'ui.pickUp.ammo': '탄약 줍기',
+  'ui.pickUp.med': '구급상자 줍기',
+  'ui.pickFull.ammo': '탄약 가득 참',
+  'ui.pickFull.med': '체력 가득 참',
   'ui.premise':
     '코든 안에서 기계들은 마지막으로 받은 명령을 그대로 수행 중이다. 빠져나갈 길을 찾아라.',
   'ui.pressureCalm': '평온',

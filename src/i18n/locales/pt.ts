@@ -223,6 +223,10 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Operação em espera',
   'ui.pickup.ammo': '+{amount} cartuchos',
   'ui.pickup.med': '+{amount} vida',
+  'ui.pickUp.ammo': 'Pegar munição',
+  'ui.pickUp.med': 'Pegar kit médico',
+  'ui.pickFull.ammo': 'Munição cheia',
+  'ui.pickFull.med': 'Vida cheia',
   'ui.premise':
     'Dentro do cordão, as máquinas ainda cumprem a última ordem que receberam. Ache um caminho.',
   'ui.pressureCalm': 'Calmo',

@@ -222,6 +222,10 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'عملیات معلق',
   'ui.pickup.ammo': '+{amount} فشنگ',
   'ui.pickup.med': '+{amount} سلامت',
+  'ui.pickUp.ammo': 'برداشتن مهمات',
+  'ui.pickUp.med': 'برداشتن کیت پزشکی',
+  'ui.pickFull.ammo': 'مهمات پر است',
+  'ui.pickFull.med': 'سلامتی کامل است',
   'ui.premise':
     'داخل خط محاصره، ماشین‌ها هنوز آخرین دستوری را که گرفته‌اند اجرا می‌کنند. راهی از میانشان پیدا کن.',
   'ui.pressureCalm': 'آرام',

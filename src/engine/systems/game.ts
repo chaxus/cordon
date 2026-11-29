@@ -113,6 +113,7 @@ interface GameHud {
   setObjective(text: string, silent?: boolean): void;
   message(text: string, seconds: number): void;
   setPrompt?: (text: string | null, progress?: number) => void;
+  setZone?: (label: string | null, share?: number, outside?: string | null) => void;
   warn?: (text: string, seconds: number) => void;
   radio?: (
     line: string | undefined,
@@ -639,6 +640,7 @@ function createGame(raw: GameContext) {
     run.holdWaves = 0;
     run.holdHint = 0;
     run.holdHalf = false;
+    hud.setZone?.(null);
     run.escapeFailed = false;
     mastFight?.reset();
     hud.setTimer?.(null);
@@ -1875,6 +1877,18 @@ function createGame(raw: GameContext) {
     if (inside) {
       ctx.events.emit(GameEvents.ObjectiveProgress, { id: 'hold', t: share });
     }
+    // The meter under the crosshair is where the player looks; the objective line keeps the same numbers for the record
+    const zoneLabel = translate(levelKey('ui.holdLabel'));
+    hud.setZone?.(
+      zoneLabel,
+      share,
+      inside
+        ? null
+        : translate('ui.objDistance', {
+            objective: zoneLabel,
+            m: Math.max(1, Math.ceil(dist - hold.radius)).toLocaleString(getLocale()),
+          }),
+    );
     // The objective line carries the charge while in the ring, the distance to it while outside (silent: no retype)
     hud.setObjective(
       inside
@@ -1894,6 +1908,7 @@ function createGame(raw: GameContext) {
     }
     if (share >= 1) {
       run.holding = false;
+      hud.setZone?.(null);
       hold.gate.userData.setState?.('open');
       finishObjectives();
       hud.setObjective(objectiveText());
@@ -1909,6 +1924,7 @@ function createGame(raw: GameContext) {
       if (hud.setPrompt) {
         hud.setPrompt(null);
       }
+      hud.setZone?.(null);
       hud.show(false);
       if (hud.clearRadio) {
         hud.clearRadio();
@@ -1939,6 +1955,7 @@ function createGame(raw: GameContext) {
     if (hud.setPrompt) {
       hud.setPrompt(null);
     }
+    hud.setZone?.(null);
     hud.show(false);
     ctx.events.emit(GameEvents.ExtractionReached, {});
     if (hud.clearRadio) {

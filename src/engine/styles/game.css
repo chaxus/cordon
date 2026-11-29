@@ -2551,3 +2551,172 @@ html.a11y-reduce-motion .h-warn.on {
 html.a11y-reduce-motion .h-cue.urgent {
   animation: none;
 }
+
+/* hold-zone meter under the crosshair (game.ts updateHold): charge inside, the way back outside */
+.h-zone {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 5px;
+  background: var(--plate);
+  border-left: 2px solid var(--signal);
+  opacity: 0;
+  transition: opacity 0.2s;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.h-zone.on {
+  opacity: 1;
+}
+.h-zlabel,
+.h-zpct {
+  font: 600 14px/1 var(--f-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.h-zpct {
+  min-width: 3.2em;
+  text-align: right;
+  color: var(--signal);
+  font-variant-numeric: tabular-nums;
+}
+.h-zbar {
+  position: relative;
+  width: 180px;
+  height: 4px;
+  background: var(--bone-faint);
+}
+.h-zbar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--signal);
+  transition: width 0.15s linear;
+}
+.h-zone.out {
+  border-left-color: var(--alarm);
+}
+.h-zone.out .h-zlabel,
+.h-zone.out .h-zpct {
+  color: var(--alarm);
+}
+.h-zone.out .h-zbar i {
+  background: var(--alarm);
+  animation: h-zone-drain 0.8s ease-in-out infinite alternate;
+}
+@keyframes h-zone-drain {
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* pickups: a marker over each (near, on screen) and the tap prompt (hud updatePickupMarks) */
+.h-pm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: none;
+  will-change: transform;
+}
+.h-pm.on {
+  display: block;
+}
+.h-pm i {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(10, 10, 11, 0.55);
+  border: 1.5px solid var(--bone);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.5);
+  animation: h-pm-pulse 1.6s ease-in-out infinite;
+}
+.h-pm i::before,
+.h-pm i::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: var(--bone);
+}
+/* ammo: three rounds */
+.h-pm.ammo i::before {
+  width: 2px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  box-shadow:
+    -4px 0 0 var(--bone),
+    4px 0 0 var(--bone);
+}
+.h-pm.ammo i::after {
+  display: none;
+}
+/* medkit: a cross */
+.h-pm.med i {
+  border-color: #e24a3b;
+}
+.h-pm.med i::before {
+  width: 10px;
+  height: 2.5px;
+  transform: translate(-50%, -50%);
+  background: #e24a3b;
+}
+.h-pm.med i::after {
+  width: 2.5px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  background: #e24a3b;
+}
+@keyframes h-pm-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+.h-pick {
+  position: absolute;
+  left: 50%;
+  top: 61%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.h-pick.on {
+  opacity: 1;
+}
+.h-pkey {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--bone);
+  border-radius: 4px;
+  background: rgba(10, 10, 11, 0.55);
+  text-align: center;
+  font: 700 16px/27px var(--f-display);
+}
+.h-pkey.wide {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+.h-pick.full .h-pkey {
+  display: none;
+}
+.h-pick.full .h-plabel {
+  color: var(--bone-dim);
+  border-left-color: var(--bone-faint);
+}
+.h-pick.low {
+  top: calc(58% + 44px);
+}
