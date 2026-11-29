@@ -609,28 +609,32 @@ export const createSceneDraw = (
     minFilter: 'linear',
     mipmapFilter: 'linear',
   });
+  const texView = (v: ResourceId | null, fallback: GPUTextureView): GPUTextureView =>
+    v !== null ? (textures.view(v) ?? fallback) : fallback;
   const materialGroup = (t: SurfaceTextures): GPUBindGroup => {
-    const tex = (v: ResourceId | null, fallback: GPUTextureView): GPUTextureView =>
-      v !== null ? (textures.view(v) ?? fallback) : fallback;
-    const views: MatGroup['views'] = [
-      tex(t.map, textures.white),
-      tex(t.normal, textures.flatNormal),
-      tex(t.orm, textures.white),
-    ];
+    const map = texView(t.map, textures.white);
+    const normal = texView(t.normal, textures.flatNormal);
+    const orm = texView(t.orm, textures.white);
     const sampler = t.sampler ? textures.sampler(t.sampler) : fallbackSampler;
     const cached = materialGroups.get(t.key);
-    if (cached && cached.sampler === sampler && cached.views.every((v, i) => v === views[i]))
+    if (
+      cached &&
+      cached.sampler === sampler &&
+      cached.views[0] === map &&
+      cached.views[1] === normal &&
+      cached.views[2] === orm
+    )
       return cached.group;
     const group = device.createBindGroup({
       layout: materialLayout,
       entries: [
-        { binding: 0, resource: views[0] },
-        { binding: 1, resource: views[1] },
-        { binding: 2, resource: views[2] },
+        { binding: 0, resource: map },
+        { binding: 1, resource: normal },
+        { binding: 2, resource: orm },
         { binding: 3, resource: sampler },
       ],
     });
-    materialGroups.set(t.key, { group, views, sampler });
+    materialGroups.set(t.key, { group, views: [map, normal, orm], sampler });
     return group;
   };
 
@@ -650,8 +654,10 @@ export const createSceneDraw = (
     depthBucket: number;
     material: GPUBindGroup;
     custom: GPUBindGroup | null;
-    /** World bounding sphere; null = no cull (frustumCulled false, skinned, instanced). */
-    sphere: [number, number, number, number] | null;
+    /** World bounding sphere (reused per pooled entry); only meaningful when `hasSphere`. */
+    sphere: [number, number, number, number];
+    /** false = no cull (frustumCulled false, skinned, instanced). */
+    hasSphere: boolean;
   };
   // ---- Custom materials (custom.ts): one shader module per kind, uniform + bind group per material ----
   const customModules = new Map<string, GPUShaderModule>();
@@ -857,8 +863,8 @@ export const createSceneDraw = (
     return out;
   };
   const visible = (p: Prepared, pArr: Float32Array | null): boolean => {
+    if (!p.hasSphere || !pArr) return true;
     const s = p.sphere;
-    if (!s || !pArr) return true;
     const sx = s[0];
     const sy = s[1];
     const sz = s[2];
@@ -877,7 +883,9 @@ export const createSceneDraw = (
     refl: Array.from({ length: MAX_REFLECTIONS }, () => null as Float32Array | null),
     shadow: [null, null] as (Float32Array | null)[],
   };
-  let prepared: Prepared[] = [];
+  const prepared: Prepared[] = [];
+  /** Prepared entries are reused across frames; `prepared` holds this frame's first n of them. */
+  const preparedPool: Prepared[] = [];
   let customCounts: Record<string, number> = {};
   let skipped: Record<string, number> = {};
   let lightCount = 0;
@@ -918,6 +926,23 @@ export const createSceneDraw = (
   const otherOpaqueBuf: SortItem[] = [];
   const blendedBuf: SortItem[] = [];
   const shadowBuf: SortItem[] = [];
+  /** SortItems reused across passes; each encode call takes from the start again (items live only within one pass). */
+  const sortPool: SortItem[] = [];
+  let sortUsed = 0;
+  const takeSortItem = (p: Prepared, pipe: GPURenderPipeline, matId: number): SortItem => {
+    let it = sortPool[sortUsed];
+    if (it) {
+      it.p = p;
+      it.pipe = pipe;
+      it.pipeId = idOf(pipe);
+      it.matId = matId;
+    } else {
+      it = { p, pipe, pipeId: idOf(pipe), matId };
+      sortPool[sortUsed] = it;
+    }
+    sortUsed += 1;
+    return it;
+  };
   const cmpOpaque = (a: SortItem, b: SortItem): number =>
     a.p.item.renderOrder - b.p.item.renderOrder ||
     a.pipeId - b.pipeId ||
@@ -1167,6 +1192,7 @@ export const createSceneDraw = (
   ): void => {
     if (!objectStorageGroup || !objectDynamicGroup) return;
     staticOpaqueBuf.length = 0;
+    sortUsed = 0;
     otherOpaqueBuf.length = 0;
     blendedBuf.length = 0;
     const canBundle =
@@ -1185,12 +1211,7 @@ export const createSceneDraw = (
         continue;
       }
       const pipe = p.custom ? customPipelineFor(p.item, p.geo) : pipelineFor(p.item, p.variant);
-      const entry: SortItem = {
-        p,
-        pipe,
-        pipeId: idOf(pipe),
-        matId: idOf(p.custom ?? p.material),
-      };
+      const entry = takeSortItem(p, pipe, idOf(p.custom ?? p.material));
       if (p.item.blend === 'opaque') {
         if (canBundle && p.item.renderOrder === 0 && !p.custom && p.variant === 'static') {
           staticOpaqueBuf.push(entry);
@@ -1380,7 +1401,7 @@ export const createSceneDraw = (
       skipped = { ...list.skipped };
       customCounts = {};
       lightCount = list.lights.length;
-      prepared = [];
+      prepared.length = 0;
       draws = 0;
       commands = 0;
       allDraws = 0;
@@ -1422,8 +1443,28 @@ export const createSceneDraw = (
           instanceCount = item.instances!.count;
         }
         const e = item.world;
-        let sphere: Prepared['sphere'] = null;
-        if (variant === 'static' && item.frustumCulled && !(item.custom && instanceCount > 1)) {
+        const n = prepared.length;
+        let entry = preparedPool[n];
+        if (!entry) {
+          entry = {
+            item,
+            geo,
+            slot: 0,
+            variant,
+            instanceCount,
+            depth: 0,
+            depthBucket: 0,
+            material: null as unknown as GPUBindGroup,
+            custom: null,
+            sphere: [0, 0, 0, 0],
+            hasSphere: false,
+          };
+          preparedPool[n] = entry;
+        }
+        const sphere = entry.sphere;
+        const hasSphere =
+          variant === 'static' && item.frustumCulled && !(item.custom && instanceCount > 1);
+        if (hasSphere) {
           const [lx, ly, lz, lr] = geo.sphere;
           const k = Math.sqrt(
             Math.max(
@@ -1432,46 +1473,45 @@ export const createSceneDraw = (
               (e[8] as number) ** 2 + (e[9] as number) ** 2 + (e[10] as number) ** 2,
             ),
           );
-          sphere = [
+          sphere[0] =
             (e[0] as number) * lx +
-              (e[4] as number) * ly +
-              (e[8] as number) * lz +
-              (e[12] as number),
+            (e[4] as number) * ly +
+            (e[8] as number) * lz +
+            (e[12] as number);
+          sphere[1] =
             (e[1] as number) * lx +
-              (e[5] as number) * ly +
-              (e[9] as number) * lz +
-              (e[13] as number),
+            (e[5] as number) * ly +
+            (e[9] as number) * lz +
+            (e[13] as number);
+          sphere[2] =
             (e[2] as number) * lx +
-              (e[6] as number) * ly +
-              (e[10] as number) * lz +
-              (e[14] as number),
-            lr * k,
-          ];
+            (e[6] as number) * ly +
+            (e[10] as number) * lz +
+            (e[14] as number);
+          sphere[3] = lr * k;
         }
         const c = camFor(item.viewmodel);
         // Merged 24 m static chunks have zeroed world translation; use sphere center for camera distance for opaque near→far sort and LOD
-        const px = sphere ? sphere[0] : (e[12] as number);
-        const py = sphere ? sphere[1] : (e[13] as number);
-        const pz = sphere ? sphere[2] : (e[14] as number);
+        const px = hasSphere ? sphere[0] : (e[12] as number);
+        const py = hasSphere ? sphere[1] : (e[13] as number);
+        const pz = hasSphere ? sphere[2] : (e[14] as number);
         const depth = Math.hypot(px - c[0], py - c[1], pz - c[2]);
         if (item.lod && depth >= item.lod.distance) {
           if (item.lod.geometry === null) continue;
           const lodGeo = geometries.get(item.lod.geometry);
           if (lodGeo) geo = lodGeo;
         }
-        const depthBucket = Math.floor(depth / 16);
-        prepared.push({
-          item,
-          geo,
-          slot: 0,
-          variant,
-          instanceCount,
-          depth,
-          depthBucket,
-          material: materialGroup(item.textures),
-          custom,
-          sphere,
-        });
+        entry.item = item;
+        entry.geo = geo;
+        entry.slot = 0;
+        entry.variant = variant;
+        entry.instanceCount = instanceCount;
+        entry.depth = depth;
+        entry.depthBucket = Math.floor(depth / 16);
+        entry.material = materialGroup(item.textures);
+        entry.custom = custom;
+        entry.hasSphere = hasSphere;
+        prepared.push(entry);
       }
       // 先给可进静态不透明世界 RenderBundle 的项连续分配槽位，再给其余动态/自定义/半透明/视图模型项分配，
       // 避免动态物体（子弹、特效、敌人等）增减导致静态项 slot 整体右移、白白重建 RenderBundle
@@ -1587,6 +1627,7 @@ export const createSceneDraw = (
       resetState(passState);
       const cull = planes.shadow[cascade] ?? null;
       shadowBuf.length = 0;
+      sortUsed = 0;
       for (let i = 0; i < prepared.length; i += 1) {
         const p = prepared[i]!;
         if (!p.item.castShadow || p.item.viewmodel || !visible(p, cull)) continue;
@@ -1595,12 +1636,7 @@ export const createSceneDraw = (
         if (filter === 'dynamic' && isStatic) continue;
         const cutout = p.item.shadowCutout && p.variant !== 'skinned';
         const pipe = shadowPipelineFor(p.variant, cutout);
-        shadowBuf.push({
-          p,
-          pipe,
-          pipeId: idOf(pipe),
-          matId: cutout ? idOf(p.material) : 0,
-        });
+        shadowBuf.push(takeSortItem(p, pipe, cutout ? idOf(p.material) : 0));
       }
       shadowBuf.sort(cmpShadow);
       for (let i = 0; i < shadowBuf.length; i += 1) {
