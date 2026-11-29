@@ -24,6 +24,7 @@ export type InputAction =
   | 'slot2'
   | 'slot3'
   | 'slot4'
+  | 'slot5'
   | 'lastWeapon'
   | 'weaponNext'
   | 'weaponPrev'
@@ -76,6 +77,7 @@ export const DEFAULT_KEY_CODE_TO_ACTION: Readonly<Record<string, InputAction>> =
   Digit2: 'slot2',
   Digit3: 'slot3',
   Digit4: 'slot4',
+  Digit5: 'slot5',
   Enter: 'fire',
   NumpadEnter: 'fire',
   ArrowLeft: 'turnL',

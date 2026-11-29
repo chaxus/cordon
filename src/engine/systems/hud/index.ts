@@ -123,6 +123,8 @@ interface HudHost {
     reserve?: number;
     name?: string;
     fireMode?: string;
+    /** A magnified scope is aimed: draw the scope and hide the crosshair. */
+    scoped?: boolean;
   };
   camera: Camera & { fov: number };
 }
@@ -238,6 +240,24 @@ function createHud(raw: GameContext) {
     promptLabel = promptEl.querySelector('.h-plabel'),
     feedEl = hudMakeEl('div', 'h-feed'),
     messageEl = hudMakeEl('div', 'h-msg'),
+    // Scope: black surround with a round eyepiece, duplex reticle with mil dots (SVG scales with the viewport)
+    scopeEl = hudMakeEl(
+      'div',
+      'h-scope',
+      '<svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
+        '<defs><radialGradient id="h-scope-edge" r="0.5"><stop offset="0.86" stop-color="#000" stop-opacity="0"/>' +
+        '<stop offset="1" stop-color="#000" stop-opacity="0.85"/></radialGradient>' +
+        '<mask id="h-scope-hole"><rect x="-1000" y="-1000" width="2000" height="2000" fill="#fff"/>' +
+        '<circle r="46" fill="#000"/></mask></defs>' +
+        '<rect x="-1000" y="-1000" width="2000" height="2000" fill="#000" mask="url(#h-scope-hole)"/>' +
+        '<circle r="46" fill="url(#h-scope-edge)"/>' +
+        '<g class="h-scope-ret"><path d="M-46 0H-14M14 0H46M0 -46V-14M0 14V46" stroke-width="1.6"/>' +
+        '<path d="M-14 0H-1.2M1.2 0H14M0 -14V-1.2M0 1.2V14" stroke-width="0.35"/>' +
+        [-10, -6, -3, 3, 6, 10]
+          .map((d) => `<circle cx="${d}" r="0.55"/><circle cy="${d}" r="0.55"/>`)
+          .join('') +
+        '</g></svg>',
+    ),
     healthPanel = hudMakeEl(
       'div',
       'h-health',
@@ -265,6 +285,7 @@ function createHud(raw: GameContext) {
     objectivePanel,
     warnBanner,
     damageArcs,
+    scopeEl,
     crosshair,
     hitMarker,
     promptEl,
@@ -288,6 +309,7 @@ function createHud(raw: GameContext) {
     viewWidth = innerWidth,
     viewHeight = innerHeight;
   const lastDrawn: {
+    scoped: boolean;
     ammo: number;
     mag: number;
     reserve: number;
@@ -311,6 +333,7 @@ function createHud(raw: GameContext) {
     done: number;
     total: number;
   } = {
+    scoped: false,
     ammo: -1,
     mag: -1,
     reserve: -1,
@@ -663,6 +686,10 @@ function createHud(raw: GameContext) {
       weapon = ctx.weapon ?? {},
       camera = ctx.camera,
       ads = player.ads || 0;
+    if (Boolean(weapon.scoped) !== lastDrawn.scoped) {
+      lastDrawn.scoped = Boolean(weapon.scoped);
+      scopeEl.classList.toggle('on', lastDrawn.scoped);
+    }
     let heading = ((-player.yaw * 180) / Math.PI) % 360;
     if (heading < 0) {
       heading += 360;
@@ -759,7 +786,7 @@ function createHud(raw: GameContext) {
     const crossOn = ads <= 0.6 && player.alive && weapon.state !== 'reloading_hidden';
     if (crossOn !== lastDrawn.crossOn) {
       lastDrawn.crossOn = crossOn;
-      crosshair.classList.toggle('off', !crossOn);
+      crosshair.classList.toggle('off', !crossOn || Boolean(weapon.scoped));
     }
     if (crossOn) {
       const spread = typeof weapon.spread === 'number' ? weapon.spread : 0.012,

@@ -302,6 +302,8 @@ export interface ReloadRig {
   magPull: number;
   magRake: number;
   left: Vector3;
+  /** Side the charging handle sits on (hand approaches and flicks off that way); default `left`. */
+  rackOut?: Vector3;
   pouch: Vector3;
   rackTravel: number;
   showWell: readonly number[];
@@ -460,9 +462,10 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
   };
 
   // --- Empty (dry) reload (mag release drop → pouch → seat → slap → charging handle rack → return) ---
-  const hook = shift(rig.handle, [left, 0.045], [down, 0.018]),
+  const out6 = rig.rackOut ?? left;
+  const hook = shift(rig.handle, [out6, 0.045], [down, 0.018]),
     pulled = shift(rig.handle, [back, rig.rackTravel]),
-    flick = shift(pulled, [left, 0.055]);
+    flick = shift(pulled, [out6, 0.055]);
   const te = lay(rest.q, rest, [
     { to: pouch, speed: SPEED.carry, hold: BEAT * 2.5, tag: 'pouch', ease: 'snappy' },
     ...insert,
@@ -830,4 +833,16 @@ export function buildSmgReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; emp
   };
   // Tactical keeps the rifle's choreography at the SMG's quicker tempo (catalog reloadSpeed)
   return { tactical: base.tactical, empty };
+}
+
+/**
+ * Bolt action: a box-magazine swap; the bolt is worked after every shot (create.ts post-shot cycle), so an empty
+ * reload is the same swap — no charging-handle rack.
+ */
+export function buildBoltActionReloadPlans(rig: ReloadRig): {
+  tactical: ReloadPlan;
+  empty: ReloadPlan;
+} {
+  const { tactical } = buildReloadPlans(rig);
+  return { tactical, empty: tactical };
 }

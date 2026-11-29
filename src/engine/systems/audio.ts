@@ -300,10 +300,11 @@ const createAudio = async function createAudio(ctx: GameContext) {
 /** Weapon id → its shot sound and tail gain; unknown ids fall back to the rifle. */
 const DEFAULT_SHOT = { sound: 'rifle_shot', tail: 1 } as const;
 const WEAPON_SHOTS: Readonly<Record<string, { sound: string; tail: number }>> = {
-  tr4: DEFAULT_SHOT,
+  tr4: { sound: 'ak_shot', tail: 1.1 },
   vx9: { sound: 'smg_shot', tail: 0.6 },
   m87: { sound: 'shotgun_shot', tail: 1.35 },
   p12: { sound: 'pistol_shot', tail: 0.8 },
+  awm: { sound: 'sniper_shot', tail: 1.7 },
 };
 function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: AudioShared | null) {
   const seaTerrain = resolveLevelDef(ctx.params).terrain;
@@ -1310,6 +1311,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       playOneShot('reload_magin', { pitch });
     } else if (te.phase === 'bolt') {
       playOneShot('reload_bolt', { pitch });
+    } else if (te.phase === 'cycle') {
+      playOneShot('bolt_cycle', { pitch });
     } else if (te.phase === 'start') {
       playOneShot('jump', { gain: 0.5, pitch: 1.3 * pitch });
     }

@@ -57,6 +57,12 @@ describe('assistLook', () => {
     expect(assistLook(view, { ...still, dx: 0.01, ads: 1 }, target, always).dx).toBeLessThan(0.01);
   });
 
+  it('shrinks with a scope: a target inside the hip cone is outside it at 4x', () => {
+    const target = [{ x: 1.0, y: 0, z: -20 }];
+    expect(assistLook(view, { ...still, dx: 0.01 }, target, always).dx).toBeLessThan(0.01);
+    expect(assistLook(view, { ...still, dx: 0.01, zoom: 4 }, target, always).dx).toBe(0.01);
+  });
+
   it('ignores targets beyond range', () => {
     const r = assistLook(view, { ...still, dx: 0.01 }, [{ x: 0, y: 0, z: -80 }], always);
     expect(r.dx).toBe(0.01);

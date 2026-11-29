@@ -39,6 +39,8 @@ export interface AimAssistInput {
   /** True while the player moves (strafing counts). */
   moving: boolean;
   dt: number;
+  /** Scope magnification (default view / aimed view, 1 without a scope): cone and pull shrink by it. */
+  zoom?: number;
 }
 
 export interface AimAssistResult {
@@ -82,7 +84,8 @@ export const assistLook = (
   const out = { dx: input.dx, dy: input.dy, yaw: 0, pitch: 0 };
   const lookRate = input.dt > 0 ? Math.hypot(input.dx, input.dy) / input.dt : 0;
   if (lookRate > FLICK_RATE) return out;
-  const cone = CONE * (1 + (ADS_CONE_SCALE - 1) * input.ads);
+  const zoom = Math.max(1, input.zoom ?? 1);
+  const cone = (CONE * (1 + (ADS_CONE_SCALE - 1) * input.ads)) / zoom;
   let best: AimCandidate | null = null;
   let bestAngle = cone;
   let bestYaw = 0;
@@ -105,7 +108,7 @@ export const assistLook = (
   out.dx *= 1 - FRICTION * w;
   out.dy *= 1 - FRICTION * w;
   if (input.moving || lookRate > TURNING_RATE) {
-    const step = Math.min(bestAngle, PULL_RATE * w * input.dt);
+    const step = Math.min(bestAngle, (PULL_RATE / zoom) * w * input.dt);
     if (bestAngle > 1e-6) {
       out.yaw = (bestYaw / bestAngle) * step;
       out.pitch = (bestPitch / bestAngle) * step;

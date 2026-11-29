@@ -5,7 +5,7 @@ import { buildShotgunModel, SHOTGUN } from './shotgun-model';
 const tris = (g: BufferGeometry): number =>
   (g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0)) / 3;
 
-describe('M87 Breacher model', () => {
+describe('M87 Breacher (870-pattern pump gun) model', () => {
   it('keeps the rig anchors that hands, pump and shell loading are tuned to', () => {
     expect(SHOTGUN).toEqual({
       name: 'M87 Breacher',
