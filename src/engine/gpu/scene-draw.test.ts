@@ -330,6 +330,26 @@ describe('scene-draw RenderBundle & state deduplication', () => {
     expect(sd.shadowStaticMatches(0, lvp0)).toBe(false);
     sd.markShadowStaticBaked(0, lvp0);
 
+    // Uploading an unrelated (dynamic) geometry keeps the cache
+    const geo = (id: number) => ({
+      id,
+      vertex: new Float32Array(33),
+      skin: null,
+      index: null,
+      hasNormal: true,
+      sphere: [0, 0, 0, 1] as const,
+      extra: [],
+    });
+    sd.applyUpdates({ geometries: [geo(2)], textures: [], released: [] });
+    sd.prepare(list, view, view, lighting);
+    expect(sd.shadowStaticMatches(0, lvp0)).toBe(true);
+
+    // Re-uploading the static caster's own geometry invalidates cache
+    sd.applyUpdates({ geometries: [geo(1)], textures: [], released: [] });
+    sd.prepare(list, view, view, lighting);
+    expect(sd.shadowStaticMatches(0, lvp0)).toBe(false);
+    sd.markShadowStaticBaked(0, lvp0);
+
     // Changing cascade lvp invalidates cache
     lvp0[12] = 0.25;
     sd.prepare(list, view, view, lighting);

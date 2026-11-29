@@ -521,7 +521,6 @@ export const createSceneDraw = (
   let worldBundle: CachedBundle | null = null;
   let bundleHit = false;
   let bundleDraws = 0;
-  let resourceEpoch = 1;
   const invalidateBundle = (): void => {
     worldBundle = null;
   };
@@ -540,14 +539,13 @@ export const createSceneDraw = (
 
   type ShadowCacheSlot = {
     valid: boolean;
-    epoch: number;
     hash: number;
     count: number;
     lvp: Float32Array;
   };
   const shadowCache: [ShadowCacheSlot, ShadowCacheSlot] = [
-    { valid: false, epoch: 0, hash: 0, count: 0, lvp: new Float32Array(16) },
-    { valid: false, epoch: 0, hash: 0, count: 0, lvp: new Float32Array(16) },
+    { valid: false, hash: 0, count: 0, lvp: new Float32Array(16) },
+    { valid: false, hash: 0, count: 0, lvp: new Float32Array(16) },
   ];
   const shadowCacheHits: [boolean, boolean] = [false, false];
   const frameShadowSig: [
@@ -567,7 +565,9 @@ export const createSceneDraw = (
         continue;
       }
       count += 1;
-      h = hashInt(h, p.item.geometry);
+      // Identity of the GPU geometry actually drawn: geometries.update() makes a new object, and LOD swaps change it,
+      // so a static caster's content change rebakes without uploads of unrelated (dynamic) geometry clearing the cache
+      h = hashInt(h, idOf(p.geo));
       h = hashInt(h, p.item.start);
       h = hashInt(h, p.item.count);
       if (p.item.shadowCutout) {
@@ -1358,9 +1358,7 @@ export const createSceneDraw = (
         }
       };
       if (u.geometries.length > 0 || u.textures.length > 0 || u.released.length > 0) {
-        resourceEpoch += 1;
         invalidateBundle();
-        invalidateShadowCache();
       }
       each(u.geometries, (g) => geometries.update(g));
       each(u.textures, (t) => textures.update(t));
@@ -1612,7 +1610,7 @@ export const createSceneDraw = (
     },
     shadowStaticMatches(cascade, lvp) {
       const slot = shadowCache[cascade];
-      if (!slot.valid || slot.epoch !== resourceEpoch || !lvpEqual(slot.lvp, lvp)) {
+      if (!slot.valid || !lvpEqual(slot.lvp, lvp)) {
         shadowCacheHits[cascade] = false;
         return false;
       }
@@ -1625,7 +1623,6 @@ export const createSceneDraw = (
       const slot = shadowCache[cascade];
       const sig = computeStaticShadowSig(cascade);
       slot.valid = true;
-      slot.epoch = resourceEpoch;
       slot.hash = sig.hash;
       slot.count = sig.count;
       slot.lvp.set(lvp);
