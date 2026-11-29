@@ -4,6 +4,7 @@
  * There are three rows of shelves, pallets, and forklifts inside, and there are stairs and mezzanine walkways on the north wall), and a four-story control building in the northeast corner (each upstairs floor has windows on the north, east, and west sides, and the top floor overlooks the entire site).
  */
 
+import { STOREY_HEIGHT as STOREY, windowBays } from '../building';
 import type {
   BuildingOpening,
   DistrictPiece,
@@ -16,8 +17,6 @@ import type {
 const HALF_PI = Math.PI / 2;
 const WAREHOUSE = { at: [-12, 113] as const, size: [36, 22] as const, height: 8 };
 const TOWER = { at: [16, 132] as const, size: [7, 7] as const, storeys: 4 };
-/** Same as STOREY_HEIGHT of world/building.ts. */
-const STOREY = 2.6;
 
 const pieces: DistrictPiece[] = [];
 const place = (
@@ -128,19 +127,17 @@ pieces.push(
 
 // Control building: one door on the west side of the first floor, and a circle of windows on each floor above.
 {
-  const windows: BuildingOpening[] = [];
-  for (let s = 1; s < TOWER.storeys; s += 1) {
-    // There is a staircase next to the south wall, and the windows are open on the other three sides to prevent them from climbing out of the stairs.
-    for (const side of ['n', 'e', 'w'] as const) {
-      windows.push({ side, at: 0, width: 5, y0: s * STOREY + 1.0, y1: s * STOREY + 2.1 });
-    }
-  }
+  // Window bays on the north, east and west walls (stairs on the south), a broken panel upstairs on the east
+  const doors: BuildingOpening[] = [{ side: 'w', at: 1.2, width: 2.2, y0: 0, y1: 2.2 }];
   pieces.push({
     kind: 'building',
     at: TOWER.at,
     size: TOWER.size,
     storeys: TOWER.storeys,
-    openings: [{ side: 'w', at: 1.2, width: 2.2, y0: 0, y1: 2.2 }, ...windows],
+    openings: [
+      ...doors,
+      ...windowBays(TOWER.size, TOWER.storeys, ['n', 'e', 'w'], { doors, breach: 'e' }),
+    ],
   });
 }
 

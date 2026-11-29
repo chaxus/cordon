@@ -8,11 +8,10 @@
  * Evacuation is still the response boat at the dock ladder (29, 0, 20).
  */
 
+import { STOREY_HEIGHT as STOREY, windowBays } from '../building';
 import type { BuildingOpening, DistrictPiece, LevelDef, LevelSpawnDef, Vec3Tuple } from './types';
 
 const HALF_PI = Math.PI / 2;
-/** Same as STOREY_HEIGHT of world/building.ts. */
-const STOREY = 2.6;
 
 const pieces: DistrictPiece[] = [];
 const place = (
@@ -31,21 +30,6 @@ const place = (
   });
 };
 
-/** Each floor upstairs opens a circle of windows on given sides (the window sill is 1 m away from the floor, the same as the control building). */
-const windowBands = (
-  storeys: number,
-  sides: ReadonlyArray<BuildingOpening['side']>,
-  width: number,
-): BuildingOpening[] => {
-  const out: BuildingOpening[] = [];
-  for (let s = 1; s < storeys; s += 1) {
-    for (const side of sides) {
-      out.push({ side, at: 0, width, y0: s * STOREY + 1.0, y1: s * STOREY + 2.1 });
-    }
-  }
-  return out;
-};
-
 /** The door should be at least 2.2 m wide: the navigation grid should extend the wall by 0.5 m. If it is narrower, the hound will not be able to get in (same as the north end work area). */
 const door = (
   side: BuildingOpening['side'],
@@ -60,6 +44,20 @@ const door = (
   y1: height,
 });
 
+/**
+ * Doors plus window bays on every floor of the north, east and west walls (the stairs run along the south wall), with
+ * a broken full-height panel on the first upper floors of `breach` to drop out of (world/building.ts windowBays).
+ */
+const withWindows = (
+  size: readonly [number, number],
+  storeys: number,
+  doors: BuildingOpening[],
+  breach: BuildingOpening['side'],
+): BuildingOpening[] => [
+  ...doors,
+  ...windowBays(size, storeys, ['n', 'e', 'w'], { doors, breach }),
+];
+
 // Periphery: The north and south sides are drawn to the pier, with the gate on the west (same as the west gate of Berth 4), and the pier on the east
 pieces.push(
   { kind: 'fence', from: [-38, -30], to: [30, -30], seed: 2100 },
@@ -71,14 +69,14 @@ place('guard_booth', -35.2, 0.35, 0);
 place('gate_arm', -36.3, 5, HALF_PI, { open: 1 });
 place('sign_post', -33.2, 9.6, HALF_PI, { sign: 'no_entry' });
 
-// Harbor Master's Building: three floors, with doors on the north and west sides, and windows on the north, east and west sides of the upper floor (there are stairs on the south wall)
+// Harbor Master's Building: three floors, with doors on the north and west sides, and window bays on the north, east and west sides of every floor (there are stairs on the south wall)
 const HQ = { at: [6, -14] as const, size: [14, 12] as const, storeys: 3 };
 pieces.push({
   kind: 'building',
   at: HQ.at,
   size: HQ.size,
   storeys: HQ.storeys,
-  openings: [door('n', -3), door('w', 3), ...windowBands(HQ.storeys, ['n', 'e', 'w'], 6)],
+  openings: withWindows(HQ.size, HQ.storeys, [door('n', -3), door('w', 3)], 'e'),
 });
 
 // Two office buildings on the west side: two floors, opening to the courtyard
@@ -90,14 +88,14 @@ pieces.push(
     at: OFFICE_S.at,
     size: OFFICE_S.size,
     storeys: OFFICE_S.storeys,
-    openings: [door('e', 1.5), door('n', 3), ...windowBands(2, ['n', 'e', 'w'], 5)],
+    openings: withWindows(OFFICE_S.size, OFFICE_S.storeys, [door('e', 1.5), door('n', 3)], 'w'),
   },
   {
     kind: 'building',
     at: OFFICE_N.at,
     size: OFFICE_N.size,
     storeys: OFFICE_N.storeys,
-    openings: [door('e', -1.5), door('s', 3), ...windowBands(2, ['n', 'e', 'w'], 5)],
+    openings: withWindows(OFFICE_N.size, OFFICE_N.storeys, [door('e', -1.5), door('s', 3)], 'w'),
   },
 );
 
@@ -148,7 +146,7 @@ pieces.push(
 );
 
 // Furnishings in the house
-// The shelves are all 4.2 m high and will pass through the floor with a floor height of 2.6 m. Only short furnishings are placed in the room; they are attached to the north wall and do not block the stairwell on the south wall.
+// The shelves are all 4.2 m high and will pass through the floor with a floor height of 3.0 m. Only short furnishings are placed in the room; they are attached to the north wall and do not block the stairwell on the south wall.
 place('crate_stack', -27.5, -10.6, 0);
 place('cardboard_boxes', -20.5, -16.5, 0.3);
 place('toolbox_cart', 0, 18, 0.4);

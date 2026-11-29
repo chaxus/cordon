@@ -2,7 +2,8 @@
  * Access facilities: steel stairs and walkway platforms.
  *
  * Interface (levels and buildings are arranged according to these):
- * - The stairs go up +x: starting from the ground at x = −1.5, with a platform at the top to x = +1.5, with a platform height of 2.6 m (exactly one floor).
+ * - The stairs go up +x: starting from the ground at x = −1.5, with a platform at the top to x = +1.5; the platform height is
+ *   opts.height (one floor; default 2.6 m), risers ≈ 0.2 m.
  * - The grating surface of the walkway platform is 1.2 m wide (z ±0.6) and 3 m long at local y = 0.05; rails are only installed on the −z / +z side when the rails are 'left' / 'right'.
  * Railings per OSHA 1910.29: Top rail approximately 1.07 m high, middle rail at half height, baseboards 0.1 m high.
  */
@@ -108,17 +109,17 @@ const railRun = (
 };
 
 /**
- * Steel staircase: 12 steps plus an upper platform (13 step heights, each 0.2 m), step depth 0.18 m, channel steel inclined beams on both sides; the steps are gratings with a yellow anti-slip strip at the front.
- * The top platform (x 0.66 → 1.5) is supported by four square tube columns. The handrails on both sides follow the slope, reach the platform and then walk horizontally to the bottom.
+ * Steel staircase: steps plus an upper platform at the given height (risers ≈ 0.2 m), step depth 0.18 m, channel steel inclined beams on both sides; the steps are gratings with a yellow anti-slip strip at the front.
+ * The top platform (from the last step to x = 1.5) is supported by four square tube columns. The handrails on both sides follow the slope, reach the platform and then walk horizontally to the bottom.
  */
-const buildStairs = (ctx: GameContext) => {
+const buildStairs = (ctx: GameContext, top: number) => {
   const b = new PropBuilder(ctx, 17),
-    rise = 0.2,
+    // One floor in risers of about 0.2 m (12 steps for 2.6 m, 14 for 3.0 m); the going stays 0.18 m
+    steps = Math.max(2, Math.round(top / 0.2) - 1),
+    rise = top / (steps + 1),
     going = 0.18,
-    steps = 12,
     x0 = -1.5,
     w = 1.0,
-    top = 2.6,
     landX = x0 + steps * going,
     cols: Collider[] = [];
   for (let i = 0; i < steps; i += 1) {
@@ -206,7 +207,7 @@ const buildStairs = (ctx: GameContext) => {
       YELLOW,
     );
   }
-  return b.build([3, 2.6, 1], cols);
+  return b.build([3, top, 1], cols);
 };
 
 /**
@@ -265,7 +266,10 @@ const buildCatwalk = (ctx: GameContext, rails: string, variant: number) => {
   return b.build([L, 1.1, W], cols);
 };
 
-registerPropPhysics('stairs_metal', (ctx: GameContext) => cached('stairs', () => buildStairs(ctx)));
+registerPropPhysics('stairs_metal', (ctx: GameContext, opts: PropOpts = {}) => {
+  const height = typeof opts.height === 'number' && opts.height > 0 ? opts.height : 2.6;
+  return cached(`stairs|${height}`, () => buildStairs(ctx, height));
+});
 registerPropPhysics('catwalk', (ctx: GameContext, opts: PropOpts = {}) => {
   const rails = opts.rails ?? 'both',
     v = Math.abs(opts.seed ?? 0) % 2;

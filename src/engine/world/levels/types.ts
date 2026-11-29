@@ -141,6 +141,8 @@ export type BuildingOpening = {
   width: number;
   y0: number;
   y1: number;
+  /** Window left unglazed (no glass, no collider): a broken panel the player can step or drop through. */
+  open?: boolean;
 };
 
 /**
@@ -153,7 +155,7 @@ export type LevelBuildingDef = {
   at: Vec2Tuple;
   /** Exterior wall dimensions [x-direction, z-direction]. */
   size: Vec2Tuple;
-  /** The floor height of a single-story building; ignored when there are multiple floors, use storeys × STOREY_HEIGHT. */
+  /** The floor height of a single-storey building; ignored when there are multiple floors, use storeys × STOREY_HEIGHT (world/building.ts). */
   height?: number;
   storeys?: number;
   openings: readonly BuildingOpening[];

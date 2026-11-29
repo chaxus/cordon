@@ -7,11 +7,10 @@
  * - There is an electric sliding gate on the north fence. After swiping the card, wait for the door to recharge by the control cabinet. The door will open and walk to the door opening.
  */
 
-import type { DistrictPiece, LevelDef, LevelSpawnDef, Vec3Tuple } from './types';
+import { STOREY_HEIGHT as STOREY, windowBays } from '../building';
+import type { BuildingOpening, DistrictPiece, LevelDef, LevelSpawnDef, Vec3Tuple } from './types';
 
 const HALF_PI = Math.PI / 2;
-/** Same as STOREY_HEIGHT of world/building.ts. */
-const STOREY = 2.6;
 /** Same as RAIL_SECTION_M, FLATCAR_DECK_TOP_M of props/builders-rail.ts. */
 const RAIL_SECTION = 12;
 const FLATCAR_DECK = 1.4;
@@ -99,24 +98,24 @@ pieces.push(
   { kind: 'light', at: [GATE_CABINET_X + 1.5, 24], y: 6, intensity: 30, distance: 16 },
 );
 
-// Dispatching building: two floors, one door on the east and three windows on the upper floor
+// Dispatching building: two floors, doors on the east and north, window bays on both floors
 pieces.push({
   kind: 'building',
   at: OFFICE.at,
   size: OFFICE.size,
   storeys: OFFICE.storeys,
-  openings: [
-    { side: 'e', at: 1.6, width: 2.2, y0: 0, y1: 2.2 },
-    { side: 'n', at: 0, width: 2.2, y0: 0, y1: 2.2 },
-    { side: 'e', at: -2, width: 3, y0: 1.0, y1: 2.0 },
-    ...(['n', 'e', 's'] as const).map((side) => ({
-      side,
-      at: 0,
-      width: 4,
-      y0: STOREY + 1.0,
-      y1: STOREY + 2.1,
-    })),
-  ],
+  // Windows on the north and east walls (the keycard cabinet stands on the west wall, the stairs on the south);
+  // a broken full-height panel upstairs on the east side to drop out of
+  openings: ((): BuildingOpening[] => {
+    const doors: BuildingOpening[] = [
+      { side: 'e', at: 1.6, width: 2.2, y0: 0, y1: 2.2 },
+      { side: 'n', at: 0, width: 2.2, y0: 0, y1: 2.2 },
+    ];
+    return [
+      ...doors,
+      ...windowBays(OFFICE.size, OFFICE.storeys, ['n', 'e'], { doors, breach: 'e' }),
+    ];
+  })(),
 });
 pieces.push({
   kind: 'light',

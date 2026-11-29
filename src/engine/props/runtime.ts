@@ -4,6 +4,8 @@ import { propSizes } from '../physics';
 
 export interface PropOpts {
   seed?: number;
+  /** Height of stairs_metal (one floor, m). */
+  height?: number;
   color?: string;
   doors?: number;
   wear?: number;
