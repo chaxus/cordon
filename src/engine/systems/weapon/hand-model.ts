@@ -59,11 +59,10 @@ const tint = (hex: number): RGB => {
   return [rgb[0]! / FABRIC_BASE[0]!, rgb[1]! / FABRIC_BASE[1]!, rgb[2]! / FABRIC_BASE[2]!];
 };
 
-/** Glove colours: ranger-green fabric, dark leather palm and fingertips, black pads, gray straps, a muted pull tab, navy sleeves. */
+/** Glove colours: charcoal fabric, dark leather palm and fingertips, black pads, gray straps, a muted pull tab, navy sleeves. */
 const TINT = {
-  fabric: tint(0x55574b),
-  suede: tint(0x3b352e),
-  seam: tint(0x3f3d35),
+  fabric: tint(0x4a4b4d),
+  suede: tint(0x2f2c29),
   pad: tint(0x3a3a3c),
   strap: tint(0x6e6a64),
   tab: tint(0x8a5a32),
@@ -110,28 +109,6 @@ const THUMB = {
 
 // ---------------------------------------------------------------------------------------------
 // Geometry
-
-/**
- * A section of the bone: the cone capsules of the hemisphere, 27. Simultaneously, the length of the leg along the dir is from r0 to r1.
- * It's a bit flat (close 1.08, back 241, back 0.9) and in the direction of up.
- */
-const phalanx = (p0: Vector3, dir: Vector3, up: Vector3, len: number, r0: number, r1: number) => {
-  const prof: Vector2[] = [],
-    cap = 4;
-  for (let k = 0; k <= cap; k += 1) {
-    const a = -Math.PI / 2 + (k / cap) * (Math.PI / 2);
-    prof.push(new Vector2(Math.max(0, r0 * Math.cos(a)), r0 * Math.sin(a)));
-  }
-  for (let k = 0; k <= cap; k += 1) {
-    const a = (k / cap) * (Math.PI / 2);
-    prof.push(new Vector2(Math.max(0, r1 * Math.cos(a)), len + r1 * Math.sin(a)));
-  }
-  const geo = new LatheGeometry(prof, 12);
-  geo.scale(1.08, 1, 0.9);
-  const side = dir.clone().cross(up).normalize(),
-    back = side.clone().cross(dir).normalize();
-  return geo.applyMatrix4(new Matrix4().makeBasis(side, dir, back).setPosition(p0));
-};
 
 /** Ellipse: Centre, three radiuss, press (side, dir, up) set (or direction of the Source axis). */
 const ellipsoid = (
@@ -318,56 +295,162 @@ const fingerChain = (
   return segs;
 };
 
-/** The geometry of a finger: three capsules, a finger-point section with skin colour, a black pad on the back of the first section and a stitch on the back of the second section. */
-const fingerGeometry = (segs: Segment[]): BufferGeometry => {
-  const parts: BufferGeometry[] = [];
+const TUBE_RADIAL = 16;
+const TUBE_STEPS = 6;
+const TIP_RINGS = 4;
+
+/** Hash 0..1 from a position, for the fabric's vertex shade (the same idea as model-kit's paint grain). */
+const grain = (x: number, y: number, z: number): number => {
+  const v = Math.sin(
+    Math.round(x * 900) * 127.1 + Math.round(y * 900) * 311.7 + Math.round(z * 900) * 74.7,
+  );
+  return (v * 43_758.545_3) % 1;
+};
+
+/**
+ * One finger as a single swept surface: no seams between the phalanges. The cross-section is a superellipse wider
+ * than thick, flatter on the palm side; the glove bulges over the knuckles and wrinkles on the back of each joint;
+ * the tip closes round. The topology depends only on the segment count, so the trigger finger's two poses morph.
+ */
+const fingerTube = (segs: Segment[]): BufferGeometry => {
+  const pos: number[] = [],
+    col: number[] = [],
+    idx: number[] = [],
+    last = segs.length - 1,
+    p = new Vector3(),
+    dir = new Vector3(),
+    up = new Vector3(),
+    side = new Vector3();
+  let rings = 0;
+  const ring = (
+    center: Vector3,
+    d: Vector3,
+    u: Vector3,
+    w: number,
+    h: number,
+    knuckle: number,
+    crease: number,
+    color: RGB,
+    seam: boolean,
+  ): void => {
+    side.copy(d).cross(u).normalize();
+    for (let k = 0; k < TUBE_RADIAL; k += 1) {
+      const t = (k / TUBE_RADIAL) * Math.PI * 2,
+        c = Math.cos(t),
+        si = Math.sin(t),
+        back = Math.max(0, si);
+      const x = w * Math.sign(c) * Math.abs(c) ** (2 / 2.5);
+      let y = h * Math.sign(si) * Math.abs(si) ** (2 / 2.5);
+      // Palm pads flatter, knuckles proud, folds of fabric across the back of a bent joint
+      y *= si < 0 ? 0.97 : 1 + 0.1 * knuckle;
+      y += h * 0.05 * crease * back * Math.sin(t * 3 + crease * 4);
+      const vx = center.x + side.x * x + u.x * y,
+        vy = center.y + side.y * x + u.y * y,
+        vz = center.z + side.z * x + u.z * y;
+      pos.push(vx, vy, vz);
+      // The stitched seam down the back of the middle phalanx is painted, not modelled: a raised bead pokes through the
+      // stock where a curled finger wraps it
+      const stitch = seam ? 0.3 * Math.exp(-(((t - Math.PI / 2) / 0.2) ** 2)) : 0,
+        shade = (0.94 + 0.12 * Math.abs(grain(vx, vy, vz)) - 0.08 * crease * back) * (1 - stitch);
+      col.push(color[0] * shade, color[1] * shade, color[2] * shade);
+    }
+    rings += 1;
+  };
   segs.forEach((s, j) => {
-    parts.push(
-      paint(
-        phalanx(s.p0, s.dir, s.up, s.len, s.r0, s.r1),
-        j === 2 ? TINT.suede : TINT.fabric,
-        0.12,
-      ),
+    const prev = segs[j - 1],
+      next = segs[j + 1];
+    for (let i = j === 0 ? 0 : 1; i <= TUBE_STEPS; i += 1) {
+      const t = i / TUBE_STEPS;
+      p.copy(s.p0).addScaledVector(s.dir, s.len * t);
+      dir.copy(s.dir);
+      up.copy(s.up);
+      // At a joint both phalanges share one averaged frame, so the surface turns the corner without a seam
+      if (t < 0.34 && prev) {
+        const k = 0.5 * (1 - t / 0.34);
+        dir.lerp(prev.dir, k);
+        up.lerp(prev.up, k);
+      } else if (t > 0.66 && next) {
+        const k = 0.5 * ((t - 0.66) / 0.34);
+        dir.lerp(next.dir, k);
+        up.lerp(next.up, k);
+      }
+      dir.normalize();
+      up.addScaledVector(dir, -up.dot(dir)).normalize();
+      const r = s.r0 + (s.r1 - s.r0) * t,
+        nearStart = prev ? Math.exp(-((t / 0.2) ** 2)) : j === 0 ? Math.exp(-((t / 0.25) ** 2)) : 0,
+        nearEnd = next ? Math.exp(-(((1 - t) / 0.2) ** 2)) : 0,
+        knuckle = Math.max(nearStart, nearEnd),
+        crease = prev ? nearStart : 0;
+      const suede = j === last ? Math.min(1, Math.max(0, (t - 0.1) / 0.25)) : 0,
+        color: RGB = [
+          TINT.fabric[0] + (TINT.suede[0] - TINT.fabric[0]) * suede,
+          TINT.fabric[1] + (TINT.suede[1] - TINT.fabric[1]) * suede,
+          TINT.fabric[2] + (TINT.suede[2] - TINT.fabric[2]) * suede,
+        ];
+      ring(p, dir, up, r * 1.08, r * 0.92, knuckle, crease, color, j === 1);
+    }
+  });
+  // Round tip: rings shrinking on a quarter circle, then the apex
+  const tip = segs[last]!,
+    end = tip.p0.clone().addScaledVector(tip.dir, tip.len),
+    rTip = tip.r1;
+  for (let k = 1; k <= TIP_RINGS; k += 1) {
+    const a = (k / (TIP_RINGS + 1)) * (Math.PI / 2),
+      c = end.clone().addScaledVector(tip.dir, rTip * Math.sin(a) * 0.9);
+    ring(
+      c,
+      tip.dir,
+      tip.up,
+      rTip * 1.08 * Math.cos(a),
+      rTip * 0.92 * Math.cos(a),
+      0,
+      0,
+      TINT.suede,
+      false,
     );
+  }
+  const apex = end.clone().addScaledVector(tip.dir, rTip * 0.9);
+  pos.push(apex.x, apex.y, apex.z);
+  col.push(TINT.suede[0], TINT.suede[1], TINT.suede[2]);
+  // Root: closed with a centre vertex (it sits inside the palm)
+  const root = segs[0]!.p0;
+  pos.push(root.x, root.y, root.z);
+  col.push(TINT.fabric[0], TINT.fabric[1], TINT.fabric[2]);
+  const apexI = rings * TUBE_RADIAL,
+    rootI = apexI + 1;
+  for (let r = 0; r < rings - 1; r += 1) {
+    for (let k = 0; k < TUBE_RADIAL; k += 1) {
+      const a = r * TUBE_RADIAL + k,
+        b = r * TUBE_RADIAL + ((k + 1) % TUBE_RADIAL),
+        c = a + TUBE_RADIAL,
+        d = b + TUBE_RADIAL;
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const lastRing = (rings - 1) * TUBE_RADIAL;
+  for (let k = 0; k < TUBE_RADIAL; k += 1) {
+    const k1 = (k + 1) % TUBE_RADIAL;
+    idx.push(lastRing + k1, lastRing + k, apexI);
+    idx.push(k, k1, rootI);
+  }
+  const geo = indexed(pos, idx);
+  geo.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return geo;
+};
+
+/** The geometry of a finger: one swept glove surface and a black pad on the back of the first phalanx. */
+const fingerGeometry = (segs: Segment[]): BufferGeometry => {
+  const parts: BufferGeometry[] = [fingerTube(segs)];
+  segs.forEach((s, j) => {
     const side = s.dir.clone().cross(s.up).normalize(),
       basis: [Vector3, Vector3, Vector3] = [side, s.dir, s.up];
     if (j === 0) {
       const c = s.p0
         .clone()
         .addScaledVector(s.dir, s.len * 0.55)
-        .addScaledVector(s.up, s.r0 * 0.78);
+        .addScaledVector(s.up, s.r0 * 0.8);
       parts.push(
-        paint(ellipsoid(c, s.r0 * 0.88, s.len * 0.33, s.r0 * 0.36, basis, [10, 6]), TINT.pad, 0.05),
-      );
-    }
-    if (j === 1) {
-      const c = s.p0
-        .clone()
-        .addScaledVector(s.dir, s.len * 0.5)
-        .addScaledVector(s.up, s.r0 * 0.86);
-      parts.push(
-        paint(ellipsoid(c, s.r0 * 0.12, s.len * 0.42, s.r0 * 0.14, basis, [5, 3]), TINT.seam, 0),
-      );
-    }
-    // Sutures on both sides: a little bit of the cloth along the fingers. Noodles.
-    for (const sx of [-1, 1]) {
-      const c = s.p0
-        .clone()
-        .addScaledVector(s.dir, s.len * 0.5)
-        .addScaledVector(side, sx * s.r0 * 1.03);
-      parts.push(
-        paint(ellipsoid(c, s.r0 * 0.07, s.len * 0.46, s.r0 * 0.1, basis, [5, 3]), TINT.seam, 0),
-      );
-    }
-    // A ring of fabric at the joint: a flat ring thicker than a finger.
-    if (j > 0) {
-      const ring = new SphereGeometry(1, 12, 4).scale(s.r0 * 1.1, s.r0 * 0.22, s.r0 * 0.98);
-      parts.push(
-        paint(
-          ring.applyMatrix4(new Matrix4().makeBasis(side, s.dir, s.up).setPosition(s.p0)),
-          TINT.seam,
-          0.05,
-        ),
+        paint(ellipsoid(c, s.r0 * 0.88, s.len * 0.33, s.r0 * 0.34, basis, [14, 8]), TINT.pad, 0.05),
       );
     }
   });

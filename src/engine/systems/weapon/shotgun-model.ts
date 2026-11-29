@@ -30,7 +30,15 @@ import {
   Vector2,
   Vector3,
 } from '../../three/binds';
-import { merge, paint, type RGB } from './model-kit';
+import {
+  merge,
+  paint,
+  type RGB,
+  EDGE_SOFTEN,
+  EDGE_SEGMENTS,
+  filletOutline,
+  creaseNormals,
+} from './model-kit';
 import type { RifleGeometries } from './rifle-model';
 
 export const SHOTGUN = {
@@ -64,19 +72,21 @@ const extrude = (
   bevel: number,
   holes: readonly (readonly P2[])[] = [],
 ) => {
-  const shape = new Shape(outline.map(([a, b]) => new Vector2(a, b)));
-  for (const h of holes) shape.holes.push(new Path(h.map(([a, b]) => new Vector2(a, b))));
-  const b = Math.min(bevel, depth / 3);
+  // Parts with holes keep the authored bevel: a wider one grows them outward and can close thin walls over the holes
+  const b = Math.min(holes.length ? bevel : bevel * EDGE_SOFTEN, depth / 3);
+  const shape = new Shape(filletOutline(outline, 2 * b).map(([x, y]) => new Vector2(x, y)));
+  for (const h of holes)
+    shape.holes.push(new Path(filletOutline(h, 2 * b).map(([x, y]) => new Vector2(x, y))));
   const geo = new ExtrudeGeometry(shape, {
     depth: Math.max(1e-5, depth - 2 * b),
     bevelEnabled: b > 0,
     bevelThickness: b,
     bevelSize: b,
     bevelOffset: holes.length ? 0 : -b,
-    bevelSegments: 1,
+    bevelSegments: EDGE_SEGMENTS,
     curveSegments: 4,
   });
-  return geo.translate(0, 0, b);
+  return creaseNormals(geo.translate(0, 0, b));
 };
 
 /** Side profile (u forward, y up) extruded across x0..x1. */

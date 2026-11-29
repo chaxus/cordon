@@ -6,6 +6,8 @@ import {
   SUPPORT_MAG_HAND,
   SUPPORT_RACK_HAND,
   SUPPORT_SLAP_HAND,
+  TRIGGER_HAND,
+  TRIGGER_INDEX,
 } from './hand-model';
 
 describe('hand-model morph topology', () => {
@@ -38,5 +40,33 @@ describe('hand-model morph topology', () => {
     expect(upper.getAttribute('normal')?.count).toBe(upperPos?.count);
     expect(lower.getAttribute('normal')?.count).toBe(lowerPos?.count);
     expect(lower.getAttribute('color')?.count).toBe(lowerPos?.count);
+  });
+
+  it('winds the trigger finger outward on both hands', () => {
+    // A closed mesh wound outward has positive signed volume (sum of a · (b × c) / 6 over its triangles)
+    const signedVolume = (geo: import('../../three/binds').BufferGeometry): number => {
+      const pos = geo.getAttribute('position')!,
+        idx = geo.index,
+        n = (idx ? idx.count : pos.count) / 3;
+      let v = 0;
+      for (let t = 0; t < n; t += 1) {
+        const [a, b, c] = [0, 1, 2].map((k) => {
+          const i = idx ? idx.getX(t * 3 + k) : t * 3 + k;
+          return [pos.getX(i), pos.getY(i), pos.getZ(i)] as const;
+        }) as unknown as [readonly number[], readonly number[], readonly number[]];
+        v +=
+          (a[0]! * (b[1]! * c[2]! - b[2]! * c[1]!) -
+            a[1]! * (b[0]! * c[2]! - b[2]! * c[0]!) +
+            a[2]! * (b[0]! * c[1]! - b[1]! * c[0]!)) /
+          6;
+      }
+      return v;
+    };
+    for (const side of ['right', 'left'] as const) {
+      const hand = buildHand({ ...TRIGGER_HAND, side }, TRIGGER_INDEX, false);
+      for (const pose of hand.index!) {
+        expect(signedVolume(pose)).toBeGreaterThan(0);
+      }
+    }
   });
 });
