@@ -29,22 +29,21 @@ the world and taken with the use key. A daily run, challenges, eight UI language
 
 ### Controls
 
-|                       | Keyboard and mouse                         | Gamepad           | Touch                         |
-| --------------------- | ------------------------------------------ | ----------------- | ----------------------------- |
-| Move / look           | `W` `A` `S` `D` / mouse                    | sticks            | left thumb / right thumb      |
-| Fire / aim            | left / right button                        | RT / LT           | `FIRE` / `AIM`                |
-| Reload                | `R`                                        | `X`               | `RLD`                         |
-| Use / take            | `E` (hold for objectives, tap for pickups) | `Y`               | `USE` (appears when in reach) |
-| Jump, sprint, crouch  | `Space`, `Shift`, `C` or `Ctrl`            | A, L3, B          | `JUMP`                        |
-| Weapons               | `1`–`5`, wheel, `Q` last                   | —                 | —                             |
-| Melee, fire mode      | `F` or `V`, `B`                            | RB or R3, D-pad ← | mode button (rifle, SMG)      |
-| Grenade launcher, EMP | `G`, `T`                                   | LB, D-pad ↑       | —                             |
-| Pause                 | `Esc` or `P`                               | Start             | `II`                          |
+|                       | Keyboard and mouse                         | Gamepad              | Touch                         |
+| --------------------- | ------------------------------------------ | -------------------- | ----------------------------- |
+| Move / look           | `W` `A` `S` `D` / mouse                    | sticks               | left thumb / right thumb      |
+| Fire / aim            | left / right button                        | RT / LT              | `FIRE` / `AIM`                |
+| Reload                | `R`                                        | `X`                  | `RLD`                         |
+| Use / take            | `E` (hold for objectives, tap for pickups) | `Y`                  | `USE` (appears when in reach) |
+| Jump, sprint, crouch  | `Space`, `Shift`, `C` or `Ctrl`            | A, L3, B             | `JUMP`                        |
+| Weapons               | `1`–`5`, wheel, `Q` last                   | D-pad → next, ↓ last | tap the weapon strip          |
+| Melee, fire mode      | `F` or `V`, `B`                            | RB or R3, D-pad ←    | mode button (rifle, SMG)      |
+| Grenade launcher, EMP | `G`, `T`                                   | LB, D-pad ↑          | —                             |
+| Pause                 | `Esc` or `P`                               | Start                | `II`                          |
 
 Keys can be rebound in Settings, which also hold the quality preset (low to ultra; defined in `core/prelude.ts`),
 sensitivity, field of view, invert Y, aim assist (off by default), volume, radio voice, language, map, mutations,
-fullscreen and accessibility. Gamepad and touch have no weapon switch yet. Phones play best in landscape; portrait works
-too.
+fullscreen and accessibility. Phones play best in landscape; portrait works too.
 
 ## What is in it
 

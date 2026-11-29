@@ -2861,3 +2861,11 @@ html.a11y-reduce-motion .h-cue.urgent {
     display: none;
   }
 }
+
+/* touch: the weapon strip is a row of tap targets (input.ts selects the tapped slot) */
+.is-touch .h-slots span {
+  pointer-events: auto;
+  touch-action: none;
+  /* ≈33 px tall: a thumb-sized target without pushing the strip into the buttons below */
+  padding: 11px 7px;
+}

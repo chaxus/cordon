@@ -502,6 +502,26 @@ function createInput(ctx: GameContext) {
     },
     { passive: true, capture: true },
   );
+  // Touch weapon switch: a tap on a slot in the HUD's weapon strip selects it (the slot action the number keys use).
+  // Captured at the window and stopped there, so the tap does not also start a look drag on the view. Passive: the
+  // slots are touch-action: none already, and a non-passive window listener would hold every page scroll. Pressed and
+  // released at once: the press stays for this frame, and nothing is left held if the strip is rebuilt mid-tap.
+  addEventListener(
+    'touchstart',
+    (event: TouchEvent): void => {
+      if (!gameplay) return;
+      for (const touch of event.changedTouches) {
+        const slot = (touch.target as Element | null)
+          ?.closest?.('[data-slot]')
+          ?.getAttribute('data-slot');
+        if (!slot) continue;
+        event.stopPropagation();
+        setInputSource('touch', `slot${slot}`, true);
+        setInputSource('touch', `slot${slot}`, false);
+      }
+    },
+    { passive: true, capture: true },
+  );
   viewEl.addEventListener(
     'touchstart',
     (event: TouchEvent): void => {
@@ -591,6 +611,9 @@ function createInput(ctx: GameContext) {
     12: 'emp',
     // D-pad left
     14: 'firemode',
+    // D-pad down: the weapon used before; D-pad right: the next one
+    13: 'lastWeapon',
+    15: 'weaponNext',
   };
   // Poll gamepads only when the API exists; the old guard was inverted so browsers with the API never read pads
   let gamepadSupported =

@@ -15,8 +15,8 @@ Play: https://cordon.chaxus.com/ — needs a browser with WebGPU (recent Chrome,
 ## Controls
 
 - Keyboard and mouse: WASD move, mouse look, left button fire, right button aim, R reload, E use / take, Space jump, Shift sprint, C crouch, F melee, 1–5 or wheel switch weapons, Esc pause. Keys can be rebound in Settings.
-- Gamepad: standard layout (Y is use).
-- Touch: left thumb moves, right thumb looks, on-screen buttons for fire, aim, reload, jump and use.
+- Gamepad: standard layout (Y is use, D-pad right / down switch to the next / last weapon).
+- Touch: left thumb moves, right thumb looks, on-screen buttons for fire, aim, reload, jump and use; tap a weapon in the weapon strip to switch.
 - Settings: quality preset (low to ultra), sensitivity, field of view, invert Y, aim assist (off by default), radio voice, accessibility (high contrast, reduced motion).
 
 ## Technology
