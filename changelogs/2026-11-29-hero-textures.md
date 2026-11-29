@@ -42,6 +42,5 @@ largest 1024. Only asphalt was a `hero` set, and it reached 2048 only on ultra.
 
 ## Leftovers
 
-- Rebake (or reload) when the quality setting changes so the texture size follows the chosen preset; today a player
-  auto-dropped from high to medium keeps the high bakes.
+- Textures following quality changes: fixed in `2026-11-29-quality-texture-size.md`.
 - `?show=weapon` inspect poses.

@@ -56,6 +56,8 @@ export interface MaterialsApi {
   names?: string[];
   uniforms?: { wet: { value: number } };
   update?(dt?: number): void;
+  /** Rebake for a new quality preset's texture size (materials/index.ts). */
+  setTexSize?(size: number): number;
 }
 
 export interface PhysicsHit {
