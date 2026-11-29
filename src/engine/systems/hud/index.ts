@@ -1020,6 +1020,8 @@ function createHud(raw: GameContext) {
             const num = document.createElement('b');
             num.textContent = String(s.slot);
             el.append(num, ` ${s.shortName}`);
+            // input.ts: on touch a tap on the slot selects it
+            el.dataset['slot'] = String(s.slot);
             weaponSlotsEl.appendChild(el);
           }
         }
