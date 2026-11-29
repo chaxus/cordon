@@ -2,7 +2,7 @@
  * Two tiled detail maps shared by the ground and sea surfaces.
  * They are all res × res, seamlessly tiled on all four sides (the grid points of the noise are modulo periodic, world/noise.ts):
  * - detail: R aggregate particles (128 particles in one texture: when the ground is paved 1.6 m, one particle is about 12 mm, the aggregate particle size of AC-13 asphalt mixture),
- * G mottled (about 6 pieces), B crack network (edge ​​of Voronoi cell, 1 on the seam), A large block of light and dark (about 3 pieces);
+ * G mottled (about 6 pieces), B crack network (edge of Voronoi cell, 1 on the seam), A large block of light and dark (about 3 pieces);
  * - detailN: R and G are the normal slopes of the aggregate particles, B and A are the mottled normal slopes (0.5 is flat).
  * The ground shader (gpu/wgsl/water/apron.wgsl) and the sea shader (water/sea.wgsl: G, A for foam, B, A for detailN for ripples) are tiled according to their respective scales.
  */

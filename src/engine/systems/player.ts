@@ -1,3 +1,4 @@
+import { log } from '../core/log';
 import { Euler, Vector3 } from '../three/binds';
 import type { GameContext } from '../context';
 import { saturate, playerDims, clamp, lerp, damp, smoothstep } from '../core/prelude';
@@ -267,7 +268,9 @@ function createPlayer(raw: GameContext) {
       if (ctx.ground && ctx.ground.isPuddle && player.pos.y < 0.05 && ctx.ground.isPuddle(x, z)) {
         return 'water';
       }
-    } catch {}
+    } catch (error) {
+      log.errorOnce('player: puddle surface', error);
+    }
     if (lastSurface && lastSurface !== 'concrete') {
       return lastSurface;
     }
@@ -519,7 +522,9 @@ function createPlayer(raw: GameContext) {
         wasOnGround,
       );
       wasOnGround = Boolean(hit && hit.onGround);
-    } catch {}
+    } catch (error) {
+      log.errorOnce('player: moveCapsule', error);
+    }
     if (player.pos.y < ctx.physics.terrain.seaY - 1) {
       player.pos.y = ctx.physics.terrain.seaY - 1;
       player.vel.y = 0;

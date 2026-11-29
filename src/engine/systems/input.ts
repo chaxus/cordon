@@ -320,7 +320,9 @@ function createInput(ctx: GameContext) {
       }
       try {
         viewEl.focus({ preventScroll: true });
-      } catch {}
+      } catch {
+        // focus() can throw on detached elements; focus is cosmetic here
+      }
     }
   }
   function exitPointerLock(): void {
@@ -328,7 +330,9 @@ function createInput(ctx: GameContext) {
       if (document.pointerLockElement) {
         document.exitPointerLock();
       }
-    } catch {}
+    } catch {
+      // exitPointerLock() can throw while the document is not active; nothing to undo
+    }
   }
   let touchUi: TouchUi | null = null,
     lastTouchAt = 0,

@@ -101,7 +101,7 @@ const FINGERS = REL.map((rel, i) => ({
   lens: SPLIT.map((f) => MIDDLE_LEN * rel * f),
   r: [0, 1, 2].map((j) => BASE_R[i]! * (1 - 0.09 * j)),
 }));
-/** Thumb: The root is on the side of the palm, at 0.3, the three sections are 0.43/0.32 / 0.27 in the medium finger length and 1.25 / 1.15 / 1.05 times Benefits. */ 149;
+/** Thumb: The root is on the side of the palm, at 0.3, the three sections are 0.43/0.32 / 0.27 in the medium finger length and 1.25 / 1.15 / 1.05 times. */
 const THUMB = {
   base: [-0.3 * 0.082, -0.011, -0.2 * PALM_LEN] as const,
   lens: [0.43, 0.32, 0.27].map((f) => MIDDLE_LEN * f),

@@ -8,7 +8,7 @@
  * Interface (levels are arranged according to these, see stack in world/stage.ts):
  * - The long edge x, the door is at the +x end, and −x is the front wall (the refrigeration unit is hung at this end).
  * - opts: seed (variant and box number), color (8 paint colors in the physics palette), wear (0..1, rounded to 0.25),
- * doors (0..1, how much the door is opened). userData.color / userData.doors Note the actual values ​​used.
+ * doors (0..1, how much the door is opened). userData.color / userData.doors Note the actual values used.
  * - When the door is open (doors > 0.02), the box can enter: the front wall, both sides of the wall, the roof, the floor, the door frame column, the door lintel and the open door have collisions. The thickness of the wall is calculated according to the inside of the board;
  * When closed, the whole box comes in one piece.
  */

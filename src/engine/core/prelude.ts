@@ -151,7 +151,9 @@ const resolveQuality = function resolveQuality(name: string) {
         loseExt.loseContext();
       }
     }
-  } catch {}
+  } catch {
+    // probing WebGL support is best-effort; a failure means no extension to release
+  }
   return {
     ...(() => {
       if (

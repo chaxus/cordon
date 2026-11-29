@@ -290,9 +290,8 @@ export function createSpotter(
     rig.group.visible = false;
     host.releaseToken(spotter);
     if (spotter.loop) {
-      try {
-        spotter.loop.stop();
-      } catch {}
+      // LoopControl.stop() returns early once stopped and catches its own Web Audio errors
+      spotter.loop.stop();
       spotter.loop = null;
     }
   }

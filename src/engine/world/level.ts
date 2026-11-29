@@ -132,7 +132,9 @@ export const createLevel = async function createLevel(raw: GameContext) {
         if (vertexColorMaterial !== material && staticMaterials.has(vertexColorMaterial)) {
           vertexColorSwaps.set(material, vertexColorMaterial);
         }
-      } catch {}
+      } catch (error) {
+        log.errorOnce('level: vertex-color material swap', error);
+      }
     }
   }
   kit.staticRoot.traverse((object): void => {

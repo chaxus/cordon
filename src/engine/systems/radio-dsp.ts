@@ -7,6 +7,7 @@
  *   2. Live carrier noise bed + PTT open/close + thunder/hit EMI crackle for enhanced browser TTS;
  *   3. Future pre-recorded `.opus` voice clips (`playClip(AudioBuffer)`) with zero architecture change.
  */
+import { log } from '../core/log';
 
 export type RadioVoiceMode = 'signal' | 'voice' | 'off';
 export type RadioMood = 'briefing' | 'tactical' | 'urgent' | 'fatal';
@@ -251,7 +252,9 @@ export function createRadioDsp(
         mood === 'fatal' ? 0.14 : mood === 'urgent' ? 0.11 : mood === 'briefing' ? 0.065 : 0.08;
       carrierGain.gain.cancelScheduledValues(now);
       carrierGain.gain.setTargetAtTime(level, now, 0.025);
-    } catch {}
+    } catch {
+      // Web Audio throws once the node is stopped or the context closed; the carrier is best-effort
+    }
   };
 
   const stopCarrier = (): void => {
@@ -265,7 +268,9 @@ export function createRadioDsp(
       g.gain.cancelScheduledValues(now);
       g.gain.setTargetAtTime(0.0001, now, 0.03);
       src.stop(now + 0.12);
-    } catch {}
+    } catch {
+      // scheduling calls throw on a bad time or a source not yet started; the fade-out is best-effort
+    }
   };
 
   /** Crisp PTT key-up / squelch-tail sound routed through the radio bus. */
@@ -311,7 +316,9 @@ export function createRadioDsp(
         osc.start(when);
         osc.stop(when + tDur + 0.01);
       }
-    } catch {}
+    } catch (error) {
+      log.errorOnce('radio: squelch tones', error);
+    }
   };
 
   const stopTransientNodes = (): void => {
@@ -325,7 +332,9 @@ export function createRadioDsp(
           (n as AudioScheduledSourceNode).stop();
         }
         n.disconnect();
-      } catch {}
+      } catch {
+        // stop() throws on a source never started; teardown is best-effort
+      }
     }
     activeNodes = [];
   };
@@ -357,7 +366,9 @@ export function createRadioDsp(
       g.connect(voiceIn);
       src.start(now, rand() * 0.8);
       src.stop(now + dur + 0.02);
-    } catch {}
+    } catch (error) {
+      log.errorOnce('radio: static burst', error);
+    }
   };
 
   const playSignal = (text: string, mood: RadioMood = 'tactical', onEnd?: () => void): void => {
@@ -425,7 +436,9 @@ export function createRadioDsp(
         nSrc.start(t0, rand() * 0.9);
         nSrc.stop(t1 + 0.015);
         activeNodes.push(nSrc, nBp, nEnv);
-      } catch {}
+      } catch (error) {
+        log.errorOnce('radio: syllable noise', error);
+      }
     }
 
     const closeAt = now + cadence.totalSec;

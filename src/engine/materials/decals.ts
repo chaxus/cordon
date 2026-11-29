@@ -1201,7 +1201,9 @@ const createDecals = function createDecals(_ctx: unknown, layers: number = 4) {
         for (const redraw of redrawers) {
           try {
             redraw();
-          } catch {}
+          } catch (error) {
+            log.errorOnce('decals: redraw', error);
+          }
         }
       };
       for (const font of [
@@ -1223,7 +1225,9 @@ const createDecals = function createDecals(_ctx: unknown, layers: number = 4) {
         );
       }
     }
-  } catch {}
+  } catch (error) {
+    log.errorOnce('decals: schedule redraw', error);
+  }
   return {
     decal: getDecal,
     label: getLabel,

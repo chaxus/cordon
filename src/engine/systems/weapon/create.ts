@@ -1251,7 +1251,9 @@ export async function createWeapon(raw: GameContext) {
           damage: bal.damage * damageRatio,
           range: bal.range,
         });
-      } catch {}
+      } catch (error) {
+        log.errorOnce('weapon: playerShot', error);
+      }
       if (hit && hit.point) {
         hitPosition.copy(hit.point);
       } else {
@@ -1347,7 +1349,9 @@ export async function createWeapon(raw: GameContext) {
     if (active.def.id === 'tr4') {
       try {
         localStorage.setItem(FIRE_MODE_KEY, mode);
-      } catch {}
+      } catch {
+        // localStorage is unavailable in some private modes; fire mode just is not remembered
+      }
     }
     ctx.events.emit(GameEvents.WeaponFireMode, { mode });
   }
