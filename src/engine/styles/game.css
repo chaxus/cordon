@@ -2741,3 +2741,123 @@ html.a11y-reduce-motion .h-cue.urgent {
   color: var(--bone);
   border-bottom-color: currentColor;
 }
+
+/* touch fire-mode button: only for a weapon with two fire modes (hud.ts sets .none) */
+.t-mode.none {
+  display: none;
+}
+
+/* ---- phones in landscape (short and wide): everything on one screen ---- */
+@media (max-height: 520px) and (orientation: landscape) {
+  /* title: words on the left, the menu on the right */
+  .m-title-main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    /* An empty first row takes any height the menu column adds, so the text lines keep their own spacing */
+    grid-template-rows: 1fr;
+    column-gap: clamp(20px, 5vw, 56px);
+    align-items: end;
+  }
+  .m-title-main > * {
+    grid-column: 1;
+  }
+  /* Explicit rows (auto-placement would drop the rule into the empty first row, above the wordmark) */
+  .m-title-main > .m-word {
+    grid-row: 2;
+  }
+  .m-title-main > .m-rule {
+    grid-row: 3;
+  }
+  .m-title-main > .m-premise {
+    grid-row: 4;
+  }
+  .m-title-main > .m-note {
+    grid-row: 5;
+  }
+  .m-title-main > .m-source {
+    grid-row: 6;
+  }
+  .m-title .m-actions {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: end;
+    width: 100%;
+    margin-top: 0;
+    gap: 4px;
+  }
+  .m-title .btn {
+    --ran-btn-height: 36px;
+  }
+  .m-title .btn.primary {
+    --ran-btn-height: 44px;
+  }
+  .m-premise {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .m-note {
+    margin-top: 8px !important;
+  }
+
+  /* touch HUD: ammo beside the pause button, controls in the band below it */
+  .is-touch .h-obj {
+    max-width: min(300px, 36vw);
+  }
+  .is-touch .h-obj-t {
+    font-size: 15px;
+  }
+  .is-touch .h-ammo {
+    top: calc(10px + var(--sat));
+    /* Clear of the pause button (12 + 42 px from the safe edge), notch or not */
+    right: calc(var(--sar) + 62px);
+  }
+  .is-touch .h-ammo-n {
+    font-size: 36px;
+  }
+  .t-fire {
+    width: 76px;
+    height: 76px;
+    right: calc(20px + var(--sar));
+    bottom: calc(28px + var(--sab));
+  }
+  .t-jump {
+    width: 52px;
+    height: 52px;
+    right: calc(32px + var(--sar));
+    bottom: calc(116px + var(--sab));
+  }
+  .t-reload {
+    width: 50px;
+    height: 50px;
+    right: calc(108px + var(--sar));
+    bottom: calc(100px + var(--sab));
+  }
+  .t-ads {
+    width: 56px;
+    height: 56px;
+    right: calc(110px + var(--sar));
+    bottom: calc(22px + var(--sab));
+  }
+  .t-mode {
+    width: 44px;
+    height: 44px;
+    right: calc(96px + var(--sar));
+    bottom: calc(160px + var(--sab));
+    font-size: 9px;
+  }
+  .t-interact {
+    width: 60px;
+    height: 60px;
+    right: calc(184px + var(--sar));
+    bottom: calc(62px + var(--sab));
+  }
+}
+
+/* very short landscape phones (≈568×320): a shorter ammo panel so the buttons below it stay clear */
+@media (max-height: 360px) and (orientation: landscape) {
+  .is-touch .h-wname,
+  .is-touch .h-fmode {
+    display: none;
+  }
+}

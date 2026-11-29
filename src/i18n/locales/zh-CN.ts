@@ -104,6 +104,7 @@ const zhCN: Record<MessageKey, string> = {
   'ui.destroyed': '{type} 已摧毁',
   'ui.pickup.ammo': '弹药 +{amount}',
   'ui.pickup.med': '生命 +{amount}',
+  'ui.rotateHint': '把手机横过来玩，体验更好',
   'ui.pickUp.ammo': '拾取弹药',
   'ui.pickUp.med': '拾取医疗包',
   'ui.pickFull.ammo': '弹药已满',

@@ -128,6 +128,7 @@ interface HudHost {
     reserve?: number;
     name?: string;
     fireMode?: string;
+    fireModes?: readonly string[];
     /** A magnified scope is aimed: draw the scope and hide the crosshair. */
     scoped?: boolean;
   };
@@ -354,6 +355,7 @@ function createHud(raw: GameContext) {
     promptT: number;
     promptKey: string | null;
     zone: string;
+    modeBtn: string | null;
     pick: string;
     marksOn: boolean | null;
     done: number;
@@ -380,6 +382,7 @@ function createHud(raw: GameContext) {
     promptT: -1,
     promptKey: null,
     zone: '',
+    modeBtn: null,
     pick: '',
     marksOn: null,
     done: -1,
@@ -519,6 +522,19 @@ function createHud(raw: GameContext) {
     ).toUpperCase();
     lastKillLine = hud.feed(translate('ui.destroyed', { type: enemyType }));
     lastKillFrame = ctx.time.frame;
+  });
+  // The touch mode button is relabelled by input on a language change; the next frame puts the fire mode back
+  onLocaleChange((): void => {
+    lastDrawn.modeBtn = null;
+  });
+  // Phones play best in landscape: say so once per visit when a mission starts in portrait on touch
+  let rotateHinted = false;
+  ctx.events.on(GameEvents.GameState, (payload): void => {
+    const p = payload as { state?: string; prev?: string } | undefined;
+    if (p?.state !== 'playing' || p.prev === 'paused' || rotateHinted || !ctx.input.touch) return;
+    if (!matchMedia('(orientation: portrait)').matches) return;
+    rotateHinted = true;
+    hud.message(translate('ui.rotateHint'), 4);
   });
   ctx.events.on(GameEvents.Pickup, (payload): void => {
     const pickup = payload as { kind?: string; amount?: number } | undefined;
@@ -961,6 +977,18 @@ function createHud(raw: GameContext) {
       translate(modeKey) +
       (loadout?.launcher ? ` · ${translate('ui.launcher')} ${loadout.grenades ?? 0}` : '') +
       (loadout ? ` · ${translate('ui.emp')} ${loadout.emps ?? 0}` : '');
+    // Touch mode button: only for a weapon with two fire modes, labelled with the one in use
+    const modeBtn = weapon.fireModes && weapon.fireModes.length > 1 ? (weapon.fireMode ?? '') : '';
+    const btn =
+      modeBtn !== lastDrawn.modeBtn ? document.querySelector<HTMLElement>('.t-mode') : null;
+    // The touch UI is built on the first touch, possibly mid-mission: remember the state only once it is drawn
+    if (btn) {
+      lastDrawn.modeBtn = modeBtn;
+      btn.classList.toggle('none', !modeBtn);
+      const label = btn.querySelector('span');
+      if (label && modeBtn)
+        label.textContent = translate(modeBtn === 'semi' ? 'ui.fireSemi' : 'ui.fireAuto');
+    }
     if (fireModeText !== lastDrawn.fireMode) {
       lastDrawn.fireMode = fireModeText;
       readDefined(fireModeEl).textContent = fireModeText;
