@@ -449,9 +449,8 @@ export function createLurcher(
     rig.group.visible = false;
     host.releaseToken(lurcher);
     if (lurcher.loop) {
-      try {
-        lurcher.loop.stop();
-      } catch {}
+      // LoopControl.stop() returns early once stopped and catches its own Web Audio errors
+      lurcher.loop.stop();
       lurcher.loop = null;
     }
   }
@@ -871,9 +870,8 @@ export function createLurcher(
     } else if (!lurcher.wreck) {
       lurcher.wreck = true;
       if (lurcher.loop) {
-        try {
-          lurcher.loop.stop();
-        } catch {}
+        // LoopControl.stop() returns early once stopped and catches its own Web Audio errors
+        lurcher.loop.stop();
         lurcher.loop = null;
       }
     }

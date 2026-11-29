@@ -627,7 +627,9 @@ function createHud(raw: GameContext) {
             easing: 'ease-out',
           },
         );
-      } catch {}
+      } catch {
+        // Element.animate() is missing or throws in some embedders; the flash is cosmetic
+      }
     },
     reset(): void {
       radioQueue.length = 0;
@@ -1039,13 +1041,17 @@ const hudLoadSettings = function hudLoadSettings() {
         settings.mutations = stored.mutations;
       }
     }
-  } catch {}
+  } catch {
+    // localStorage is unavailable or holds malformed JSON; fall back to the defaults built above
+  }
   return settings;
 };
 const hudSaveSettings = function hudSaveSettings(settings: HudSettings): void {
   try {
     localStorage.setItem(hudSettingsKey, JSON.stringify(settings));
-  } catch {}
+  } catch {
+    // localStorage is unavailable or full; settings just do not persist
+  }
 };
 
 const qualityLabel = (id: string): string => {
@@ -1552,7 +1558,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     selectTab(tab || 'settings');
     try {
       panel.focus({ preventScroll: true });
-    } catch {}
+    } catch {
+      // focus() can throw on detached elements; focus is cosmetic here
+    }
   };
   const closePanel = function closePanel(): boolean {
     return ((): boolean => {
@@ -1627,7 +1635,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     if (primary) {
       try {
         primary.focus({ preventScroll: true });
-      } catch {}
+      } catch {
+        // focus() can throw on detached elements; focus is cosmetic here
+      }
     }
   }
   const localeSelect = menu.querySelector<HTMLElement>('r-select[data-act="locale"]');

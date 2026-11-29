@@ -1,6 +1,19 @@
 /** Thin console wrapper so call sites stay lint-clean. */
 
+const reported = new Set<string>();
+
 export const log = {
+  /**
+   * console.error the first failure per key; later ones under the same key stay silent. For code that runs every
+   * frame, where one bug would otherwise flood the console (and boot's error capture).
+   */
+  errorOnce: (key: string, error: unknown): void => {
+    if (reported.has(key)) {
+      return;
+    }
+    reported.add(key);
+    console.error(`[${key}]`, error);
+  },
   log: (...args: unknown[]): void => {
     console.log(...args);
   },

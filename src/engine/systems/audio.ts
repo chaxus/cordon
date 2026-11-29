@@ -468,7 +468,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     softClipper.curve = he;
     try {
       softClipper.oversample = '2x';
-    } catch {}
+    } catch {
+      // some browsers reject oversample values; the clipper still works without it
+    }
   }
   masterIn.connect(compressor);
   compressor.connect(preDriveGain);
@@ -669,9 +671,11 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     const opts = optsIn ?? {};
     name = eventAliases[name] || name;
     if (opts.surface) {
-      name === 'impact_concrete'
-        ? (name = impactBySurface[opts.surface] || name)
-        : name === 'step_concrete' && (name = stepBySurface[opts.surface] || name);
+      if (name === 'impact_concrete') {
+        name = impactBySurface[opts.surface] || name;
+      } else if (name === 'step_concrete') {
+        name = stepBySurface[opts.surface] || name;
+      }
     }
     const pe = soundBank[name];
     if (!pe || pe.loop || pe.isIR || !isRunning()) {
@@ -730,7 +734,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       gt.setTargetAtTime(0, Le, 0.004);
       try {
         src.stop(Le + 0.025);
-      } catch {}
+      } catch {
+        // scheduling calls throw on a bad time or a source not yet started; the voice is being stolen anyway
+      }
       it = Math.max(it, Le + 0.025);
     }
     const Ot = opts.jitter ?? 0.035,
@@ -763,7 +769,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       $shared.addEventListener('ended', (): void => {
         try {
           $shared.disconnect();
-        } catch {}
+        } catch {
+          // disconnect() is not expected to throw; guards cleanup in an 'ended' callback
+        }
       }),
       $shared.start(it),
       (De.src = $shared),
@@ -869,7 +877,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         if (ye.src) {
           ye.src.stop(ct + Ue + 0.03);
         }
-      } catch {}
+      } catch {
+        // scheduling calls throw on a bad time or a source not yet started; the fade-out is best-effort
+      }
       setTimeout(
         (): void => {
           try {
@@ -880,7 +890,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
             if (ye.pan) {
               ye.pan.disconnect();
             }
-          } catch {}
+          } catch {
+            // disconnect() is not expected to throw; guards deferred cleanup in a timer
+          }
         },
         (Ue + 0.3) * 1e3,
       );
@@ -1413,7 +1425,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         ) {
           he = 'water';
         }
-      } catch {}
+      } catch (error) {
+        log.errorOnce('audio: footstep surface', error);
+      }
       playOneShot(stepBySurface[he] || 'step_concrete', {
         gain: (te.sprint ? 0.8 : 0.55) * (he === 'water' ? 0.9 : 1),
         pitch: (te.sprint ? 1.05 : 1) * (he === 'wood' ? 1.18 : 1),
@@ -1714,7 +1728,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       try {
         const te = audioCtx.resume();
         void Promise.resolve(te).catch((): void => {});
-      } catch {}
+      } catch {
+        // resume() can throw before a user gesture; the next gesture retries
+      }
     }
   };
   // Minify idiom: typeof window < 'u' ⇔ window is defined.
@@ -1737,7 +1753,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         } else if (unlocked) {
           void audioCtx.resume();
         }
-      } catch {}
+      } catch {
+        // suspend()/resume() can throw on a closed context; nothing to recover
+      }
     });
   }
   const updateListener = function updateListener(frameDt: number): void {

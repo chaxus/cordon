@@ -108,7 +108,7 @@ const oilAt = (x: number, z: number, yard: boolean) => {
 /**
  * Mask map for shader (w × h pixels, RGBA8, cells meters per pixel):
  * - R: height (from HEIGHT_MIN, one full HEIGHT_SPAN);
- * - G: The wheels are polished (the rutted area of ​​the yard, both sides of the quayside bridge track: the places where the steel wheels and trucks have been repeatedly pressed become brighter and lighter);
+ * - G: The wheels are polished (the rutted area of the yard, both sides of the quayside bridge track: the places where the steel wheels and trucks have been repeatedly pressed become brighter and lighter);
  * - B: Oil stain.
  */
 export const fillMask = (cell: number, opts: FieldOpts, rails: readonly number[]) => {

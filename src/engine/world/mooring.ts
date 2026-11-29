@@ -10,7 +10,7 @@ import { QUAY } from './quay';
 import { ROPE_R } from './rescue-boat';
 
 type P3 = readonly [number, number, number];
-/** A cable: points on the ship (several points starting from the bollard, crossing the buoy, local coordinates of the hull), two points on the shore (edge ​​of the pier, bollards, world coordinates). */
+/** A cable: points on the ship (several points starting from the bollard, crossing the buoy, local coordinates of the hull), two points on the shore (edge of the pier, bollards, world coordinates). */
 export interface MooringLine {
   boat: readonly P3[];
   edge: P3;

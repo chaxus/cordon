@@ -1118,7 +1118,9 @@ function createGame(raw: GameContext) {
         let visible = true;
         try {
           visible = ctx.physics.lineOfSight(scratchPos, player.eye);
-        } catch {}
+        } catch (error) {
+          log.errorOnce('game: spawn lineOfSight', error);
+        }
         if (!visible) {
           score += 2.5;
         }

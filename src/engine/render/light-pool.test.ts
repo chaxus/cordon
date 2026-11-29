@@ -36,7 +36,9 @@ describe('light pool', () => {
     expect(lights[0]!.at).toEqual([0, 0, 0]);
     expect(lights[1]!.at).toEqual([9, 9, 9]);
     expect(pool.acquire()).toBe(null);
-    held?.light && (held.light.intensity = 7);
+    if (held?.light) {
+      held.light.intensity = 7;
+    }
     pool.update(10);
     expect(lights[0]!.intensity).toBe(7);
     held?.release();
