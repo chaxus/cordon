@@ -7,6 +7,7 @@ import {
   fxEventAliases,
   fxImageCache,
   fxParamV,
+  fxMusic,
   fxRenderSound,
   fxRenderSoundAsync,
   fxSetPos,
@@ -945,34 +946,34 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     musicBed.playing = true;
     musicBed.startTime = te;
   };
-  const musicMixForState = function musicMixForState(state: number) {
-    return (() => {
-      if (gameState === 'title') {
-        return [0.85, 0, 0, 0, 0.9];
-      }
-      return (() => {
-        if (gameState === 'intro') {
-          return [0.8, 0, 0, 0, 0.6];
-        }
-        return (() => {
-          if (gameState === 'dead') {
-            return [0.75, 0, 0, 0, 0];
-          }
-          return (() => {
-            if (gameState === 'complete') {
-              return [0.6, 0, 0, 0, 0.7];
-            }
-            return [
-              0.6 + 0.3 * state,
-              fxParamV(0.05, 0.5, state) * 0.85,
-              fxParamV(0.4, 0.8, state) * 0.95,
-              fxParamV(0.62, 1, state) * 0.8,
-              0,
-            ];
-          })();
-        })();
-      })();
-    })();
+  /**
+   * Stem mix [bed, pulse, perc, cello, signal] (fx-synth/music.ts, order of fxTime). Calm play keeps the static bed
+   * and the signal motif; tension brings in the pulse and cello; combat adds the steel percussion and drops the motif.
+   */
+  const musicMixForState = function musicMixForState(state: number): readonly number[] {
+    if (gameState === 'title') return [0.8, 0, 0, 0.35, 0.8];
+    if (gameState === 'intro') return [0.75, 0.15, 0, 0.3, 0.6];
+    if (gameState === 'dead') return [0.6, 0, 0, 0, 0];
+    if (gameState === 'complete') return [0.55, 0, 0, 0.5, 0.5];
+    return [
+      0.55 + 0.25 * state,
+      fxParamV(0.1, 0.55, state) * 0.9,
+      fxParamV(0.45, 0.85, state) * 0.95,
+      fxParamV(0.3, 0.9, state) * 0.75,
+      (1 - fxParamV(0.15, 0.45, state)) * 0.5,
+    ];
+  };
+  /** Mix target held until the next bar line (horizontal changes land on the grid, as interactive scores do). */
+  let musicTarget: readonly number[] = [0, 0, 0, 0, 0];
+  let musicTargetBar = -1;
+  let musicTargetState = '';
+  let musicTargetIntensity = 0;
+  /** Seconds until the next eighth note of the running score (0 when the score is not running). */
+  const toNextEighth = (): number => {
+    if (!musicBed.playing || musicBed.startTime === undefined) return 0;
+    const e = fxMusic.eighth;
+    const into = (audioCtx.currentTime - musicBed.startTime) % e;
+    return into < 0 ? -into : (e - into) % e;
   };
   function onBufferReadyHook(name: string): void {
     if (soundBank[name]?.music) {
@@ -1603,16 +1604,20 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   });
   onGameEvent(GameEvents.ObjectiveDone, (te: AudioEvent): void => {
     cutRelayHum(te);
-    playOneShot('objective', { delay: 0.35, gain: 1, jitter: 0 });
+    playOneShot('objective', { delay: toNextEighth() + fxMusic.eighth, gain: 1, jitter: 0 });
   });
   onGameEvent(GameEvents.ObjectiveAll, (): boolean =>
-    playOneShot('objective_all', { delay: 2.2, gain: 1, jitter: 0 }),
+    playOneShot('objective_all', {
+      delay: toNextEighth() + fxMusic.eighth * 6,
+      gain: 1,
+      jitter: 0,
+    }),
   );
   const playExtractionStinger = (): void => {
     const te = audioCtx.currentTime;
     if (te - lastStingerTime > 6) {
       lastStingerTime = te;
-      playOneShot('complete', { gain: 1, jitter: 0 });
+      playOneShot('complete', { delay: toNextEighth(), gain: 1, jitter: 0 });
     }
   };
   onGameEvent(GameEvents.ExtractionReached, playExtractionStinger);
@@ -1870,7 +1875,20 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     musicDuck += (1 - musicDuck) * ye(3.5);
     musicDuckGain.gain.value = musicDuck * radioDuck * (isPaused ? 0.45 : 1);
     if (musicBed.playing) {
-      const De = musicMixForState(musicIntensity),
+      const bar = Math.floor((audioCtx.currentTime - (musicBed.startTime ?? 0)) / fxMusic.bar);
+      // New targets only on a bar line; a change of game state (death, title, debrief) answers at once
+      // A sharp rise (combat breaking out) does not wait for the bar line either
+      if (
+        bar !== musicTargetBar ||
+        gameState !== musicTargetState ||
+        musicIntensity - musicTargetIntensity > 0.3
+      ) {
+        musicTarget = musicMixForState(musicIntensity);
+        musicTargetBar = bar;
+        musicTargetState = gameState;
+        musicTargetIntensity = musicIntensity;
+      }
+      const De = musicTarget,
         it = ye(1 / 0.5);
       for (let gt = 0; gt < fxTime.length; gt += 1) {
         const key = fxTime[gt];

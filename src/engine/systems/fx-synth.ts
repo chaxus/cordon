@@ -61,3 +61,4 @@ export {
   type RenderedClip,
   type SoundSpec,
 } from './fx-synth/bank';
+export { MUSIC_CONFIG as fxMusic } from './fx-synth/music';

@@ -88,7 +88,7 @@ describe('fx-synth DSP & bank', () => {
       rifle_shot: { sr: 44100, len: 14112, loop: false, hashes: ['7d7765400de71189'] },
       step_concrete: { sr: 32000, len: 9600, loop: false, hashes: ['22fa0d43186d8212'] },
       explosion: { sr: 44100, len: 132300, loop: false, hashes: ['9670ea3e82ac1851'] },
-      music_motif: { sr: 32000, len: 614400, loop: true, hashes: ['29f4bee9a72381ee'] },
+      music_signal: { sr: 32000, len: 640000, loop: true, hashes: ['eacb9485e682f9ef'] },
       ir_outdoor: {
         sr: 44100,
         len: 61740,

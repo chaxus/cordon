@@ -582,7 +582,7 @@ export function brassVoice(sampleRate: number, freq: number, dur: number): Float
   return out;
 }
 
-/** Harmonic bell / chime tone used for motif and objective stingers. */
+/** Harmonic bell / chime tone. */
 export function bellTone(sampleRate: number, freq: number, dur: number): Float32Array {
   const out = partialRing(sampleRate, dur, [
     [freq, dur * 0.3, 1],
