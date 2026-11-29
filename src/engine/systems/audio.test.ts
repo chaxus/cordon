@@ -3,6 +3,7 @@ import { createEventBus } from '../core/prelude';
 import { GameEvents } from '../core/events';
 import type { GameContext } from '../context';
 import { createAudioRuntime } from './audio';
+import { fxRenderSound } from './fx-synth/bank';
 
 type FakeParam = {
   value: number;
@@ -213,6 +214,35 @@ describe('audio runtime regressions', () => {
     events.emit(GameEvents.GameState, { state: 'intro' });
     events.emit(GameEvents.GameState, { state: 'playing' });
     expect(audio.debug().loops).toBe(loopsAfterStart);
+  });
+
+  it('plays each weapon its own shot sound and falls back to the rifle for unknown ids', () => {
+    const { fakeCtx, sources } = createFakeAudioContext();
+    const events = createEventBus();
+    const ctx: GameContext = { params: {}, events };
+    createAudioRuntime(ctx, fakeCtx as unknown as Parameters<typeof createAudioRuntime>[1], null);
+
+    const cases: Array<[string | undefined, string]> = [
+      ['tr4', 'rifle_shot'],
+      ['vx9', 'smg_shot'],
+      ['m87', 'shotgun_shot'],
+      ['p12', 'pistol_shot'],
+      ['zz1', 'rifle_shot'],
+      [undefined, 'rifle_shot'],
+    ];
+    let variant = 0;
+    for (const [weaponId, sound] of cases) {
+      variant = (variant + 1) & 3;
+      const before = sources.length;
+      events.emit(GameEvents.WeaponFire, { weaponId, shotPitch: 1, shotGain: 1 });
+      const shot = sources[before];
+      expect(shot, String(weaponId)).toBeDefined();
+      const buffer = shot!.buffer as { getChannelData(ch: number): Float32Array };
+      const expected = fxRenderSound(sound, variant)!.channels[0]!;
+      const played = buffer.getChannelData(0);
+      expect(played.length, String(weaponId)).toBe(expected.length);
+      expect(played.subarray(0, 256), String(weaponId)).toEqual(expected.subarray(0, 256));
+    }
   });
 
   it('tracks enemy velocity as finite speed (never NaN) for loop pitch modulation', () => {

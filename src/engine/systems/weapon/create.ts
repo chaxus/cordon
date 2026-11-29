@@ -75,7 +75,9 @@ import { buildMarkings } from './markings';
 import { buildMuzzleFlash } from './muzzle-flash';
 import { buildReflexLens } from './reflex-lens';
 import {
+  buildPistolReloadPlans,
   buildReloadPlans,
+  buildSmgReloadPlans,
   fromRotationVector,
   magStateAt,
   sampleKeys,
@@ -672,7 +674,11 @@ export async function createWeapon(raw: GameContext) {
     const reloadPlans =
       def.reloadStyle === 'tube'
         ? null
-        : buildReloadPlans({
+        : (def.weaponClass === 'pistol'
+            ? buildPistolReloadPlans
+            : def.weaponClass === 'smg'
+              ? buildSmgReloadPlans
+              : buildReloadPlans)({
             rest: supportRestPose,
             grip: magGripPose,
             handle: handlePose,
@@ -826,6 +832,34 @@ export async function createWeapon(raw: GameContext) {
     bump: viewmodelSpring(600, 30),
   };
 
+  /** Spring constants as tuned for the TR-4 (REF_MASS); `applyHandling` rescales them per weapon. */
+  const HANDLING_SPRINGS = ['kZ', 'kP', 'kY', 'kR', 'swY', 'swP', 'jY', 'jP', 'bump'] as const;
+  const REF_MASS = 3.4;
+  const springBase = HANDLING_SPRINGS.map((key) => ({
+    k: weaponState[key].k,
+    c: weaponState[key].c,
+  }));
+  /**
+   * Lighter guns settle faster, heavier ones lag and sway further: stiffness × (REF_MASS / mass)^0.6 (softened so the
+   * pistol stays controllable), damping × its square root, so every weapon keeps the TR-4's damping ratio.
+   */
+  const applyHandling = (mass: number): void => {
+    const r = (REF_MASS / (Number.isFinite(mass) ? Math.max(0.3, mass) : REF_MASS)) ** 0.6;
+    HANDLING_SPRINGS.forEach((key, i) => {
+      weaponState[key].k = springBase[i]!.k * r;
+      weaponState[key].c = springBase[i]!.c * Math.sqrt(r);
+    });
+  };
+  /** Reload cancelled into fire / sprint: the hand, gun and grip blend back to rest instead of snapping. */
+  const CANCEL_BLEND_SEC = 0.15;
+  let cancelBlend: {
+    t: number;
+    rifle: number[];
+    p: InstanceType<typeof ViewmodelTmpVecB>;
+    q: InstanceType<typeof ViewmodelTmpQuat>;
+    pose: number[];
+  } | null = null;
+
   let prevAdsLin = 0;
   let lastStepIndex = 0;
 
@@ -840,6 +874,7 @@ export async function createWeapon(raw: GameContext) {
 
   /** Cancel an in-progress reload while persisting box/pistol checkpoint progress. */
   const cancelActiveReload = (): void => {
+    cancelBlend = null;
     if (weaponState.reload && active.reloadPlans) {
       const plan = weaponState.reload.empty
         ? active.reloadPlans.empty
@@ -885,6 +920,8 @@ export async function createWeapon(raw: GameContext) {
     active.group.visible = true;
 
     const rig = active.def.rig;
+    applyHandling(active.def.mass);
+    cancelBlend = null;
     pivotGroup.position.set(rig.pivot[0], rig.pivot[1], rig.pivot[2]);
     weaponBody.position.set(-rig.pivot[0], -rig.pivot[1], -rig.pivot[2]);
     handsRoot.position.fromArray(rig.sockets.muzzle);
@@ -1159,6 +1196,7 @@ export async function createWeapon(raw: GameContext) {
   function startReload(): boolean {
     if (weaponState.meleeT >= 0 || equipAnim) return false;
     if (weaponState.reload || weaponState.tubeReload) return false;
+    cancelBlend = null;
     // Allow resuming a staged `'mag_in'` chamber-rack even if ammo is now full!
     const needsChamberOnly = active.checkpoint === 'mag_in' && weaponState.boltLocked;
     if (
@@ -1488,6 +1526,36 @@ export async function createWeapon(raw: GameContext) {
     if (weaponState.tubeReload && weapon.ammo > 0 && (Boolean(input.fire) || Boolean(input.ads))) {
       weaponState.tubeReload.interrupt = true;
     }
+    // Box / pistol reload cancel: Fire (rounds in the gun, bolt forward) or Sprint, but only while no magazine is in
+    // flight — before it leaves the gun or once the new one is seated — so ammo never goes out of step with the model
+    if (weaponState.reload && active.reloadPlans && debug.reloadT === null) {
+      const reload = weaponState.reload;
+      const plan = reload.empty ? active.reloadPlans.empty : active.reloadPlans.tactical;
+      // Fresh presses only: sprint or fire already held when the reload began must not end it at once
+      const pressed = (action: string): boolean => Boolean(input.pressed?.(action));
+      const wantsOut =
+        (pressed('fire') && weapon.ammo > 0 && !weaponState.boltLocked) ||
+        (pressed('sprint') && Boolean(player.sprinting));
+      if (wantsOut && (reload.t < plan.cues.magout || reload.t >= plan.cues.magin)) {
+        cancelBlend = {
+          t: 0,
+          rifle: rifleOffset.slice(),
+          p: supportHandGroup.position.clone(),
+          q: supportHandGroup.quaternion.clone(),
+          pose: handPoseSample.slice(),
+        };
+        weaponState.reload = null;
+        active.checkpoint = checkpointForTime(plan, reload.t, reload.empty, active.checkpoint);
+        active.magGroup.quaternion.identity();
+        active.magGroup.position.copy(active.magPos);
+        active.magGroup.visible = true;
+        ctx.events.emit(GameEvents.WeaponReload, {
+          phase: 'cancel',
+          weaponClass: active.def.weaponClass,
+          reloadPitch: active.def.audio.reloadPitch,
+        });
+      }
+    }
 
     if (semiShotQueued(weapon.fireMode, wantsFire, weaponState.prevFire)) {
       weaponState.semiQueued = true;
@@ -1627,17 +1695,18 @@ export async function createWeapon(raw: GameContext) {
                   Math.exp(-z * w * s) * (Math.cos(wd * s) + ((z * w) / wd) * Math.sin(wd * s)),
                 );
         }
-        if (plan.cues.bolt !== undefined && cue('bolt', plan.cues.bolt)) {
-          weaponState.boltLocked = false;
-          active.boltLocked = false;
-          active.checkpoint = 'none';
-          const carrierSpeed = RACK_SPRING.omega * active.def.model.boltTravel;
-          weaponState.kZ.v -=
-            RECOIL_FEEL * (MASS.carrier / MASS.rifle) * carrierSpeed * HOLD_TRANSFER;
-          weaponState.kP.v -= 0.55;
-          weaponState.kR.v -= 0.7;
-          if (tactile) player.addShake?.(0.055);
-        }
+      }
+      // Bolt / slide release: with or without a rack (the pistol's thumb on the slide stop has no rack)
+      if (plan.cues.bolt !== undefined && cue('bolt', plan.cues.bolt)) {
+        weaponState.boltLocked = false;
+        active.boltLocked = false;
+        active.checkpoint = 'none';
+        const carrierSpeed = RACK_SPRING.omega * active.def.model.boltTravel;
+        weaponState.kZ.v -=
+          RECOIL_FEEL * (MASS.carrier / MASS.rifle) * carrierSpeed * HOLD_TRANSFER;
+        weaponState.kP.v -= 0.55;
+        weaponState.kR.v -= 0.7;
+        if (tactile) player.addShake?.(0.055);
       }
       sampleKeys(plan.hand, t, handSample);
       supportHandGroup.position.set(handSample[0]!, handSample[1]!, handSample[2]!);
@@ -1690,6 +1759,21 @@ export async function createWeapon(raw: GameContext) {
         active.magGroup.position.copy(active.magPos);
         active.magGroup.visible = true;
       }
+    }
+
+    if (cancelBlend && !weaponState.reload) {
+      cancelBlend.t += dt;
+      const u = Math.min(1, cancelBlend.t / CANCEL_BLEND_SEC);
+      const keep = 1 - u * u * (3 - 2 * u);
+      for (let i = 0; i < 6; i += 1) rifleOffset[i] = cancelBlend.rifle[i]! * keep;
+      supportHandGroup.position.lerpVectors(active.supportRestPose.p, cancelBlend.p, keep);
+      supportHandGroup.quaternion.slerpQuaternions(active.supportRestPose.q, cancelBlend.q, keep);
+      setSupportHandPose(
+        cancelBlend.pose[0]! * keep,
+        cancelBlend.pose[1]! * keep,
+        cancelBlend.pose[2]! * keep,
+      );
+      if (u >= 1) cancelBlend = null;
     }
 
     // ---- Tube Shotgun Shell-by-Shell Reload ----

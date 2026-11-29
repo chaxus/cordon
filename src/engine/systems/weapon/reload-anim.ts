@@ -589,3 +589,245 @@ export function buildReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty:
   };
   return { tactical, empty };
 }
+
+/** Rifle counter-motion keys from (time, offset, ease) beats; always starts and ends at rest. */
+function track(T: number, beats: readonly [number, readonly number[], EaseKind?][]): Key[] {
+  const keys: Key[] = [{ t: 0, v: ZERO, hold: true }];
+  for (const [t, v, ease] of beats) {
+    const key: Key = { t, v };
+    if (ease) key.ease = ease;
+    keys.push(key);
+  }
+  keys.push({ t: T, v: ZERO, ease: 'outBack' });
+  return keys;
+}
+
+/** Scale a 6D offset (position and rotation alike). */
+const scale6 = (v: readonly number[], k: number): readonly number[] => v.map((x) => x * k);
+
+/**
+ * Pistol: the thumb drops the magazine at once (tactical too — a speed reload), the gun rolls in toward the face
+ * while the support hand fetches a fresh one, the palm drives it home; on empty the thumb snaps the slide stop.
+ * Faster, tighter beats than the rifle and no charging-handle trip.
+ */
+export function buildPistolReloadPlans(rig: ReloadRig): {
+  tactical: ReloadPlan;
+  empty: ReloadPlan;
+} {
+  const { rest, grip, magAxis: down, left, well } = rig,
+    xAxis = new Vector3(1, 0, 0),
+    out = shift(grip, [down, rig.magPull]),
+    pouch: HandPose = {
+      p: rig.pouch.clone(),
+      q: new Quaternion().setFromAxisAngle(xAxis, POUCH_TURN * 0.8).multiply(out.q),
+    },
+    tip = pivot(shift(grip, [down, rig.magPull * 0.7]), well, xAxis, rig.magRake * 1.3),
+    // Palm heel under the base pad, then a short drive up
+    heel: HandPose = {
+      p: shift(grip, [down, 0.05]).p,
+      q: new Quaternion().setFromAxisAngle(xAxis, 0.28).multiply(grip.q),
+    },
+    seatHit: HandPose = {
+      p: shift(grip, [down, 0.006]).p,
+      q: new Quaternion().setFromAxisAngle(xAxis, 0.22).multiply(grip.q),
+    },
+    clear = shift(grip, [left, 0.045], [down, 0.03]);
+  // Gun rolled in toward the eye: a little less than the full magwell presentation, so it stays in frame
+  const show = scale6(rig.showWell, 0.8);
+
+  const build = (empty: boolean): ReloadPlan => {
+    const fast = { reach: SPEED.reach * 1.25, carry: SPEED.carry * 1.3, fine: SPEED.fine * 1.25 };
+    const l = lay(rest.q, rest, [
+      { to: pouch, speed: fast.carry, hold: BEAT * 1.3, tag: 'pouch', ease: 'snappy' },
+      { to: tip, speed: fast.carry, ease: 'snappy', tag: 'tip' },
+      { to: heel, speed: fast.fine, ease: 'inOut', tag: 'heel' },
+      // Empty: a beat longer on the seat while the thumb finds the slide stop
+      {
+        to: seatHit,
+        speed: SPEED.slap * 1.1,
+        hold: BEAT * (empty ? 1.4 : 0.5),
+        tag: 'seat',
+        ease: 'snappy',
+      },
+      { to: clear, speed: fast.reach, ease: 'snappy', tag: 'clear' },
+      { to: rest, speed: fast.reach, tag: 'rest', ease: 'outBack' },
+    ]);
+    const releaseAt = Math.min(0.06, l.time('pouch') * 0.2);
+    const boltAt = l.time('seat>') + 0.05;
+    const rifle = track(l.end, [
+      // Thumb on the release: small drop and roll as the magazine falls
+      [releaseAt, add6(show, -0.004, 0.006, 0.003, 0.04, 0.02, -0.12), 'snappy'],
+      [l.time('pouch'), add6(show, -0.006, -0.004, 0.004, -0.02, 0.04, -0.04), 'inOut'],
+      [l.time('tip'), add6(show, -0.002, -0.006, 0.002, -0.03, 0.01, -0.03), 'snappy'],
+      // Palm drive: sharp upward jolt
+      [l.time('seat'), add6(show, 0.004, 0.016, -0.004, 0.09, -0.01, 0.08), 'snappy'],
+      ...(empty
+        ? ([
+            [l.time('seat>'), add6(show, 0, 0.004, 0, 0.02, 0, 0.02), 'snappy'],
+            // Slide stop: the slide slams forward, the gun dips and rolls back
+            [
+              boltAt + 0.03,
+              add6(scale6(show, 0.6), 0.003, -0.01, -0.012, -0.09, 0.02, 0.06),
+              'snappy',
+            ],
+          ] as [number, readonly number[], EaseKind][])
+        : []),
+    ]);
+    const handPose: Key[] = [
+      { t: 0, v: POSE_REST, hold: true },
+      { t: l.time('pouch') * 0.6, v: POSE_MAG, ease: 'snappy' },
+      { t: l.time('heel'), v: POSE_MAG, hold: true },
+      { t: l.time('seat'), v: POSE_SLAP, ease: 'snappy' },
+      { t: l.time('seat>'), v: POSE_SLAP, hold: true },
+      { t: l.end, v: POSE_REST, ease: 'snappy' },
+    ];
+    const gravity = 9.8;
+    return {
+      T: l.end,
+      hand: l.keys,
+      rifle,
+      handPose,
+      mag: [
+        [releaseAt, 'drop'],
+        [l.time('pouch>'), 'hand'],
+        [l.time('seat'), 'gun'],
+      ],
+      cues: {
+        magout: releaseAt,
+        magin: l.time('seat'),
+        tap: l.time('seat') + 0.01,
+        ...(empty ? { bolt: boltAt } : {}),
+      },
+      speeds: { magout: 0, magin: l.speed('seat'), tap: l.speed('seat') * 0.5 },
+      camCues: [
+        { id: 'magdrop', t: releaseAt, pitch: 0.07, yaw: 0.04, roll: -0.16 },
+        { id: 'magin', t: l.time('seat'), pitch: 0.2, yaw: 0.05, roll: 0.2 },
+        ...(empty ? [{ id: 'slide', t: boltAt, pitch: -0.16, yaw: 0.06, roll: 0.2 }] : []),
+        { id: 'return', t: l.end - 0.05, pitch: -0.06, yaw: 0, roll: -0.07 },
+      ],
+      fresh: l.time('pouch>'),
+      drop: {
+        t: releaseAt,
+        v: [down.x * 0.2, down.y * 0.2, down.z * 0.2],
+        g: [rig.down.x * gravity, rig.down.y * gravity, rig.down.z * gravity],
+        spin: [2.4, 0.6, 0],
+      },
+    };
+  };
+  return { tactical: build(false), empty: build(true) };
+}
+
+/**
+ * SMG: the rifle's magazine swap at a quicker tempo, and on empty the support hand slaps the forward charging handle:
+ * grab, pull back, then strike it down out of its notch — the bolt releases on the strike, not on a let-go.
+ */
+export function buildSmgReloadPlans(rig: ReloadRig): { tactical: ReloadPlan; empty: ReloadPlan } {
+  const base = buildReloadPlans(rig);
+  const { rest, grip, magAxis: down, left, well } = rig,
+    xAxis = new Vector3(1, 0, 0),
+    back = new Vector3(0, 0, 1),
+    out = shift(grip, [down, rig.magPull]),
+    pouch: HandPose = {
+      p: rig.pouch.clone(),
+      q: new Quaternion().setFromAxisAngle(xAxis, POUCH_TURN).multiply(out.q),
+    },
+    tip = pivot(shift(grip, [down, rig.magPull * 0.65]), well, xAxis, rig.magRake * 1.5),
+    heel: HandPose = {
+      p: shift(grip, [down, 0.05]).p,
+      q: new Quaternion().setFromAxisAngle(xAxis, 0.32).multiply(grip.q),
+    },
+    slapHit: HandPose = {
+      p: shift(grip, [down, 0.01]).p,
+      q: new Quaternion().setFromAxisAngle(xAxis, 0.24).multiply(grip.q),
+    },
+    hook = shift(rig.handle, [left, 0.04], [down, 0.012]),
+    pulled = shift(rig.handle, [back, rig.rackTravel]),
+    // Strike: the palm drives the handle down and out of the notch
+    strike = shift(pulled, [down, 0.05], [left, 0.02]);
+  // Empty takes about as long as tactical: the mag drops free, but the charging-handle slap adds a beat
+  const quick = 0.95;
+  const te = lay(rest.q, rest, [
+    { to: pouch, speed: SPEED.carry * quick, hold: BEAT * 1.8, tag: 'pouch', ease: 'snappy' },
+    { to: tip, speed: SPEED.carry * quick, ease: 'snappy', tag: 'tip' },
+    { to: grip, speed: SPEED.fine * 1.3, hold: BEAT * 0.4, tag: 'seat', ease: 'snappy' },
+    { to: heel, speed: SPEED.reach * 1.2, tag: 'heel', ease: 'snappy' },
+    { to: slapHit, speed: SPEED.slap * 1.1, hold: BEAT * 0.4, tag: 'slap', ease: 'snappy' },
+    { to: hook, speed: SPEED.reach * 1.25, tag: 'hook', ease: 'snappy' },
+    { to: rig.handle, speed: SPEED.fine * 1.3, hold: BEAT * 0.5, tag: 'handle', ease: 'snappy' },
+    {
+      to: pulled,
+      speed: SPEED.reach * 1.2,
+      hold: BEAT * 0.35,
+      tag: 'pulled',
+      ease: 'anticipation',
+    },
+    { to: strike, speed: SPEED.slap * 1.35, tag: 'strike', ease: 'snappy' },
+    { to: rest, speed: SPEED.reach * 1.1, tag: 'rest', ease: 'outBack' },
+  ]);
+  const gravity = 9.8,
+    releaseAt = te.time('pouch') * RELEASE_SHARE;
+  const rifle = track(te.end, [
+    [releaseAt, add6(rig.showWell, -0.006, 0.009, 0.004, 0.05, 0.03, -0.1), 'snappy'],
+    [te.time('pouch'), add6(rig.showWell, -0.008, -0.007, 0.005, -0.03, 0.045, -0.04), 'inOut'],
+    [te.time('tip'), add6(rig.showWell, -0.002, -0.005, 0.002, -0.02, 0.01, -0.02), 'snappy'],
+    [te.time('seat'), add6(rig.showWell, 0.006, 0.014, -0.004, 0.07, -0.015, 0.09), 'snappy'],
+    [te.time('slap'), add6(rig.showWell, 0.005, 0.018, -0.005, 0.09, 0.012, 0.075), 'snappy'],
+    [te.time('handle'), rig.showLeft, 'outBack'],
+    [te.time('pulled'), add6(rig.showLeft, -0.01, -0.005, 0.02, 0.045, -0.05, -0.06), 'snappy'],
+    // Strike: hard downward-forward jolt as the bolt slams home
+    [te.time('strike'), add6(rig.showLeft, 0.006, -0.014, -0.016, -0.1, 0.035, 0.1), 'snappy'],
+  ]);
+  const handPose: Key[] = [
+    { t: 0, v: POSE_REST, hold: true },
+    { t: te.time('pouch') * 0.6, v: POSE_MAG, ease: 'snappy' },
+    { t: te.time('seat>'), v: POSE_MAG, hold: true },
+    { t: te.time('heel'), v: POSE_SLAP, ease: 'snappy' },
+    { t: te.time('slap>'), v: POSE_SLAP, hold: true },
+    { t: te.time('hook'), v: POSE_RACK, ease: 'snappy' },
+    { t: te.time('pulled>'), v: POSE_RACK, hold: true },
+    { t: te.time('strike'), v: POSE_SLAP, ease: 'snappy' },
+    { t: te.end, v: POSE_REST, ease: 'snappy' },
+  ];
+  const empty: ReloadPlan = {
+    T: te.end,
+    hand: te.keys,
+    rifle,
+    handPose,
+    mag: [
+      [releaseAt, 'drop'],
+      [te.time('pouch>'), 'hand'],
+      [te.time('seat'), 'gun'],
+    ],
+    cues: {
+      magout: releaseAt,
+      magin: te.time('seat'),
+      tap: te.time('slap'),
+      bolt: te.time('strike'),
+    },
+    speeds: { magout: 0, magin: te.speed('seat'), tap: te.speed('slap') },
+    camCues: [
+      { id: 'magdrop', t: releaseAt, pitch: 0.08, yaw: 0.05, roll: -0.18 },
+      { id: 'magin', t: te.time('seat'), pitch: 0.15, yaw: 0.06, roll: 0.2 },
+      { id: 'tap', t: te.time('slap'), pitch: 0.18, yaw: 0.04, roll: 0.15 },
+      { id: 'rackpull', t: te.time('pulled'), pitch: -0.08, yaw: -0.1, roll: -0.15 },
+      { id: 'strike', t: te.time('strike'), pitch: -0.2, yaw: 0.1, roll: 0.28 },
+      { id: 'return', t: te.end - 0.06, pitch: -0.06, yaw: 0, roll: -0.08 },
+    ],
+    fresh: te.time('pouch>'),
+    drop: {
+      t: releaseAt,
+      v: [down.x * 0.34, down.y * 0.34, down.z * 0.34],
+      g: [rig.down.x * gravity, rig.down.y * gravity, rig.down.z * gravity],
+      spin: [3.4, 0.5, 0],
+    },
+    rack: {
+      grab: te.time('handle>'),
+      pulled: te.time('pulled'),
+      release: te.time('strike'),
+      z0: rig.handle.p.z,
+      z1: pulled.p.z,
+    },
+  };
+  // Tactical keeps the rifle's choreography at the SMG's quicker tempo (catalog reloadSpeed)
+  return { tactical: base.tactical, empty };
+}

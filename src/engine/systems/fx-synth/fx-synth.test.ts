@@ -29,6 +29,30 @@ function hashChannel(ch: Float32Array): string {
     .slice(0, 16);
 }
 
+/** RMS frequency (sqrt of derivative/signal energy ratio): a cheap spectral-centroid proxy. */
+function rmsFrequency(ch: Float32Array, sampleRate: number): number {
+  let energy = 0;
+  let diff = 0;
+  for (let i = 0; i < ch.length; i += 1) {
+    const x = ch[i] ?? 0;
+    energy += x * x;
+    if (i > 0) diff += (x - (ch[i - 1] ?? 0)) ** 2;
+  }
+  return (Math.sqrt(diff / energy) * sampleRate) / (2 * Math.PI);
+}
+
+/** Seconds until 90% of the clip's energy has played. */
+function decayTime90(ch: Float32Array, sampleRate: number): number {
+  let energy = 0;
+  for (let i = 0; i < ch.length; i += 1) energy += (ch[i] ?? 0) ** 2;
+  let acc = 0;
+  for (let i = 0; i < ch.length; i += 1) {
+    acc += (ch[i] ?? 0) ** 2;
+    if (acc >= 0.9 * energy) return i / sampleRate;
+  }
+  return ch.length / sampleRate;
+}
+
 describe('fx-synth DSP & bank', () => {
   it('PRNG, hash, circular mix, crossfade, biquad, and limiter behave deterministically', () => {
     const a = createRng(hashName('rifle_shot'));
@@ -62,7 +86,7 @@ describe('fx-synth DSP & bank', () => {
 
   it('keeps all routing / alias / preload tables referencing valid bank entries', () => {
     const names = new Set(Object.keys(fxSoundBank));
-    expect(names.size).toBe(58);
+    expect(names.size).toBe(61);
     for (const target of Object.values(fxEventAliases)) {
       expect(names.has(target)).toBe(true);
     }
@@ -106,6 +130,45 @@ describe('fx-synth DSP & bank', () => {
     }
   });
 
+  it('renders distinct per-weapon shots: shotgun darkest and longest, SMG brightest and shortest', () => {
+    const shots = ['rifle_shot', 'smg_shot', 'shotgun_shot', 'pistol_shot'] as const;
+    const stats: Record<string, { fc: number; t90: number }> = {};
+    for (const name of shots) {
+      const spec = fxSoundBank[name]!;
+      expect(spec.bus).toBe('near');
+      expect(spec.boot).toBe(1);
+      expect(spec.n).toBeGreaterThanOrEqual(3);
+      let fc = 0;
+      let t90 = 0;
+      for (let v = 0; v < spec.n; v += 1) {
+        const clip = fxRenderSound(name, v)!;
+        const ch = clip.channels[0]!;
+        expect(clip.sampleRate).toBe(44100);
+        expect(clip.loop).toBe(false);
+        expect(ch.length).toBeGreaterThan(0.15 * 44100);
+        expect(ch.length).toBeLessThan(0.7 * 44100);
+        for (let i = 0; i < ch.length; i += 1) {
+          expect(Number.isFinite(ch[i])).toBe(true);
+        }
+        expect(peakAbs(ch)).toBeCloseTo(spec.peak, 5);
+        fc += rmsFrequency(ch, clip.sampleRate) / spec.n;
+        t90 += decayTime90(ch, clip.sampleRate) / spec.n;
+      }
+      stats[name] = { fc, t90 };
+    }
+    const others = ['rifle_shot', 'pistol_shot'];
+    for (const name of others) {
+      expect(stats['shotgun_shot']!.fc).toBeLessThan(stats[name]!.fc);
+      expect(stats['shotgun_shot']!.t90).toBeGreaterThan(stats[name]!.t90);
+      expect(stats['smg_shot']!.fc).toBeGreaterThan(stats[name]!.fc);
+      expect(stats['smg_shot']!.t90).toBeLessThan(stats[name]!.t90);
+    }
+    // Pistol tail is shorter than the rifle's.
+    expect(stats['pistol_shot']!.t90).toBeLessThan(stats['rifle_shot']!.t90);
+    // SMG energy is gone well inside one 960 rpm cycle (62.5 ms).
+    expect(stats['smg_shot']!.t90).toBeLessThan(0.03);
+  });
+
   it('renders generator sounds incrementally via fxRenderSoundAsync with identical output', () => {
     const syncClip = fxRenderSound('rifle_tail_in', 0)!;
     const job = fxRenderSoundAsync('rifle_tail_in', 0)!;
@@ -135,7 +198,7 @@ describe('fx-synth DSP & bank', () => {
 
     const silent = createSilentAudio();
     expect(silent.silent).toBe(true);
-    expect(silent.names.length).toBe(58);
+    expect(silent.names.length).toBe(61);
     expect(fxRenderSound('nonexistent_sound')).toBeNull();
     expect(fxRenderSoundAsync('nonexistent_sound')).toBeNull();
   });

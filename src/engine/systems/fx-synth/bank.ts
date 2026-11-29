@@ -80,6 +80,7 @@ import {
   genShellBounce,
   genWhiz,
 } from './weapons';
+import { genPistolShot, genShotgunShot, genSmgShot } from './weapon-shots';
 
 export type SoundGenFn = (
   sampleRate: number,
@@ -122,6 +123,36 @@ export const fxSoundBank: Record<string, SoundSpec> = {
     n: 4,
     sampleRate: SAMPLE_RATE_UI,
     peak: 0.97,
+    bus: 'near',
+    max: 5,
+    pri: 9,
+    boot: 1,
+  },
+  smg_shot: {
+    gen: genSmgShot,
+    n: 4,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.9,
+    bus: 'near',
+    max: 6,
+    pri: 9,
+    boot: 1,
+  },
+  shotgun_shot: {
+    gen: genShotgunShot,
+    n: 3,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.86,
+    bus: 'near',
+    max: 4,
+    pri: 9,
+    boot: 1,
+  },
+  pistol_shot: {
+    gen: genPistolShot,
+    n: 4,
+    sampleRate: SAMPLE_RATE_UI,
+    peak: 0.95,
     bus: 'near',
     max: 5,
     pri: 9,
