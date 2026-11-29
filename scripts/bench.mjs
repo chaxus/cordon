@@ -5,15 +5,17 @@
 //   node scripts/bench.mjs --uncapped --rounds 5 --dpr 2
 //   node scripts/bench.mjs --variant ours=http://127.0.0.1:5174/?dynres=0 --variant live=https://cordon.chaxus.com/
 //   node scripts/bench.mjs --variant nomsaa=http://127.0.0.1:5174/@0  # @n: set MSAA to n after deploy
+//   node scripts/bench.mjs --walk                             # camera walks forward at 4 m/s while measuring
 import { chromium } from '@playwright/test';
 
 const args = process.argv.slice(2);
-const opt = { rounds: 3, dpr: 1, uncapped: false, variants: [] };
+const opt = { rounds: 3, dpr: 1, uncapped: false, walk: false, variants: [] };
 for (let i = 0; i < args.length; i += 1) {
   const a = args[i];
   if (a === '--rounds') opt.rounds = Number(args[++i]);
   else if (a === '--dpr') opt.dpr = Number(args[++i]);
   else if (a === '--uncapped') opt.uncapped = true;
+  else if (a === '--walk') opt.walk = true;
   else if (a === '--variant') {
     const [name, rest] = args[++i].split(/=(.*)/s);
     const m = /^(.*)@(\d+)$/.exec(rest);
@@ -78,21 +80,35 @@ for (let round = 0; round < opt.rounds; round += 1) {
           }, pose);
         }
         await page.waitForTimeout(1500);
-        const fps = await page.evaluate(
-          () =>
+        const before = await page.evaluate(() => window.__stats?.()?.shadowBakes ?? null);
+        const { fps, frames } = await page.evaluate(
+          (walk) =>
             new Promise((resolve) => {
               let n = 0;
               const t0 = performance.now();
+              const pl = window.__G.player;
+              const [x0, z0, yaw] = [pl.pos.x, pl.pos.z, pl.yaw];
               const tick = () => {
                 n += 1;
-                if (performance.now() - t0 < 2000) requestAnimationFrame(tick);
-                else resolve(n / ((performance.now() - t0) / 1000));
+                const t = (performance.now() - t0) / 1000;
+                if (walk) {
+                  // Straight line at 4 m/s along the view direction (three: forward is -Z rotated by yaw)
+                  pl.pos.x = x0 - Math.sin(yaw) * 4 * t;
+                  pl.pos.z = z0 - Math.cos(yaw) * 4 * t;
+                }
+                if (t < 2) requestAnimationFrame(tick);
+                else resolve({ fps: n / t, frames: n });
               };
               requestAnimationFrame(tick);
             }),
+          opt.walk,
         );
         push(v.name, `${scene} fps`, fps);
         const s = await page.evaluate(() => window.__stats?.() ?? {});
+        if (before && s.shadowBakes) {
+          push(v.name, `${scene} near rebakes/frame`, (s.shadowBakes[0] - before[0]) / frames);
+          push(v.name, `${scene} far rebakes/frame`, (s.shadowBakes[1] - before[1]) / frames);
+        }
         if (s.cpuMs) {
           push(v.name, `${scene} sim ms`, s.perf?.cpuMs?.sim ?? NaN);
           push(v.name, `${scene} extract ms`, s.cpuMs.extract);
@@ -121,9 +137,16 @@ const median = (xs) => {
   const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
   return s.length ? s[Math.floor(s.length / 2)] : NaN;
 };
-const fmt = (x) => (Number.isFinite(x) ? (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(1)) : '—');
+const fmt = (x) =>
+  Number.isFinite(x)
+    ? Math.abs(x) >= 100
+      ? x.toFixed(0)
+      : Math.abs(x) < 1
+        ? x.toFixed(2)
+        : x.toFixed(1)
+    : '—';
 console.log(
-  `rounds ${opt.rounds} · DPR ${opt.dpr} · ${opt.uncapped ? 'uncapped' : 'vsync'} · median per variant [min–max of rounds]`,
+  `rounds ${opt.rounds} · DPR ${opt.dpr} · ${opt.uncapped ? 'uncapped' : 'vsync'}${opt.walk ? ' · walking' : ''} · median per variant [min–max of rounds]`,
 );
 // Print per-round min–max: if variant delta is smaller than its own spread, conclusions are unreliable
 for (const [name, rows] of Object.entries(results)) {

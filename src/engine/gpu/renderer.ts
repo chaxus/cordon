@@ -479,6 +479,56 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   // Far cascade (±60 m) redraws every other frame; matrix updates only on redraw frames, matching map contents; probe capture overwrites map → force redraw
   let shadowTick = 0;
   let farDirty = true;
+  /**
+   * Each cascade stays centred on an anchor until the camera drifts off it, so a walking camera keeps the exact same
+   * light matrix and the static shadow cache (`shadowStaticMatches`, exact matrix compare) still hits. Drift is
+   * measured in light space. Near: geometry within split × 1.15 (18.4 m) of the camera must stay inside the ±20 m map
+   * minus its 2% fade (0.8 m); 0.7 m of drift plus the normal bias (0.035 m) and texel snap (≤0.01 m) keeps every
+   * near-shadowed pixel on the near map (beyond that it would fall back to the far map, never unshadowed). Far: 1.5 m
+   * moves the ±60 m map's faded outer edge by at most 2.5%. Along the light axis the depth range is ±149 m around the
+   * anchor; re-anchor after 30 m.
+   */
+  const CASCADE_DRIFT = [0.7, 1.5] as const;
+  const CASCADE_DEPTH_DRIFT = 30;
+  /** Clip depth of the anchor itself: eye SHADOW_DISTANCE away, ortho near 1, far SHADOW_DISTANCE × 2. */
+  const ANCHOR_DEPTH = (SHADOW_DISTANCE - 1) / (SHADOW_DISTANCE * 2 - 1);
+  const anchored: [boolean, boolean] = [false, false];
+  const anchorSun: [number, number, number] = [Number.NaN, 0, 0];
+  /** Static shadow passes re-recorded per cascade since boot (bench: re-bakes per frame while walking). */
+  const shadowBakes: [number, number] = [0, 0];
+  const fitAnchored = (
+    cascade: 0 | 1,
+    out: Mat4,
+    camPos: readonly [number, number, number],
+  ): void => {
+    const half = cascade === 0 ? CASCADE_NEAR_HALF : CASCADE_FAR_HALF;
+    if (anchored[cascade]) {
+      // Ortho light matrix: clip x/y of the camera × half = its light-space offset from the anchor in metres
+      const [px, py, pz] = camPos;
+      const cx =
+        (out[0] as number) * px +
+        (out[4] as number) * py +
+        (out[8] as number) * pz +
+        (out[12] as number);
+      const cy =
+        (out[1] as number) * px +
+        (out[5] as number) * py +
+        (out[9] as number) * pz +
+        (out[13] as number);
+      const cz =
+        (out[2] as number) * px +
+        (out[6] as number) * py +
+        (out[10] as number) * pz +
+        (out[14] as number);
+      if (
+        Math.max(Math.abs(cx), Math.abs(cy)) * half <= CASCADE_DRIFT[cascade] &&
+        Math.abs(cz - ANCHOR_DEPTH) * (SHADOW_DISTANCE * 2 - 1) <= CASCADE_DEPTH_DRIFT
+      )
+        return;
+    }
+    anchored[cascade] = true;
+    fitCascade(out, camPos, half);
+  };
 
   const viewProj = { world: new Float32Array(16), viewmodel: new Float32Array(16) };
   let time = 0;
@@ -832,11 +882,19 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     const view = Float32Array.from(mainCamera.view);
     toWebGpuProjection(mainCamera.projection, viewProj.world);
     toWebGpuProjection(viewCamera.projection, viewProj.viewmodel);
-    fitCascade(lvp0, camPos, CASCADE_NEAR_HALF);
+    const [sx, sy, sz] = lighting.sunDir;
+    if (anchorSun[0] !== sx || anchorSun[1] !== sy || anchorSun[2] !== sz) {
+      anchorSun[0] = sx;
+      anchorSun[1] = sy;
+      anchorSun[2] = sz;
+      anchored[0] = false;
+      anchored[1] = false;
+    }
+    fitAnchored(0, lvp0, camPos);
     shadowTick += 1;
     const drawFar = farDirty || shadowTick % 2 === 0;
     if (drawFar) {
-      fitCascade(lvp1, camPos, CASCADE_FAR_HALF);
+      fitAnchored(1, lvp1, camPos);
       farDirty = false;
     }
     const setup: LightingSetup = {
@@ -886,6 +944,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
         staticPass.end();
         sceneDraw.markShadowStaticBaked(cascade, lvp);
         staticRebaked = true;
+        shadowBakes[cascade] += 1;
       }
       const hasDyn = sceneDraw.hasDynamicShadow(cascade);
       // 静态未变、且本帧与上一帧都没有动态投影体时，shadowMap 与 staticShadowMap 已完全一致，跳过 16 MB 贴图拷贝
@@ -1146,6 +1205,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
         bundleHit: s.bundleHit,
         bundleDraws: s.bundleDraws,
         shadowCacheHits: s.shadowCacheHits,
+        shadowBakes: [shadowBakes[0], shadowBakes[1]],
         writeBuffers: frameWrites,
         cpuMs: {
           prepare: +cpu.prepare.toFixed(2),
