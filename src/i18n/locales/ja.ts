@@ -334,6 +334,14 @@ const catalog: Record<MessageKey, string> = {
   'ui.volume': 'マスター音量',
   'ui.weakPoint': '弱点',
   'ui.wordmark': 'CORDON',
+  'ui.objProgress': '{objective} · {pct}%',
+  'ui.objDistance': '{objective} · あと {m} m',
+  'ui.radioHoldHalf': '半分だ。持ち場を守れ。',
+  'ui.radioHoldHalf.railyard': 'ゲートは半分まで巻き上がった。パネルに近づけるな。',
+  'ui.continue': '次へ',
+  'ui.nextBrief': '次の現場が待っている。',
+  'ui.nextBrief.railyard': '支線は港湾事務所へ続く。この操車場を封鎖したのは、そこからだ。',
+  'ui.nextBrief.office': '事務所の記録は9号埠頭を指している。封鎖線の中枢はそこにある。',
 };
 
 export default catalog;

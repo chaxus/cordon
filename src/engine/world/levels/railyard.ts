@@ -255,9 +255,10 @@ export const RAILYARD_LEVEL: LevelDef = {
       prop: 'keycard_case',
     },
   ],
+  // Ring in front of the gate, from the leaf's middle to the control cabinet: a player who walks up to the gate is in it
   hold: {
-    pos: [GATE_CABINET_X, 0, GATE.z - 1.2],
-    radius: 4.5,
+    pos: [(GATE.x + GATE_CABINET_X) / 2, 0, GATE.z - 2],
+    radius: 6.5,
     seconds: 40,
     gate: { at: [GATE.x, GATE.z], yaw: 0 },
   },

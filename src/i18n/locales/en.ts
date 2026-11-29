@@ -335,6 +335,15 @@ const en = {
   'ui.modeLocked': 'Mouse captured — Esc releases it',
   'ui.modeClick': 'Click the view to capture the mouse',
   'ui.failedStart': 'Failed to start',
+  'ui.objProgress': '{objective} · {pct}%',
+  'ui.objDistance': '{objective} · {m} m away',
+  'ui.radioHoldHalf': 'Halfway there. Hold the position.',
+  'ui.radioHoldHalf.railyard': 'Gate is half wound. Keep them off the panel.',
+  'ui.continue': 'Continue',
+  'ui.nextBrief': 'The next site is waiting.',
+  'ui.nextBrief.railyard':
+    'The spur line runs on to the harbour office. Whoever sealed this yard did it from there.',
+  'ui.nextBrief.office': 'The office logs point to Pier 9. That is where the cordon is held.',
 } as const;
 
 export default en;

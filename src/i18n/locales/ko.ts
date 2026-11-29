@@ -331,6 +331,14 @@ const catalog: Record<MessageKey, string> = {
   'ui.volume': '마스터 볼륨',
   'ui.weakPoint': '약점',
   'ui.wordmark': 'CORDON',
+  'ui.objProgress': '{objective} · {pct}%',
+  'ui.objDistance': '{objective} · {m}m 남음',
+  'ui.radioHoldHalf': '절반 왔다. 위치를 지켜.',
+  'ui.radioHoldHalf.railyard': '게이트가 절반 감겼다. 패널에 접근 못 하게 막아.',
+  'ui.continue': '계속',
+  'ui.nextBrief': '다음 현장이 기다린다.',
+  'ui.nextBrief.railyard': '지선은 항만 사무소로 이어진다. 이 조차장을 봉쇄한 건 그곳이다.',
+  'ui.nextBrief.office': '사무소 기록이 9번 부두를 가리킨다. 봉쇄선의 중심이 거기 있다.',
 };
 
 export default catalog;

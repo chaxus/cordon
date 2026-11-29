@@ -18,7 +18,7 @@ import {
   type ChallengeId,
   type LoadoutId,
 } from './challenges';
-import { onLocaleChange, translate } from '../../i18n';
+import { getLocale, onLocaleChange, translate } from '../../i18n';
 import { missionFlowDefaults } from './mission-flow';
 import {
   hudRadioCopy,
@@ -318,6 +318,7 @@ function createGame(raw: GameContext) {
     holdT: number;
     holdWaves: number;
     holdHint: number;
+    holdHalf: boolean;
     /** Finally: the time of evacuation has come to the point Reporting the lack of access to the boat. (Death pages differ).*/
     escapeFailed: boolean;
     intensity: number;
@@ -345,6 +346,7 @@ function createGame(raw: GameContext) {
     holdT: 0,
     holdWaves: 0,
     holdHint: 0,
+    holdHalf: false,
     escapeFailed: false,
     intensity: 0.15,
     used: new Map<object, number>(),
@@ -636,6 +638,7 @@ function createGame(raw: GameContext) {
     run.holdT = 0;
     run.holdWaves = 0;
     run.holdHint = 0;
+    run.holdHalf = false;
     run.escapeFailed = false;
     mastFight?.reset();
     hud.setTimer?.(null);
@@ -1772,7 +1775,8 @@ function createGame(raw: GameContext) {
             hud.setObjective(objectiveText(), true);
           }
         }
-      } else if (inZone && !run.allCut && run.extractHint <= 0) {
+      } else if (inZone && !run.allCut && !run.holding && run.extractHint <= 0) {
+        // While the hold runs the objective line already shows the charge; "it wants the card" would contradict it
         run.extractHint = 8;
         hud.message(translate(levelKey('ui.boatUnderFire')), 3.5);
       }
@@ -1839,6 +1843,7 @@ function createGame(raw: GameContext) {
     run.holding = true;
     run.holdT = 0;
     run.holdWaves = 0;
+    run.holdHalf = false;
     hold.gate.userData.setState?.('charging');
     if (hud.radio) {
       sayRadio(hudRadioLines().hold, 4.5, 'urgent');
@@ -1851,9 +1856,8 @@ function createGame(raw: GameContext) {
     if (!player.alive) {
       return;
     }
-    const inside =
-      Math.hypot(hold.pos.x - player.pos.x, hold.pos.z - player.pos.z) <= hold.radius &&
-      Math.abs(hold.pos.y - player.pos.y) < 3;
+    const dist = Math.hypot(hold.pos.x - player.pos.x, hold.pos.z - player.pos.z);
+    const inside = dist <= hold.radius && Math.abs(hold.pos.y - player.pos.y) < 3;
     run.holdT = inside ? run.holdT + dt : Math.max(0, run.holdT - dt * 0.5);
     const share = Math.min(1, run.holdT / hold.seconds);
     hold.gate.userData.charge = share;
@@ -1870,6 +1874,23 @@ function createGame(raw: GameContext) {
     // Only Actual in the Circle: When people are not in the Circle, the radio robbed the alarm.
     if (inside) {
       ctx.events.emit(GameEvents.ObjectiveProgress, { id: 'hold', t: share });
+    }
+    // The objective line carries the charge while in the ring, the distance to it while outside (silent: no retype)
+    hud.setObjective(
+      inside
+        ? translate('ui.objProgress', {
+            objective: objectiveText(),
+            pct: Math.floor(share * 100).toLocaleString(getLocale()),
+          })
+        : translate('ui.objDistance', {
+            objective: objectiveText(),
+            m: Math.max(1, Math.ceil(dist - hold.radius)).toLocaleString(getLocale()),
+          }),
+      true,
+    );
+    if (!run.holdHalf && share >= 0.5 && share < 1) {
+      run.holdHalf = true;
+      sayRadio(hudRadioCopy(levelKey('ui.radioHoldHalf')), 3.5, 'urgent');
     }
     if (share >= 1) {
       run.holding = false;

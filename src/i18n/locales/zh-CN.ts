@@ -327,6 +327,14 @@ const zhCN: Record<MessageKey, string> = {
   'ui.modeLocked': '鼠标已锁定 · Esc 释放',
   'ui.modeClick': '点击画面以锁定鼠标',
   'ui.failedStart': '启动失败',
+  'ui.objProgress': '{objective} · {pct}%',
+  'ui.objDistance': '{objective} · 还有 {m} 米',
+  'ui.radioHoldHalf': '过半了，守住位置。',
+  'ui.radioHoldHalf.railyard': '大门转起一半了，别让它们靠近控制柜。',
+  'ui.continue': '继续',
+  'ui.nextBrief': '下一处地点在等你。',
+  'ui.nextBrief.railyard': '支线一路通到港务办公区——封锁这座货场的命令，就是从那里下的。',
+  'ui.nextBrief.office': '办公区的记录指向九号码头，封锁线的中枢就在那里。',
 };
 
 export default zhCN;
