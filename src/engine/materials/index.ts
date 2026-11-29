@@ -28,6 +28,7 @@ interface MatOpts {
 }
 interface TexStamp {
   size: number;
+  /** Ground and walls the player walks up to: baked at twice the size on high and ultra (resolveTexSize). */
   hero?: boolean;
 }
 interface MatsHost {
@@ -88,8 +89,10 @@ const createMaterials = async function createMaterials(raw: GameContext) {
     bakeStats = { sets: 0, bytes: 0, ms: 0 };
   const bakedSets = new Map();
   const resolveTexSize = function resolveTexSize(stamp: TexStamp): number {
-    let texSize = Math.round(baseTexSize * stamp.size);
-    return (stamp.hero && requestedTexSize >= 2_048 && (texSize = 2_048), Math.max(32, texSize));
+    const texSize = Math.round(baseTexSize * stamp.size);
+    // Hero surfaces (ground and walls the player walks up to) bake at twice the size on high and ultra (tex 2048)
+    const sized = stamp.hero && requestedTexSize >= 2_048 ? Math.min(2_048, texSize * 2) : texSize;
+    return Math.max(32, sized);
   };
 
   type BakedTextureSet = {
