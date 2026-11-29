@@ -484,7 +484,6 @@ const showcaseMaterials = function showcaseMaterials(host: MatsShowcase) {
     { cam: cam, target: target, update(_unused: unknown = null): void {} }
   );
 };
-const matsDefaultRoughness = 0.42;
 const materialsModule = {};
 export {
   createMaterials,
@@ -492,6 +491,5 @@ export {
   chainlink,
   matsSharedNames,
   chainlink2,
-  matsDefaultRoughness,
   showcaseMaterials,
 };

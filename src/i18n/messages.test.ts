@@ -47,9 +47,7 @@ describe('i18n catalog', () => {
         continue;
       }
       for (const key of enKeys) {
-        expect(placeholders(catalogs[code][key]), `${code}.${key}`).toEqual(
-          placeholders(en[key]),
-        );
+        expect(placeholders(catalogs[code][key]), `${code}.${key}`).toEqual(placeholders(en[key]));
       }
     }
   });

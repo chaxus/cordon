@@ -240,8 +240,8 @@ describe('input polarity / viewmodel guards', () => {
 
   it('boarding hold gates extraction before hard-clear debrief', () => {
     const game = read('./systems/game.ts');
-    const hud = read('./systems/hud/index.ts');
-    expect(hud).toMatch(/boardSeconds:\s*4\.2/);
+    const missionFlow = read('./systems/mission-flow.ts');
+    expect(missionFlow).toMatch(/boardSeconds:\s*4\.2/);
     expect(game).toMatch(/boarding/);
     expect(game).toMatch(/boardT/);
     expect(game).toMatch(/ui\.radioBoard|radioBoard/);
@@ -420,11 +420,11 @@ describe('input polarity / viewmodel guards', () => {
     expect(synth).toMatch(/\bfxGenRifleShot\b/);
   });
 
-  it('audio ln() registers via GameEvents (no raw event string literals)', () => {
+  it('audio onGameEvent() registers via GameEvents (no raw event string literals)', () => {
     const audio = read('./systems/audio.ts');
     expect(audio).toMatch(/from '\.\.\/core\/events'/);
-    expect(audio).toMatch(/ln\(GameEvents\.WeaponFire/);
-    expect(audio).not.toMatch(/ln\(\s*['"]weapon:fire['"]/);
+    expect(audio).toMatch(/onGameEvent\(GameEvents\.WeaponFire/);
+    expect(audio).not.toMatch(/onGameEvent\(\s*['"]weapon:fire['"]/);
   });
 
   it('canonical GameEvents catalog covers every emit/on string literal', () => {

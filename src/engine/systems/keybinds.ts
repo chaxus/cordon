@@ -1,7 +1,6 @@
 /**
  * Keyboard → action map with persistence and rebinding.
  *
- * Defaults match the historical `audioBuses` key map.
  * Input reads via `getActionForCode`; HUD can call `bindActionToCode`.
  */
 

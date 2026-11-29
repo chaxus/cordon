@@ -1,9 +1,11 @@
 import { Vector3 } from '../three/binds';
 import type { GameContext } from '../context';
-import { matsDefaultRoughness } from '../materials';
 import { resolveLevelDef } from '../world/levels';
 import { readDefined, createRng } from '../core/prelude';
 import { runVariations } from '../core/run-variations';
+
+/** Tallest ledge a walker steps up without jumping (m): the player capsule and the enemy nav grid. */
+const PLAYER_STEP_HEIGHT = 0.42;
 
 /**
  * Max A* nodes expanded. Measured after the map grew to 140 × 170 m (2026-11-23): full-width paths 5.6–11 ms,
@@ -379,7 +381,7 @@ function createPhysics(raw: GameContext) {
             }
             if (
               box.bulletOnly ||
-              box.max.y <= pos.y + (canStep ? matsDefaultRoughness : 0.08) ||
+              box.max.y <= pos.y + (canStep ? PLAYER_STEP_HEIGHT : 0.08) ||
               box.min.y >= pos.y + height
             ) {
               continue;
@@ -448,7 +450,7 @@ function createPhysics(raw: GameContext) {
       let floorY = pos.x <= terrain.quayX + footRadius ? terrain.groundY : -50,
         floorSurface = null,
         ceilY = 1 / 0;
-      const stepTop = startY + (canStep ? matsDefaultRoughness : 0.08) + 1e-4;
+      const stepTop = startY + (canStep ? PLAYER_STEP_HEIGHT : 0.08) + 1e-4;
       for (let i = 0; i < boxes.length; i += 1) {
         const box = boxes[i];
         if (!box) {
@@ -477,7 +479,7 @@ function createPhysics(raw: GameContext) {
           ? ((pos.y = ceilY - height), (vel.y = 0), (result.hitCeil = true))
           : nextY <= floorY
             ? ((pos.y = floorY), vel.y < 0 && (vel.y = 0), (result.onGround = true))
-            : canStep && vel.y <= 0 && nextY - floorY < matsDefaultRoughness
+            : canStep && vel.y <= 0 && nextY - floorY < PLAYER_STEP_HEIGHT
               ? ((pos.y = floorY), (vel.y = 0), (result.onGround = true))
               : (pos.y = nextY),
         result.onGround &&
@@ -573,12 +575,7 @@ function createPhysics(raw: GameContext) {
     navBlocked = new Uint8Array(navCols * navRows);
     navDirty = false;
     for (const box of boxes) {
-      if (
-        box.noNav ||
-        box.bulletOnly ||
-        box.max.y < matsDefaultRoughness + 0.05 ||
-        box.min.y > 1.5
-      ) {
+      if (box.noNav || box.bulletOnly || box.max.y < PLAYER_STEP_HEIGHT + 0.05 || box.min.y > 1.5) {
         continue;
       }
       const col0 = Math.max(0, Math.floor((box.min.x - NAV_CLEARANCE - navMinX) / NAV_CELL)),

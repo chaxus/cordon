@@ -19,8 +19,8 @@ import {
   type LoadoutId,
 } from './challenges';
 import { onLocaleChange, translate } from '../../i18n';
+import { missionFlowDefaults } from './mission-flow';
 import {
-  hudStrings,
   hudRadioCopy,
   hudRadioLines,
   hudCompassPoints,
@@ -349,8 +349,8 @@ function createGame(raw: GameContext) {
     intensity: 0.15,
     used: new Map<object, number>(),
   };
-  const missionFlow = (): typeof hudStrings =>
-    mergeMissionFlow(hudStrings, level.mission) as typeof hudStrings;
+  const missionFlow = (): typeof missionFlowDefaults =>
+    mergeMissionFlow(missionFlowDefaults, level.mission) as typeof missionFlowDefaults;
   const sayRadio = (
     line: { text: string; fallbackText: string },
     secs: number,

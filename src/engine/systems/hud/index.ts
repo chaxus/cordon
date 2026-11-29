@@ -1234,8 +1234,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <div class="row row-lang"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
         <r-select id="s-lang" class="locale-select" data-act="locale" trigger="click" dropdownsurface="solid" dropdownclass="locale-select-dropdown" value="${getLocale()}" defaultvalue="${getLocale()}" aria-labelledby="l-lang">
           ${LOCALES.map(
-            (l) =>
-              `<r-option value="${l.code}" lang="${l.code}">${l.label}</r-option>`,
+            (l) => `<r-option value="${l.code}" lang="${l.code}">${l.label}</r-option>`,
           ).join('')}
         </r-select>
       </div>
@@ -1468,7 +1467,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
   };
   const syncLocaleSelect = (): void => {
     const loc = getLocale();
-    const select = menu.querySelector<HTMLElement & { value?: string }>('r-select[data-act="locale"]');
+    const select = menu.querySelector<HTMLElement & { value?: string }>(
+      'r-select[data-act="locale"]',
+    );
     if (select !== null && select.value !== loc) {
       select.value = loc;
       select.setAttribute('value', loc);
@@ -1648,7 +1649,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     '.ranui-dropdown-option-active:not(.ranui-dropdown-option-selected) .ranui-dropdown-option-item-content{color:var(--bone)!important}',
   ].join('');
   localeSelect?.addEventListener('show', (): void => {
-    for (const item of document.querySelectorAll<HTMLElement>('r-dropdown.locale-select-dropdown r-dropdown-item')) {
+    for (const item of document.querySelectorAll<HTMLElement>(
+      'r-dropdown.locale-select-dropdown r-dropdown-item',
+    )) {
       item.removeAttribute('title');
       if (item.getAttribute('sheet') !== localeOptionSheet) {
         item.setAttribute('sheet', localeOptionSheet);
@@ -1996,30 +1999,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     };
   return (applyQualityLabel(), menuApi);
 }
-const hudStrings = {
-    introSeconds: 3.5,
-    retryIntroSeconds: 1.3,
-    interactRange: 2.2,
-    interactFacing: 0.45,
-    cutSeconds: 2.4,
-    patrol: { spotter: 2, lurcher: 1 },
-    waves: [
-      { spotter: 3, lurcher: 1 },
-      { spotter: 3, lurcher: 2 },
-      { spotter: 4, lurcher: 3 },
-    ],
-    maxAlive: 9,
-    spawnStagger: 0.85,
-    spawnFar: 18,
-    pursuitEvery: 7,
-    pursuitMinAlive: 4,
-    pursuitExtra: 5,
-    boardSeconds: 4.2,
-    boardMinAlive: 3,
-    titleSpeed: 1.15,
-    titleFov: 50,
-  },
-  hudCompassPoints = (): string[] => [
+const hudCompassPoints = (): string[] => [
     translate('ui.compassN'),
     translate('ui.compassNE'),
     translate('ui.compassE'),
@@ -2063,7 +2043,6 @@ export {
   hudSettingsKey,
   hudKeysHtml,
   hudTouchHelpHtml,
-  hudStrings,
   hudCompassPoints,
   hudRadioCopy,
   hudRadioLines,

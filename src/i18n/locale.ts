@@ -37,7 +37,15 @@ const STORAGE_KEY = 'ran-locale',
     { code: 'pt', dir: 'pt', label: 'Português', short: 'PT', ogLocale: 'pt_BR', voice: 'pt-BR' },
     { code: 'ko', dir: 'ko', label: '한국어', short: '한', ogLocale: 'ko_KR', voice: 'ko-KR' },
     { code: 'de', dir: 'de', label: 'Deutsch', short: 'DE', ogLocale: 'de_DE', voice: 'de-DE' },
-    { code: 'fa', dir: 'fa', label: 'فارسی', short: 'فا', ogLocale: 'fa_IR', voice: 'fa-IR', rtl: true },
+    {
+      code: 'fa',
+      dir: 'fa',
+      label: 'فارسی',
+      short: 'فا',
+      ogLocale: 'fa_IR',
+      voice: 'fa-IR',
+      rtl: true,
+    },
   ],
   APP_LOCALES = LOCALES.map((l) => l.code) as readonly AppLocale[],
   isAppLocale = (value: string | null | undefined): value is AppLocale =>
@@ -84,7 +92,8 @@ const STORAGE_KEY = 'ran-locale',
     if (typeof document === 'undefined') {
       return;
     }
-    const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
+    const secure =
+      typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
     // Host-only write first so localhost / preview still persist; then try the
     // shared parent domain so cordon ↔ atlas ↔ ran can read the same choice.
     document.cookie = `${STORAGE_KEY}=${encodeURIComponent(locale)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
@@ -97,7 +106,8 @@ const STORAGE_KEY = 'ran-locale',
       const fromQuery =
         typeof location !== 'undefined' ? new URLSearchParams(location.search).get('lang') : null;
       const fromCookie = readCookie(STORAGE_KEY);
-      const fromStore = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+      const fromStore =
+        typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
       const fromLegacy =
         typeof localStorage !== 'undefined' ? localStorage.getItem(LEGACY_STORAGE_KEY) : null;
       return (
