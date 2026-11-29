@@ -348,6 +348,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.nextBrief.railyard':
     'Das Stichgleis führt weiter zum Hafenbüro. Wer diesen Bahnhof abgeriegelt hat, tat es von dort.',
   'ui.nextBrief.office': 'Die Bürologs verweisen auf Pier 9. Dort wird die Sperrzone gehalten.',
+  'ui.aimAssist': 'Zielhilfe',
 };
 
 export default catalog;

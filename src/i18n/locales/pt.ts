@@ -348,6 +348,7 @@ const catalog: Record<MessageKey, string> = {
     'O ramal segue até o escritório do porto. Quem selou este pátio fez isso de lá.',
   'ui.nextBrief.office':
     'Os registros do escritório apontam para o Píer 9. É lá que o cordão se sustenta.',
+  'ui.aimAssist': 'Assistência de mira',
 };
 
 export default catalog;

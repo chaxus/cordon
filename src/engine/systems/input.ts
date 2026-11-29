@@ -73,6 +73,7 @@ function createInput(ctx: GameContext) {
       gamepad: false,
       sensitivity: 1,
       invertY: false,
+      aimAssist: false,
       mode: 'lock' as InputMode,
       down(action: string): boolean {
         return held.has(action) && (gameplay || gameFlags[action] === 1);

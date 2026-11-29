@@ -103,6 +103,7 @@ interface HudHost {
     locked?: boolean;
     sensitivity?: number;
     invertY?: boolean;
+    aimAssist?: boolean;
   };
   player: {
     ads?: number;
@@ -129,6 +130,8 @@ interface HudSettings {
   quality: string;
   sens: number;
   invertY: boolean;
+  /** Aim assist (systems/aim-assist.ts); off by default. */
+  aimAssist: boolean;
   volume: number;
   /** Radio comms mode: encrypted signal, browser speech, or off. */
   voice: RadioVoiceMode;
@@ -1009,6 +1012,7 @@ const hudSettingsKey = 'cordon.settings.v1',
     quality: 'auto',
     sens: 1,
     invertY: false,
+    aimAssist: false,
     volume: 0.8,
     voice: 'signal',
     mutations: false,
@@ -1028,6 +1032,7 @@ const hudLoadSettings = function hudLoadSettings() {
         settings.sens = Math.min(3, Math.max(0.2, stored.sens));
       }
       settings.invertY = Boolean(stored.invertY);
+      settings.aimAssist = stored.aimAssist === true;
       if (Number.isFinite(stored.volume)) {
         settings.volume = Math.min(1, Math.max(0, stored.volume));
       }
@@ -1267,6 +1272,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
         <div class="seg" role="group" aria-labelledby="l-q">${hudQualityLevels.map((level: string): string => `<button data-q="${level}" data-i18n-q="${level}" aria-pressed="false">${qualityLabel(level)}</button>`).join('')}</div></div>
       <div class="row"><label for="s-sens" data-i18n="ui.sensitivity">${translate('ui.sensitivity')}</label><div class="slider"><input id="s-sens" type="range" min="0.2" max="3" step="0.05"><output data-o="sens"></output></div></div>
       <div class="row"><label id="l-inv" data-i18n="ui.invertY">${translate('ui.invertY')}</label><button class="toggle" data-act="invert" aria-labelledby="l-inv" aria-pressed="false"><i></i><span>${translate('ui.off')}</span></button></div>
+      <div class="row"><label id="l-aim" data-i18n="ui.aimAssist">${translate('ui.aimAssist')}</label><button class="toggle" data-act="aim-assist" aria-labelledby="l-aim" aria-pressed="false"><i></i><span>${translate('ui.off')}</span></button></div>
       <div class="row"><label for="s-vol" data-i18n="ui.volume">${translate('ui.volume')}</label><div class="slider"><input id="s-vol" type="range" min="0" max="100" step="1"><output data-o="vol"></output></div></div>
       <div class="row"><label id="l-voice" data-i18n="ui.radioVoice">${translate('ui.radioVoice')}</label>
         <div class="seg" role="group" aria-labelledby="l-voice">${hudVoiceModes
@@ -1316,6 +1322,9 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     }
     if (!only || only === 'invertY') {
       root.input.invertY = menuSettings.invertY;
+    }
+    if (!only || only === 'aimAssist') {
+      root.input.aimAssist = menuSettings.aimAssist;
     }
     if (!only || only === 'volume') {
       try {
@@ -1378,6 +1387,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       }
     };
     syncToggle('[data-act="invert"]', menuSettings.invertY);
+    syncToggle('[data-act="aim-assist"]', menuSettings.aimAssist);
     for (const button of queryAll('.seg button[data-vmode]')) {
       button.setAttribute('aria-pressed', String(button.dataset['vmode'] === menuSettings.voice));
     }
@@ -1727,6 +1737,10 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
             menuSettings.invertY = !menuSettings.invertY;
             syncSettingsFromDom('invertY');
             applyQualityLabel();
+            hudSaveSettings(menuSettings);
+          } else if (act === 'aim-assist') {
+            menuSettings.aimAssist = !menuSettings.aimAssist;
+            syncSettingsFromDom('aimAssist');
             hudSaveSettings(menuSettings);
           } else if (act === 'mutations') {
             // Effective at the next deployment and this is the same.

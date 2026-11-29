@@ -6,6 +6,8 @@ import { inputMt, inputRC } from './input';
 import { canAttemptSprint, nextJumpBuffer } from './player-intent';
 import { motionScale } from './a11y';
 import { GameEvents } from '../core/events';
+import { assistLook, type AimCandidate } from './aim-assist';
+import { ENEMY_REACH } from './enemies/reach';
 
 interface PostState {
   damage: number;
@@ -50,6 +52,10 @@ interface PlayerHost {
       height: number,
       grounded: boolean,
     ) => CapsuleHit | undefined;
+    lineOfSight?: (from: Vector3, to: AimCandidate) => boolean;
+  };
+  enemies?: {
+    list: { alive?: boolean; type?: string; pos?: { x: number; y: number; z: number } }[];
   };
   ground?: { isPuddle?: (x: number, z: number) => boolean };
   input: {
@@ -60,12 +66,30 @@ interface PlayerHost {
     crouch: boolean;
     fire: boolean;
     pressed: (action: string) => boolean;
+    /** Settings → Aim assist (systems/aim-assist.ts). */
+    aimAssist?: boolean;
   };
   weapon?: { stub?: boolean; ads?: number };
   params?: { fov?: string };
 }
 function createPlayer(raw: GameContext) {
   const ctx = raw as unknown as PlayerHost;
+  /** Live enemies' aim points (body centre); reused objects, no per-frame allocation. */
+  const aimPoints: AimCandidate[] = [];
+  const aimCandidates = (): AimCandidate[] => {
+    const list = ctx.enemies?.list ?? [];
+    let n = 0;
+    for (const e of list) {
+      if (e.alive === false || !e.pos) continue;
+      const p = (aimPoints[n] ??= { x: 0, y: 0, z: 0 });
+      p.x = e.pos.x;
+      p.y = e.pos.y + (ENEMY_REACH[e.type ?? '']?.lift ?? 1);
+      p.z = e.pos.z;
+      n += 1;
+    }
+    aimPoints.length = n;
+    return aimPoints;
+  };
   const camera = ctx.camera,
     getPost = () => (ctx.render && ctx.render.post) ?? fallbackPost,
     fallbackPost: PostState = { damage: 0, lowHealth: 0, ads: 0 };
@@ -306,9 +330,30 @@ function createPlayer(raw: GameContext) {
     const enabled = player.enabled;
     player.lookScale = lerp(1, inputMt.adsLook, player.ads);
     if (enabled) {
-      player.yaw -= input.look.dx * player.lookScale;
+      let lookDx = input.look.dx;
+      let lookDy = input.look.dy;
+      if (input.aimAssist) {
+        const a = assistLook(
+          player,
+          {
+            dx: lookDx,
+            dy: lookDy,
+            ads: player.ads,
+            moving: input.move.x !== 0 || input.move.y !== 0,
+            dt,
+          },
+          aimCandidates(),
+          (p) => ctx.physics.lineOfSight?.(player.eye, p) ?? true,
+        );
+        lookDx = a.dx;
+        lookDy = a.dy;
+        // Pull is in view angles: yaw grows to the left, pitch up (aim-assist.ts)
+        player.yaw += a.yaw;
+        player.pitch += a.pitch;
+      }
+      player.yaw -= lookDx * player.lookScale;
       player.pitch = clamp(
-        player.pitch - input.look.dy * player.lookScale,
+        player.pitch - lookDy * player.lookScale,
         -inputMt.pitchLimit,
         inputMt.pitchLimit,
       );

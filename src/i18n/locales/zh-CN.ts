@@ -335,6 +335,7 @@ const zhCN: Record<MessageKey, string> = {
   'ui.nextBrief': '下一处地点在等你。',
   'ui.nextBrief.railyard': '支线一路通到港务办公区——封锁这座货场的命令，就是从那里下的。',
   'ui.nextBrief.office': '办公区的记录指向九号码头，封锁线的中枢就在那里。',
+  'ui.aimAssist': '瞄准辅助',
 };
 
 export default zhCN;
