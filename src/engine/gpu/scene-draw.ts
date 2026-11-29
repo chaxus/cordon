@@ -28,7 +28,16 @@ import type { TextureStore } from './textures';
 
 /** materials SL_ACUT (cutout) flag in decal patch param bit 11, same as render/extract.ts. */
 const SL_ACUT_BIT = 8;
-const FRAME_BYTES = 896;
+/** Axis-aligned box of one building's interior (world metres). */
+export type InteriorProbeBox = {
+  min: readonly [number, number, number];
+  max: readonly [number, number, number];
+};
+/** Frame uniform (wgsl/scene/common.wgsl `Frame`): 896 bytes plus 4 interior probe boxes (min / max vec4 each). */
+const FRAME_BYTES = 1024;
+const FRAME_PROBE_FLOAT = 224;
+/** Interior probes per frame (cube array layers / 6); matches the 4 interior boxes vol / composite take. */
+export const MAX_INTERIOR_PROBES = 4;
 /** Offset of Frame.view: after points (16 × 8 floats). */
 const FRAME_VIEW_FLOAT = 204;
 const FRAME_POINTS_FLOAT = 76;
@@ -169,7 +178,12 @@ export type SceneDraw = {
   /** Sample count for subsequent encode targets (pipelines key off this). */
   setSampleCount(n: number): void;
   /** Sky env map / interior probe (prefiltered cubemap, ENV_LEVELS mips). */
-  setEnvironment(env: GPUTextureView | null, interior: GPUTextureView | null): void;
+  /** `interior` is a cube-array view with one probe (6 layers) per box of `probes`, in the same order. */
+  setEnvironment(
+    env: GPUTextureView | null,
+    interior: GPUTextureView | null,
+    probes?: readonly InteriorProbeBox[],
+  ): void;
   /** only：只画这些物体（平面反射时可见的那些），并用反射相机的帧 uniform；betweenOpaqueAndBlended 在不透明与半透明之间插入绘制（天空 Early-Z）。 */
   encodeWorld(
     pass: GPURenderPassEncoder,
@@ -232,7 +246,7 @@ export const createSceneDraw = (
       {
         binding: 5,
         visibility: GPUShaderStage.FRAGMENT,
-        texture: { sampleType: 'float', viewDimension: 'cube' },
+        texture: { sampleType: 'float', viewDimension: 'cube-array' },
       },
     ],
   });
@@ -436,8 +450,11 @@ export const createSceneDraw = (
     usage: GPUTextureUsage.TEXTURE_BINDING,
   });
   const blackCube = blackCubeTex.createView({ dimension: 'cube' });
+  const blackCubeArray = blackCubeTex.createView({ dimension: 'cube-array' });
   let envView: GPUTextureView | null = null;
   let interiorView: GPUTextureView | null = null;
+  /** Interior probe boxes, in cube array layer order (6 layers each). */
+  let probeBoxes: readonly InteriorProbeBox[] = [];
   const frameGroup = (buf: GPUBuffer): GPUBindGroup =>
     device.createBindGroup({
       layout: frameLayout,
@@ -447,7 +464,7 @@ export const createSceneDraw = (
         { binding: 2, resource: shadowCompare },
         { binding: 3, resource: envView ?? blackCube },
         { binding: 4, resource: envSampler },
-        { binding: 5, resource: interiorView ?? blackCube },
+        { binding: 5, resource: interiorView ?? blackCubeArray },
       ],
     });
   let worldGroup = frameGroup(worldFrame);
@@ -1057,7 +1074,13 @@ export const createSceneDraw = (
       env.interior && interiorView ? 1 : 0,
       ENV_LEVELS - 1,
     );
-    put4(d, 32, envView ? 1 : 0, interiorView ? 1 : 0, env.capturing ? 1 : 0, mirrored ? -1 : 1);
+    const probes = interiorView ? probeBoxes.length : 0;
+    put4(d, 32, envView ? 1 : 0, probes, env.capturing ? 1 : 0, mirrored ? -1 : 1);
+    for (let i = 0; i < MAX_INTERIOR_PROBES; i += 1) {
+      const b = probeBoxes[i];
+      put4(d, FRAME_PROBE_FLOAT + i * 4, b?.min[0] ?? 0, b?.min[1] ?? 0, b?.min[2] ?? 0, 0);
+      put4(d, FRAME_PROBE_FLOAT + 16 + i * 4, b?.max[0] ?? 0, b?.max[1] ?? 0, b?.max[2] ?? 0, 0);
+    }
     d.set(l.lvp0, 36);
     d.set(l.lvp1, 52);
     const n = Math.min(lights.length, MAX_POINT_LIGHTS);
@@ -1680,9 +1703,10 @@ export const createSceneDraw = (
     setSampleCount(n) {
       samples = n;
     },
-    setEnvironment(env, interior) {
+    setEnvironment(env, interior, probes = []) {
       envView = env;
       interiorView = interior;
+      probeBoxes = probes.slice(0, MAX_INTERIOR_PROBES);
       worldGroup = frameGroup(worldFrame);
       viewGroup = frameGroup(viewFrame);
       reflGroups = reflFrames.map(frameGroup);

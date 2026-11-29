@@ -3,7 +3,7 @@
 @group(0) @binding(2) var shadowSamp: sampler_comparison;
 @group(0) @binding(3) var envCube: texture_cube<f32>;
 @group(0) @binding(4) var envSamp: sampler;
-@group(0) @binding(5) var interiorCube: texture_cube<f32>;
+@group(0) @binding(5) var interiorCube: texture_cube_array<f32>;
 
 // ---- three r180 physical BRDF ----
 fn F_Schlick(f0: vec3f, dotVH: f32) -> vec3f {
@@ -62,9 +62,26 @@ fn specOcclusion(dotNV: f32, ao: f32, rough: f32) -> f32 {
 }
 // three envmap_physical_pars: textureCubeUV(envMap, dir, roughness); prefilter level i roughness = i / max lod
 fn envSample(dir: vec3f, rough: f32, interior: bool) -> vec3f {
+  return envSampleAt(dir, rough, interior, 0);
+}
+/** Interior probe for a world position: the building box that contains it, else the nearest box. */
+fn probeLayer(p: vec3f) -> i32 {
+  let n = i32(frame.envAux.y);
+  var best = 0;
+  var bestD = 1e9;
+  for (var i = 0; i < 4; i += 1) {
+    if (i >= n) { break; }
+    let lo = frame.probeMin[i].xyz;
+    let hi = frame.probeMax[i].xyz;
+    let d = length(max(max(lo - p, p - hi), vec3f(0.0)));
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+fn envSampleAt(dir: vec3f, rough: f32, interior: bool, layer: i32) -> vec3f {
   let lod = rough * frame.env.w;
   if (interior) {
-    return textureSampleLevel(interiorCube, envSamp, dir, lod).rgb;
+    return textureSampleLevel(interiorCube, envSamp, dir, layer, lod).rgb;
   }
   return textureSampleLevel(envCube, envSamp, dir, lod).rgb;
 }

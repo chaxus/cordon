@@ -452,9 +452,14 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
   let interior = frame.env.z > 0.5 || matInterior;
   // Interior probe capture: interior mats lit by lights/sun only (legacy dark warm probe), no outdoor sky through walls
   let envI = select(select(frame.env.x, obj.n0.w, matInterior), 0.0, isInterior && frame.envAux.z > 0.5) * frame.envAux.x;
-  let irradiance = PI * envSample(N, 1.0, interior) * envI;
+  // Probe choice only matters for interior lighting; outdoor fragments skip the box search (select would not)
+  var layer = 0;
+  if (interior) {
+    layer = probeLayer(in.wpos);
+  }
+  let irradiance = PI * envSampleAt(N, 1.0, interior, layer) * envI;
   let rvec = normalize(mix(reflect(-V, N), N, rough * rough));
-  let radiance = envSample(rvec, rough, interior) * envI;
+  let radiance = envSampleAt(rvec, rough, interior, layer) * envI;
   let fssEss = spec * fab.x + vec3f(fab.y);
   let ems = 1.0 - (fab.x + fab.y);
   let fAvg = spec + (1.0 - spec) * 0.047619;

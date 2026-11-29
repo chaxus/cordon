@@ -1242,6 +1242,8 @@ const decalsStamp = {
     brick: { surface: 'brick', size: 0.5, tile: 1.8, bump: 6 },
     epoxy: { surface: 'epoxy', size: 0.5, tile: 4, bump: 3 },
     paint: { surface: 'paint', size: 1, tile: 2.5, bump: 2.5, p: [0.5] },
+    // Painted plaster / concrete walls: the paint surface with almost no chipping (no primer / rust / bare steel)
+    paint_wall: { surface: 'paint', size: 1, tile: 2.5, bump: 1.2, p: [0.04] },
     hull: { surface: 'hull', size: 0.5, tile: 4, bump: 12 },
     galv: { surface: 'galv', size: 0.5, tile: 1, bump: 0.8 },
     metal: { surface: 'metal', size: 0.5, tile: 1, bump: 0.5, p: [1] },
@@ -1328,12 +1330,14 @@ const decalsStamp = {
       color: 13_616_822,
       macro: [0.3, 0.15, 0.35, 0.9],
     }),
-    concrete_painted: decalsNt('concrete', {
-      tint: 2,
+    // Painted walls read as one coat of paint: the paint surface and little macro / grime variation (the concrete
+    // surface's baked stains looked like camouflage on whole walls)
+    concrete_painted: decalsNt('paint_wall', {
+      tint: 1,
       color: 9_343_638,
       rough: 0.9,
       wet: [0.15, 0.55, 0.6, 0.3],
-      macro: [0.14, 0.1, 0.5, 0.3],
+      macro: [0.05, 0.06, 0.35, 0.08],
     }),
     brick: decalsNt('brick'),
     floor_epoxy: decalsNt('epoxy', {
