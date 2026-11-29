@@ -274,9 +274,10 @@ describe('input polarity / viewmodel guards', () => {
 
   it('language is switched only from Settings (no floating corner switch)', () => {
     const hud = read('./systems/hud/index.ts');
-    expect(hud).toMatch(/button[^>]*data-act="locale"/);
-    expect(hud).toMatch(/data-locale=/);
+    expect(hud).toMatch(/r-select[^>]*data-act="locale"/);
+    expect(hud).toMatch(/r-option/);
     expect(hud).toMatch(/APP_LOCALES|LOCALES/);
+    expect(read('./systems/hud/ranui.ts')).toMatch(/ranui\/select/);
     expect(readCss('./styles/game.css')).not.toMatch(/bb-lang/);
     expect(readFileSync(join(engineDir, '../shell/boot-shell.ts'), 'utf8')).not.toMatch(
       /mountLocaleSwitch/,
