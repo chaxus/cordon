@@ -1639,6 +1639,22 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       syncLocaleSelect();
     }
   });
+  // ranui options carry native `title` tooltips; inject a sheet so selected = bone chip like `.seg`.
+  const localeOptionSheet = [
+    '.ranui-dropdown-option-selected{background-color:var(--bone)!important;color:var(--ink)!important}',
+    '.ranui-dropdown-option-selected .ranui-dropdown-option-item-content{color:var(--ink)!important}',
+    '.ranui-dropdown-option-selected:after{background-color:var(--ink)!important}',
+    '.ranui-dropdown-option-active:not(.ranui-dropdown-option-selected){background-color:rgba(255,255,255,.08)!important;color:var(--bone)!important}',
+    '.ranui-dropdown-option-active:not(.ranui-dropdown-option-selected) .ranui-dropdown-option-item-content{color:var(--bone)!important}',
+  ].join('');
+  localeSelect?.addEventListener('show', (): void => {
+    for (const item of document.querySelectorAll<HTMLElement>('r-dropdown.locale-select-dropdown r-dropdown-item')) {
+      item.removeAttribute('title');
+      if (item.getAttribute('sheet') !== localeOptionSheet) {
+        item.setAttribute('sheet', localeOptionSheet);
+      }
+    }
+  });
   menu.addEventListener('click', (event: MouseEvent): void => {
     const button = (() => {
       if (event.target instanceof Element) {
