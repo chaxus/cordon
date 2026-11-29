@@ -336,6 +336,14 @@ const catalog: Record<MessageKey, string> = {
   'ui.volume': 'صدای اصلی',
   'ui.weakPoint': 'نقطهٔ ضعف',
   'ui.wordmark': 'CORDON',
+  'ui.objProgress': '{objective} · {pct}٪',
+  'ui.objDistance': '{objective} · {m} متر مانده',
+  'ui.radioHoldHalf': 'نصف راه. موقعیت را نگه دار.',
+  'ui.radioHoldHalf.railyard': 'دروازه تا نیمه باز شده. نگذار به تابلو برسند.',
+  'ui.continue': 'ادامه',
+  'ui.nextBrief': 'محل بعدی منتظر است.',
+  'ui.nextBrief.railyard': 'خط فرعی تا دفتر بندر ادامه دارد. هر کس این محوطه را بست، از آنجا بست.',
+  'ui.nextBrief.office': 'سوابق دفتر به اسکله ۹ اشاره دارد. مرکز قرنطینه آنجاست.',
 };
 
 export default catalog;

@@ -339,6 +339,15 @@ const catalog: Record<MessageKey, string> = {
   'ui.volume': 'Gesamtlautstärke',
   'ui.weakPoint': 'Schwachstelle',
   'ui.wordmark': 'CORDON',
+  'ui.objProgress': '{objective} · {pct} %',
+  'ui.objDistance': '{objective} · noch {m} m',
+  'ui.radioHoldHalf': 'Halbzeit. Position halten.',
+  'ui.radioHoldHalf.railyard': 'Das Tor ist halb aufgezogen. Haltet sie vom Schaltkasten fern.',
+  'ui.continue': 'Weiter',
+  'ui.nextBrief': 'Der nächste Einsatzort wartet.',
+  'ui.nextBrief.railyard':
+    'Das Stichgleis führt weiter zum Hafenbüro. Wer diesen Bahnhof abgeriegelt hat, tat es von dort.',
+  'ui.nextBrief.office': 'Die Bürologs verweisen auf Pier 9. Dort wird die Sperrzone gehalten.',
 };
 
 export default catalog;

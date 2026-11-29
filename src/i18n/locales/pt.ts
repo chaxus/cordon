@@ -338,6 +338,16 @@ const catalog: Record<MessageKey, string> = {
   'ui.volume': 'Volume geral',
   'ui.weakPoint': 'Ponto fraco',
   'ui.wordmark': 'CORDON',
+  'ui.objProgress': '{objective} · {pct}%',
+  'ui.objDistance': '{objective} · a {m} m',
+  'ui.radioHoldHalf': 'Metade feita. Segure a posição.',
+  'ui.radioHoldHalf.railyard': 'O portão já está na metade. Não os deixe chegar ao painel.',
+  'ui.continue': 'Continuar',
+  'ui.nextBrief': 'O próximo local está à espera.',
+  'ui.nextBrief.railyard':
+    'O ramal segue até o escritório do porto. Quem selou este pátio fez isso de lá.',
+  'ui.nextBrief.office':
+    'Os registros do escritório apontam para o Píer 9. É lá que o cordão se sustenta.',
 };
 
 export default catalog;

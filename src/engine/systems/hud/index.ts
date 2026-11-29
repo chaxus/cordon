@@ -1136,8 +1136,16 @@ ${hudRebindHtml()}`,
   <div><dt data-i18n="ui.sprint">${translate('ui.sprint')}</dt><dd data-i18n="ui.touchSprintDd">${translate('ui.touchSprintDd')}</dd></div>
 </dl>`;
 function mTitleMain(root: MenuRoot, title: MenuActions) {
-  /** The UTC date for one round a day (boot has been verified); normally it is nul. */
+  // Story order is LEVEL_DEFS order; the last level has no next
   const dailyParam = isDailyDate(root.params.daily) ? root.params.daily : null;
+  const levelIds = listLevelIds();
+  // Daily runs replace the level from the date: no Continue there (it would reload the same daily map)
+  const nextLevelId = dailyParam ? null : (levelIds[levelIds.indexOf(currentLevelId) + 1] ?? null);
+  const nextLevelActions = nextLevelId
+    ? `<r-button class="btn primary" type="primary" data-act="next-level" data-level="${nextLevelId}"><span data-i18n="ui.continue">${translate('ui.continue')}</span> — <span data-i18n="ui.map.${nextLevelId}">${translate(`ui.map.${nextLevelId}` as MessageKey)}</span></r-button>
+      <p class="m-note m-next-brief" data-i18n="${levelKey('ui.nextBrief')}">${translate(levelKey('ui.nextBrief'))}</p>`
+    : '';
+  /** The UTC date for one round a day (boot has been verified); normally it is nul. */
   const uiRoot = document.getElementById('ui'),
     menuSettings = hudLoadSettings(),
     menu = document.createElement('div');
@@ -1223,7 +1231,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
         <div><dt data-i18n="ui.bestRating">${translate('ui.bestRating')}</dt><dd><em class="m-new" data-f="best-tier-new" data-i18n="ui.newRecord" hidden>${translate('ui.newRecord')}</em><span data-f="best-rating"></span></dd></div>
       </dl>
     </div>
-    <div class="m-actions col"><r-button class="btn primary" type="primary" data-act="redeploy" data-i18n="ui.redeploy">${translate('ui.redeploy')}</r-button>
+    <div class="m-actions col">${nextLevelActions}<r-button class="btn${nextLevelId ? '' : ' primary'}"${nextLevelId ? '' : ' type="primary"'} data-act="redeploy" data-i18n="ui.redeploy">${translate('ui.redeploy')}</r-button>
       <p class="m-note m-act-hint" data-i18n="ui.redeployHint">${translate('ui.redeployHint')}</p></div>
   </section>
 
@@ -1752,7 +1760,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
                 url.searchParams.set('daily', dailyDate(new Date()));
               }
               location.assign(url.toString());
-            } else if (act === 'level-pick') {
+            } else if (act === 'level-pick' || act === 'next-level') {
               pickLevel(button.dataset['level'] ?? '');
             } else {
               if (act && typeof atKey(title, act) === 'function') {
