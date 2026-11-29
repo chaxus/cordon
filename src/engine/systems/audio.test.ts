@@ -272,4 +272,33 @@ describe('audio runtime regressions', () => {
       expect(Number.isFinite(src.playbackRate.value)).toBe(true);
     }
   });
+
+  it('defers starting loop sources while AudioContext is suspended and flushes once running', async () => {
+    const { fakeCtx, sources } = createFakeAudioContext();
+    fakeCtx.state = 'suspended';
+    const events = createEventBus();
+    const ctx: GameContext = { params: {}, events };
+    const audio = createAudioRuntime(
+      ctx,
+      fakeCtx as unknown as Parameters<typeof createAudioRuntime>[1],
+      null,
+    );
+    const bootBuffers = audio.debug().buffers;
+
+    // Wait for background synth to finish at least 4 queued buffers (covering ambient loops) while suspended
+    const deadline = Date.now() + 2500;
+    while (audio.debug().buffers < bootBuffers + 4 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(audio.debug().buffers).toBeGreaterThanOrEqual(bootBuffers + 4);
+    // No loop source should have started while AudioContext is suspended (avoids Chrome autoplay warnings)
+    expect(sources.length).toBe(0);
+
+    fakeCtx.state = 'running';
+    audio.update(0.016);
+    expect(sources.length).toBeGreaterThanOrEqual(1);
+    for (const src of sources) {
+      expect(src.start).toHaveBeenCalled();
+    }
+  });
 });

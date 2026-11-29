@@ -282,20 +282,133 @@ const ctxString = function ctxString(
 const createAudio = async function createAudio(ctx: GameContext) {
   const AudioContextClass =
     typeof window < 'u' && (window.AudioContext ?? window.webkitAudioContext);
-  let audioContext = null;
-  try {
-    if (AudioContextClass) {
-      audioContext = new AudioContextClass({ latencyHint: 'interactive' });
-    }
-  } catch {
-    audioContext = null;
-  }
-  return (() => {
-    if (audioContext) {
-      return createAudioRuntime(ctx, audioContext, null);
-    }
+  if (!AudioContextClass) {
     return (log.warn('[audio] WebAudio unavailable \u2014 running silent'), fxSetPos());
-  })();
+  }
+
+  const startRuntime = () => {
+    try {
+      const audioContext = new AudioContextClass({ latencyHint: 'interactive' });
+      return createAudioRuntime(ctx, audioContext, null);
+    } catch {
+      return null;
+    }
+  };
+
+  // Defer constructing AudioContext until the first user gesture so browsers do not log
+  // "The AudioContext was not allowed to start" autoplay warnings during initial boot.
+  const userActivation =
+    typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { userActivation?: { hasBeenActive?: boolean } }).userActivation
+      : undefined;
+  const hasGesture = !userActivation || Boolean(userActivation.hasBeenActive);
+  if (hasGesture) {
+    const rt = startRuntime();
+    return rt ?? (log.warn('[audio] WebAudio unavailable \u2014 running silent'), fxSetPos());
+  }
+
+  let runtime: ReturnType<typeof createAudioRuntime> | null = null;
+  let pendingVolume: number | null = null;
+  let pendingVoice: RadioVoiceMode | boolean | null = null;
+  let pendingPaused: boolean | null = null;
+  let pendingIntensity: number | null = null;
+  let pendingInterior: number | null = null;
+  let pendingStepGain: number | null = null;
+  const silent = fxSetPos();
+  const gestureEvents = ['pointerdown', 'keydown', 'touchend', 'mousedown'] as const;
+
+  const activate = (): ReturnType<typeof createAudioRuntime> | null => {
+    if (runtime) return runtime;
+    if (typeof window < 'u') {
+      for (const ev of gestureEvents) {
+        window.removeEventListener(ev, onGesture, true);
+      }
+    }
+    const rt = startRuntime();
+    if (!rt) return null;
+    runtime = rt;
+    if (pendingVolume !== null) rt.setVolume(pendingVolume);
+    if (pendingVoice !== null) rt.setVoice(pendingVoice);
+    if (pendingPaused !== null) rt.setPaused(pendingPaused);
+    if (pendingIntensity !== null) rt.setIntensity(pendingIntensity);
+    if (pendingInterior !== null) rt.setInterior(pendingInterior);
+    if (pendingStepGain !== null) rt.setStepGain(pendingStepGain);
+    rt.resume();
+    return rt;
+  };
+
+  const onGesture = (): void => {
+    activate();
+  };
+
+  if (typeof window < 'u') {
+    for (const ev of gestureEvents) {
+      window.addEventListener(ev, onGesture, { capture: true, passive: true });
+    }
+  }
+
+  return Object.assign({}, silent, {
+    get ctx() {
+      return runtime?.ctx ?? null;
+    },
+    resume(): void {
+      const rt = activate();
+      rt?.resume();
+    },
+    play(...args: Parameters<ReturnType<typeof createAudioRuntime>['play']>): boolean {
+      return runtime ? runtime.play(...args) : false;
+    },
+    loop(...args: Parameters<ReturnType<typeof createAudioRuntime>['loop']>) {
+      return runtime ? runtime.loop(...args) : silent.loop();
+    },
+    update(dt: number): void {
+      runtime?.update(dt);
+    },
+    get ready() {
+      return runtime ? runtime.ready : Promise.resolve();
+    },
+    selfTest(raw?: SelfTestOpts) {
+      const rt = activate();
+      return rt ? rt.selfTest(raw) : Promise.resolve(null);
+    },
+    setIntensity(v: number): void {
+      pendingIntensity = v;
+      runtime?.setIntensity(v);
+    },
+    setInterior(v: number): void {
+      pendingInterior = v;
+      runtime?.setInterior(v);
+    },
+    setVolume(v: number): void {
+      pendingVolume = v;
+      runtime?.setVolume(v);
+    },
+    setStepGain(v: number): void {
+      pendingStepGain = v;
+      runtime?.setStepGain(v);
+    },
+    setVoice(mode: RadioVoiceMode | boolean): void {
+      pendingVoice = mode;
+      runtime?.setVoice(mode);
+    },
+    playRadioClip(buffer: AudioBuffer, mood: RadioMood = 'tactical'): void {
+      runtime?.playRadioClip(buffer, mood);
+    },
+    setPaused(v: boolean): void {
+      pendingPaused = v;
+      runtime?.setPaused(v);
+    },
+    names: Object.keys(soundBank).filter((k): boolean => !soundBank[k]?.isIR),
+    get intensity() {
+      return runtime ? runtime.intensity : 0;
+    },
+    get interior() {
+      return runtime ? runtime.interior : 0;
+    },
+    debug() {
+      return runtime ? runtime.debug() : { state: 'deferred' };
+    },
+  });
 };
 /** Weapon id → its shot sound and tail gain; unknown ids fall back to the rifle. */
 const DEFAULT_SHOT = { sound: 'rifle_shot', tail: 1 } as const;
@@ -912,8 +1025,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     if (opts.pos) {
       ye.setPos(opts.pos);
     }
-    whenBufferReady(name, 0, (ke: AudioBuffer): void => {
-      if (!ye.alive) {
+    const startLoopSource = (ke: AudioBuffer): void => {
+      if (!ye.alive || ye.src) {
         return;
       }
       const Ue = audioCtx.createBufferSource();
@@ -923,6 +1036,16 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       Ue.connect(ye.g);
       Ue.start(0, opts.offset ?? rand() * ke.duration);
       ye.src = Ue;
+    };
+    whenBufferReady(name, 0, (ke: AudioBuffer): void => {
+      if (!ye.alive) {
+        return;
+      }
+      if (isRunning()) {
+        startLoopSource(ke);
+      } else {
+        pendingLoopStarts.push(() => startLoopSource(ke));
+      }
     });
     liveLoops.add(ye);
     if (ge && (manualMotorLoops.add(ye), !manualMotorActive)) {
@@ -932,6 +1055,16 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     }
     return ye;
+  };
+  const pendingLoopStarts: Array<() => void> = [];
+  const flushPendingLoops = function flushPendingLoops(): void {
+    if (!isRunning() || pendingLoopStarts.length === 0) {
+      return;
+    }
+    const queue = pendingLoopStarts.splice(0);
+    for (const startFn of queue) {
+      startFn();
+    }
   };
   const musicBed: MusicBed = { playing: false, layers: {} };
   const startMusicBeds = function startMusicBeds(): void {
@@ -1841,6 +1974,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     if (!isRunning()) {
       return;
     }
+    flushPendingLoops();
     startMusicBeds();
     const Le = audioCtx.currentTime;
     if (lastShotTime > lastTailTime + 0.02 && Le - lastShotTime > 0.1) {
