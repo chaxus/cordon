@@ -1232,12 +1232,12 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     </header>
     <div class="panel-b" data-pane="settings">
       <div class="row"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
-        <div class="seg wrap" role="group" aria-labelledby="l-lang">
+        <r-select id="s-lang" class="locale-select" data-act="locale" trigger="click" dropdownsurface="solid" dropdownclass="locale-select-dropdown" value="${getLocale()}" defaultvalue="${getLocale()}" aria-labelledby="l-lang">
           ${LOCALES.map(
             (l) =>
-              `<button type="button" data-act="locale" data-locale="${l.code}" lang="${l.code}" aria-pressed="${l.code === getLocale()}">${l.label}</button>`,
+              `<r-option value="${l.code}" lang="${l.code}">${l.label}</r-option>`,
           ).join('')}
-        </div>
+        </r-select>
       </div>
       <div class="row"><label id="l-map" data-i18n="ui.map">${translate('ui.map')}</label>
         <div class="seg" role="group" aria-labelledby="l-map">
@@ -1466,10 +1466,12 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     url.searchParams.set('level', id);
     location.assign(url.toString());
   };
-  const syncLocaleSeg = (): void => {
+  const syncLocaleSelect = (): void => {
     const loc = getLocale();
-    for (const button of menu.querySelectorAll<HTMLButtonElement>('button[data-act="locale"]')) {
-      button.setAttribute('aria-pressed', String(button.dataset['locale'] === loc));
+    const select = menu.querySelector<HTMLElement & { value?: string }>('r-select[data-act="locale"]');
+    if (select !== null && select.value !== loc) {
+      select.value = loc;
+      select.setAttribute('value', loc);
     }
   };
   const refreshMenuCopy = (): void => {
@@ -1506,7 +1508,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     }
     syncFullscreenLabel();
     applyQualityLabel();
-    syncLocaleSeg();
+    syncLocaleSelect();
     root.events.emit(GameEvents.LocaleChanged, { locale: getLocale() });
   };
   const refreshControlsPane = (): void => {
@@ -1537,7 +1539,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
   onKeybindsChange(() => {
     refreshControlsPane();
   });
-  syncLocaleSeg();
+  syncLocaleSelect();
   const openPanel = function openPanel(tab: string): void {
     returnFocus = (() => {
       if (document.activeElement instanceof HTMLElement) {
@@ -1627,6 +1629,32 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       } catch {}
     }
   }
+  const localeSelect = menu.querySelector<HTMLElement>('r-select[data-act="locale"]');
+  // r-select `change` is element-only (does not bubble); bind on the host.
+  localeSelect?.addEventListener('change', (event: Event): void => {
+    const detail = (event as CustomEvent<{ value?: string }>).detail;
+    const code = detail?.value ?? localeSelect.getAttribute('value') ?? '';
+    if (isAppLocale(code) && code !== getLocale()) {
+      setLocale(code);
+      syncLocaleSelect();
+    }
+  });
+  // ranui options carry native `title` tooltips; inject a sheet so selected = bone chip like `.seg`.
+  const localeOptionSheet = [
+    '.ranui-dropdown-option-selected{background-color:var(--bone)!important;color:var(--ink)!important}',
+    '.ranui-dropdown-option-selected .ranui-dropdown-option-item-content{color:var(--ink)!important}',
+    '.ranui-dropdown-option-selected:after{background-color:var(--ink)!important}',
+    '.ranui-dropdown-option-active:not(.ranui-dropdown-option-selected){background-color:rgba(255,255,255,.08)!important;color:var(--bone)!important}',
+    '.ranui-dropdown-option-active:not(.ranui-dropdown-option-selected) .ranui-dropdown-option-item-content{color:var(--bone)!important}',
+  ].join('');
+  localeSelect?.addEventListener('show', (): void => {
+    for (const item of document.querySelectorAll<HTMLElement>('r-dropdown.locale-select-dropdown r-dropdown-item')) {
+      item.removeAttribute('title');
+      if (item.getAttribute('sheet') !== localeOptionSheet) {
+        item.setAttribute('sheet', localeOptionSheet);
+      }
+    }
+  });
   menu.addEventListener('click', (event: MouseEvent): void => {
     const button = (() => {
       if (event.target instanceof Element) {
@@ -1638,14 +1666,6 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       return;
     }
     root.events.emit(GameEvents.UiClick, {});
-    if (button.dataset['act'] === 'locale') {
-      const code = button.dataset['locale'];
-      if (code !== undefined && isAppLocale(code) && code !== getLocale()) {
-        setLocale(code);
-        syncLocaleSeg();
-      }
-      return;
-    }
     if (button.dataset['q']) {
       menuSettings.quality = button.dataset['q'] || menuSettings.quality;
       syncSettingsFromDom('quality');
@@ -1789,7 +1809,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       event.preventDefault();
     }
     if (event.code === 'Tab' && !panel.hidden) {
-      const focusable = [...panel.querySelectorAll('button, input, r-button')].filter(
+      const focusable = [...panel.querySelectorAll('button, input, r-button, r-select')].filter(
         (el): el is HTMLElement => el instanceof HTMLElement && el.offsetParent !== null,
       );
       if (!focusable.length) {
