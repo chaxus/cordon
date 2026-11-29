@@ -212,7 +212,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.objHold.railyard': 'پنل دروازه را نگه دار تا باز شود',
   'ui.objHoldBoat': 'کنار قایق بمان — حرکت در {sec}ث',
   'ui.objHoldBoat.railyard': 'از دروازه — {sec}ث',
-  'ui.objMast': 'هسته‌های دکل را نابود کن ({left} باقی)',
+  'ui.objMast': 'به هسته‌های درخشان دکل شلیک کن ({left} باقی)',
   'ui.off': 'خاموش',
   'ui.on': 'روشن',
   'ui.panelAria': 'تنظیمات و کنترل‌ها',

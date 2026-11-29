@@ -214,7 +214,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.objHold.railyard': 'Torpanel halten, bis es öffnet',
   'ui.objHoldBoat': 'An der Barkasse halten — Ablegen in {sec}s',
   'ui.objHoldBoat.railyard': 'Durch das Tor — {sec}s',
-  'ui.objMast': 'Die Kerne des Masts zerstören ({left} übrig)',
+  'ui.objMast': 'Die leuchtenden Kerne des Masts abschießen ({left} übrig)',
   'ui.off': 'Aus',
   'ui.on': 'An',
   'ui.panelAria': 'Einstellungen und Steuerung',

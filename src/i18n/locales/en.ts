@@ -326,7 +326,7 @@ const en = {
     "Both feeds out. The mast's opening up — three cores, north end. Stay out of its light.",
   'ui.radioCore0': 'One core.',
   'ui.radioCore1': 'Last one.',
-  'ui.objMast': "Destroy the mast's cores ({left} left)",
+  'ui.objMast': "Shoot the mast's glowing cores ({left} left)",
   'ui.hudCores': 'Cores',
   'ui.mastLabel': 'Mast',
   'ui.mastSpotted': 'The searchlight has you',

@@ -318,7 +318,7 @@ const zhCN: Record<MessageKey, string> = {
   'ui.radioMast': '两路都断了。桅杆的护板开了——北头，三颗核心。别站进它的光里。',
   'ui.radioCore0': '一颗。',
   'ui.radioCore1': '最后一颗。',
-  'ui.objMast': '打掉桅杆的核心（还剩 {left} 颗）',
+  'ui.objMast': '射击桅杆上的发光核心（还剩 {left} 颗）',
   'ui.hudCores': '核心',
   'ui.mastLabel': '桅杆',
   'ui.mastSpotted': '探照灯照到你了',

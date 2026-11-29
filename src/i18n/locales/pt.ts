@@ -213,7 +213,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.objHold.railyard': 'Segure o painel do portão até abrir',
   'ui.objHoldBoat': 'Aguarde na lancha — zarpa em {sec}s',
   'ui.objHoldBoat.railyard': 'Pelo portão — {sec}s',
-  'ui.objMast': 'Destrua os núcleos do mastro ({left} restantes)',
+  'ui.objMast': 'Atire nos núcleos brilhantes do mastro ({left} restantes)',
   'ui.off': 'Desligado',
   'ui.on': 'Ligado',
   'ui.panelAria': 'Configurações e controles',

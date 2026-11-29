@@ -173,7 +173,7 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
       add('steel_galv', rod([bx * h0, y0, bz * h0], [ax * h1, y1, az * h1], 0.022, 5));
     }
   }
-  // Equipment platform, railings, and a ladder on the back
+  // Equipment platform and railings (no ladder: players shoot the exposed cores from the ground)
   add('steel_dark', blockAt(2.7, 0.12, 2.7, [0, MAST.deckY, 0], 0.02));
   for (const [x, z, w, d] of [
     [0, 1.33, 2.7, 0.04],
@@ -183,12 +183,6 @@ const buildSignalMast = function buildSignalMast(cx: GameContext) {
   ] as const) {
     add('steel_galv', blockAt(w, 0.04, d, [x, MAST.deckY + 1.05, z], 0));
     add('steel_galv', blockAt(w, 0.03, d, [x, MAST.deckY + 0.55, z], 0));
-  }
-  for (const x of [-0.22, 0.22]) {
-    add('steel_galv', blockAt(0.04, MAST.deckY - 0.5, 0.04, [x, (MAST.deckY + 0.5) / 2, -1.02], 0));
-  }
-  for (let y = 0.8; y < MAST.deckY; y += 0.32) {
-    add('steel_galv', blockAt(0.44, 0.025, 0.025, [0, y, -1.02], 0));
   }
   // Armored cabin: one on each side, hatch outwards, core in the hatch
   for (const [x, , z] of SIGNAL_MAST_CORES) {

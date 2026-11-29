@@ -212,7 +212,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.objHold.railyard': 'ゲートが開くまでパネルを死守せよ',
   'ui.objHoldBoat': 'ボートを確保 — {sec}秒で出港',
   'ui.objHoldBoat.railyard': 'ゲート通過 — {sec}秒',
-  'ui.objMast': 'マストのコアを破壊せよ（残り {left}）',
+  'ui.objMast': 'マストの光るコアを撃って破壊せよ（残り {left}）',
   'ui.off': 'オフ',
   'ui.on': 'オン',
   'ui.panelAria': '設定と操作',

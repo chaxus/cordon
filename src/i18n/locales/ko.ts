@@ -211,7 +211,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.objHold.railyard': '게이트가 열릴 때까지 패널 사수',
   'ui.objHoldBoat': '런치에서 대기 — {sec}초 후 출항',
   'ui.objHoldBoat.railyard': '게이트 통과 — {sec}초',
-  'ui.objMast': '마스트 코어 파괴 ({left}개 남음)',
+  'ui.objMast': '마스트의 빛나는 코어를 사격해 파괴 ({left}개 남음)',
   'ui.off': '끔',
   'ui.on': '켬',
   'ui.panelAria': '설정 및 조작',
