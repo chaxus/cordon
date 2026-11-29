@@ -1238,12 +1238,12 @@ const createDecals = function createDecals(_ctx: unknown, layers: number = 4) {
 };
 const decalsStamp = {
     asphalt: { surface: 'asphalt', size: 1, tile: 2, bump: 1.6, hero: true },
-    concrete: { surface: 'concrete', size: 1, tile: 3, bump: 2.5 },
-    brick: { surface: 'brick', size: 0.5, tile: 1.8, bump: 6 },
+    concrete: { surface: 'concrete', size: 1, tile: 3, bump: 2.5, hero: true },
+    brick: { surface: 'brick', size: 0.5, tile: 1.8, bump: 6, hero: true },
     epoxy: { surface: 'epoxy', size: 0.5, tile: 4, bump: 3 },
-    paint: { surface: 'paint', size: 1, tile: 2.5, bump: 2.5, p: [0.5] },
+    paint: { surface: 'paint', size: 1, tile: 2.5, bump: 2.5, p: [0.5], hero: true },
     // Painted plaster / concrete walls: the paint surface with almost no chipping (no primer / rust / bare steel)
-    paint_wall: { surface: 'paint', size: 1, tile: 2.5, bump: 1.2, p: [0.04] },
+    paint_wall: { surface: 'paint', size: 1, tile: 2.5, bump: 1.2, p: [0.04], hero: true },
     hull: { surface: 'hull', size: 0.5, tile: 4, bump: 12 },
     galv: { surface: 'galv', size: 0.5, tile: 1, bump: 0.8 },
     metal: { surface: 'metal', size: 0.5, tile: 1, bump: 0.5, p: [1] },

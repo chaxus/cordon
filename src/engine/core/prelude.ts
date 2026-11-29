@@ -105,7 +105,8 @@ const sunConfig = {
       scale: 1,
       msaa: 4,
       shadow: 4_096,
-      tex: 1_024,
+      // 2048 doubles only hero surfaces (materials resolveTexSize); every other bake stays capped at 1024
+      tex: 2_048,
       volSteps: 24,
       fxRng: true,
       planar: 0.5,
