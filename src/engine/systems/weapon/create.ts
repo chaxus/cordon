@@ -992,6 +992,7 @@ export async function createWeapon(raw: GameContext) {
     weapon.name = active.def.name;
     weapon.shortName = active.def.shortName;
     weapon.weaponClass = active.def.weaponClass;
+    weapon.fireModes = active.def.fireModes;
     weapon.reloadStyle = active.def.reloadStyle;
     weapon.adsFov = active.def.adsFov;
     weapon.fireMode = active.fireMode;
@@ -1101,6 +1102,8 @@ export async function createWeapon(raw: GameContext) {
     weaponClass: active.def.weaponClass as WeaponClass,
     reloadStyle: active.def.reloadStyle as ReloadStyle,
     fireMode: active.fireMode,
+    /** Fire modes the active weapon has (the touch mode button shows only with two). */
+    fireModes: active.def.fireModes as readonly string[],
     ammo: active.ammo,
     magSize: active.def.ballistics.magSize,
     reserve: active.reserve,

@@ -222,6 +222,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'عملیات معلق',
   'ui.pickup.ammo': '+{amount} فشنگ',
   'ui.pickup.med': '+{amount} سلامت',
+  'ui.rotateHint': 'گوشی را افقی بگیرید؛ Cordon در حالت افقی بهتر بازی می‌شود',
   'ui.pickUp.ammo': 'برداشتن مهمات',
   'ui.pickUp.med': 'برداشتن کیت پزشکی',
   'ui.pickFull.ammo': 'مهمات پر است',

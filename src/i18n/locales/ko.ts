@@ -221,6 +221,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': '작전 보류',
   'ui.pickup.ammo': '+{amount} 탄약',
   'ui.pickup.med': '+{amount} 체력',
+  'ui.rotateHint': '휴대폰을 가로로 돌리면 더 편하게 플레이할 수 있어요',
   'ui.pickUp.ammo': '탄약 줍기',
   'ui.pickUp.med': '구급상자 줍기',
   'ui.pickFull.ammo': '탄약 가득 참',

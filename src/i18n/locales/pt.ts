@@ -223,6 +223,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Operação em espera',
   'ui.pickup.ammo': '+{amount} cartuchos',
   'ui.pickup.med': '+{amount} vida',
+  'ui.rotateHint': 'Gire o celular: Cordon fica melhor na horizontal',
   'ui.pickUp.ammo': 'Pegar munição',
   'ui.pickUp.med': 'Pegar kit médico',
   'ui.pickFull.ammo': 'Munição cheia',

@@ -107,6 +107,7 @@ const en = {
   'ui.destroyed': '{type} destroyed',
   'ui.pickup.ammo': '+{amount} rounds',
   'ui.pickup.med': '+{amount} health',
+  'ui.rotateHint': 'Turn your phone sideways — Cordon plays best in landscape',
   'ui.pickUp.ammo': 'Pick up ammo',
   'ui.pickUp.med': 'Pick up medkit',
   'ui.pickFull.ammo': 'Ammo full',

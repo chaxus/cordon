@@ -222,6 +222,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': '作戦一時中断',
   'ui.pickup.ammo': '弾薬 +{amount}',
   'ui.pickup.med': '体力 +{amount}',
+  'ui.rotateHint': 'スマホを横向きにすると遊びやすくなります',
   'ui.pickUp.ammo': '弾薬を拾う',
   'ui.pickUp.med': '医療キットを拾う',
   'ui.pickFull.ammo': '弾薬は満タン',
