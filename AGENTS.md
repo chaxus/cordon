@@ -31,7 +31,7 @@ Registry: `src/i18n/locale.ts`. Catalogs: `src/i18n/locales/<code>.ts` (English 
 
 - **Storage key:** `ran-locale` (BCP-47 value). Legacy `cordon-locale` (`en`|`zh`) is migrated.
 - **Cross-site sync:** also write a cookie on `.chaxus.com` so [chaxus.com](https://chaxus.com) / [ran.chaxus.com](https://ran.chaxus.com) can read the same preference. Query `?lang=` wins when present.
-- **UI:** Settings → language via ranui `<r-select>` / `<r-option>` (native labels; add a locale = one option). Short option sets (map / graphics / radio) stay custom `.seg` chips. Do not add a floating corner switch.
+- **UI:** Settings → language via ranui `<r-select>` / `<r-option>` on one row with its label (`.row-lang`; native labels; add a locale = one option). Short option sets (map / graphics / radio) stay custom `.seg` chips. Do not add a floating corner switch.
 - **Radio TTS:** `src/i18n/voice.ts` picks the SpeechSynthesis voice for the active locale; if that pack is missing, fall back to English voice + English `fallbackText` (HUD subtitles stay localized). Pass `fallbackText` via `hudRadioCopy` / `translateFor('en', …)`.
 - **Adding a locale:** one row in `locale.ts`, one file under `locales/`, wire it in `messages.ts` / `catalogs`. Keep 信达雅 tone; preserve `{placeholders}` and `<kbd>` markup.
 

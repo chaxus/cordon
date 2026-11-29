@@ -1231,7 +1231,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn small" data-act="close-panel" data-i18n="ui.close">${translate('ui.close')}</r-button>
     </header>
     <div class="panel-b" data-pane="settings">
-      <div class="row"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
+      <div class="row row-lang"><label id="l-lang" data-i18n="ui.language">${translate('ui.language')}</label>
         <r-select id="s-lang" class="locale-select" data-act="locale" trigger="click" dropdownsurface="solid" dropdownclass="locale-select-dropdown" value="${getLocale()}" defaultvalue="${getLocale()}" aria-labelledby="l-lang">
           ${LOCALES.map(
             (l) =>
