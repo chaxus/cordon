@@ -2720,3 +2720,24 @@ html.a11y-reduce-motion .h-cue.urgent {
 .h-pick.low {
   top: calc(58% + 44px);
 }
+
+/* source and author links (title and pause screens) */
+.m-source {
+  margin-top: 10px !important;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font: 500 11px/1.6 var(--ran-font-family);
+  letter-spacing: 0.04em;
+  color: rgba(237, 237, 239, 0.34);
+}
+.m-source a {
+  color: rgba(237, 237, 239, 0.62);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(237, 237, 239, 0.18);
+}
+.m-source a:hover,
+.m-source a:focus-visible {
+  color: var(--bone);
+  border-bottom-color: currentColor;
+}

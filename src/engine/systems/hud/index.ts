@@ -1327,6 +1327,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           <r-button class="btn m-nav-item m-only-narrow" data-index="04" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
         </nav>
         <p class="m-note" data-i18n="ui.note">${translate('ui.note')}</p>
+        <p class="m-source"><a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">GitHub · chaxus/cordon</a><span aria-hidden="true">/</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
       </div>
       <aside class="m-legend" data-i18n-aria="ui.legendAria" aria-label="${translate('ui.legendAria')}">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="ui.move">${translate('ui.move')}</span></span><span><kbd>Mouse</kbd> <span data-i18n="ui.look">${translate('ui.look')}</span></span><span><kbd>LMB</kbd> <span data-i18n="ui.fire">${translate('ui.fire')}</span></span><span><kbd>RMB</kbd> <span data-i18n="ui.aim">${translate('ui.aim')}</span></span><span><kbd>R</kbd> <span data-i18n="ui.reload">${translate('ui.reload')}</span></span></div>
@@ -1346,6 +1347,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
       <r-button class="btn" data-act="restart" data-i18n="ui.restart">${translate('ui.restart')}</r-button>
     </div>
+    <p class="m-source"><a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">GitHub · chaxus/cordon</a><span aria-hidden="true">/</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
   </section>
 
   <section class="m-screen m-card m-dead" data-s="dead" data-i18n-aria="ui.dead" aria-label="${translate('ui.dead')}">
