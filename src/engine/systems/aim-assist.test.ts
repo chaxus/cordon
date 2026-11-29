@@ -15,7 +15,7 @@ describe('assistLook', () => {
   it('slows look input on a centred target, most at the centre', () => {
     const centred = assistLook(view, { ...still, dx: 0.01 }, [{ x: 0, y: 0, z: -20 }], always);
     const offset = assistLook(view, { ...still, dx: 0.01 }, [{ x: 1, y: 0, z: -20 }], always);
-    expect(centred.dx).toBeCloseTo(0.0065, 5);
+    expect(centred.dx).toBeCloseTo(0.005, 5);
     expect(offset.dx).toBeGreaterThan(centred.dx);
     expect(offset.dx).toBeLessThan(0.01);
   });
@@ -26,7 +26,7 @@ describe('assistLook', () => {
     const moving = assistLook(view, { ...still, moving: true }, target, always);
     // Target is to the +x side: yaw toward it is negative (forward = (−sin yaw, ·, −cos yaw))
     expect(moving.yaw).toBeLessThan(0);
-    expect(Math.abs(moving.yaw)).toBeLessThan(0.055 / 60 + 1e-9);
+    expect(Math.abs(moving.yaw)).toBeLessThan(0.12 / 60 + 1e-9);
   });
 
   it('does nothing during a flick or without line of sight', () => {
@@ -37,10 +37,10 @@ describe('assistLook', () => {
 
   it('treats flicks by speed, the same at any frame rate', () => {
     const target = [{ x: 0, y: 0, z: -20 }];
-    // 2.4 rad/s: a flick at 60 Hz (0.04/frame) and at 144 Hz (≈0.0167/frame)
-    expect(assistLook(view, { ...still, dx: 0.04, dt: 1 / 60 }, target, always).dx).toBe(0.04);
-    expect(assistLook(view, { ...still, dx: 2.4 / 144, dt: 1 / 144 }, target, always).dx).toBe(
-      2.4 / 144,
+    // 3 rad/s: a flick at 60 Hz (0.05/frame) and at 144 Hz (≈0.0208/frame)
+    expect(assistLook(view, { ...still, dx: 0.05, dt: 1 / 60 }, target, always).dx).toBe(0.05);
+    expect(assistLook(view, { ...still, dx: 3 / 144, dt: 1 / 144 }, target, always).dx).toBe(
+      3 / 144,
     );
   });
 
@@ -51,8 +51,8 @@ describe('assistLook', () => {
   });
 
   it('widens the cone while aiming down sights', () => {
-    // ≈4.6° off: outside the hip cone (≈4°), inside the ADS cone (≈5.4°)
-    const target = [{ x: 1.6, y: 0, z: -20 }];
+    // ≈6° off: outside the hip cone (≈5.2°), inside the ADS cone (≈7°)
+    const target = [{ x: 2.1, y: 0, z: -20 }];
     expect(assistLook(view, { ...still, dx: 0.01 }, target, always).dx).toBe(0.01);
     expect(assistLook(view, { ...still, dx: 0.01, ads: 1 }, target, always).dx).toBeLessThan(0.01);
   });

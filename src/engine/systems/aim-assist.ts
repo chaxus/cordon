@@ -3,16 +3,17 @@
  * it while the player is already turning or moving. View only — shots are never bent. The same for every input device.
  */
 
-/** Cone half-angle around the crosshair where the assist acts (rad, ≈4°); ×1.35 while aiming down sights. */
-const CONE = 0.07;
+/** Cone half-angle around the crosshair where the assist acts (rad, ≈5°); ×1.35 while aiming down sights. */
+const CONE = 0.09;
 const ADS_CONE_SCALE = 1.35;
 /** Strongest slowdown at the target's centre: look input × (1 − FRICTION). Fades to 0 at the cone edge. */
-const FRICTION = 0.35;
-/** Strongest pull toward the target's centre (rad/s, ≈3°/s), only while the player turns or moves. */
-const PULL_RATE = 0.055;
+const FRICTION = 0.5;
+/** Strongest pull toward the target's centre (rad/s, ≈7°/s), only while the player turns or moves. The first tuning
+ * (0.055, with 35 % friction in a 4° cone) was not noticeable with a mouse in playtest. */
+const PULL_RATE = 0.12;
 /** Look speed above this (rad/s) is a deliberate flick: no assist at all, so it never feels sticky. As a rate, not per
- * frame, so it means the same at 30 and 144 Hz (≈860 px/s of mouse at sensitivity 1). */
-const FLICK_RATE = 1.8;
+ * frame, so it means the same at 30 and 144 Hz (≈1200 px/s of mouse at sensitivity 1). */
+const FLICK_RATE = 2.5;
 /** Look speed below this (rad/s) is jitter, not turning: it does not start the pull. */
 const TURNING_RATE = 0.02;
 /** Targets farther than this are ignored (m). */
@@ -105,8 +106,10 @@ export const assistLook = (
   // 1 at the centre, 0 at the cone edge, smooth both ways
   const t = 1 - bestAngle / cone;
   const w = t * t * (3 - 2 * t);
-  out.dx *= 1 - FRICTION * w;
-  out.dy *= 1 - FRICTION * w;
+  // Friction fades out over the top 40 % below the flick cut-off, so speeding up never jumps from ×0.5 to ×1
+  const f = Math.min(1, Math.max(0, (FLICK_RATE - lookRate) / (FLICK_RATE * 0.4)));
+  out.dx *= 1 - FRICTION * w * f;
+  out.dy *= 1 - FRICTION * w * f;
   if (input.moving || lookRate > TURNING_RATE) {
     const step = Math.min(bestAngle, (PULL_RATE / zoom) * w * input.dt);
     if (bestAngle > 1e-6) {

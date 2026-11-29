@@ -96,6 +96,11 @@ interface HudHost {
     emit(event: string, payload?: unknown): void;
   };
   time: { frame: number };
+  /** systems/pickups.ts: where the pickups are and which one the player can take now. */
+  pickups?: {
+    items: readonly { kind: string; x: number; y: number; z: number; taken: boolean }[];
+    focus: { item: { kind: string } | null; needed: boolean };
+  };
   input: {
     setPrompt?: (on: boolean) => void;
     touch?: boolean;
@@ -238,6 +243,23 @@ function createHud(raw: GameContext) {
     promptRing = promptEl.querySelector('.fg'),
     promptKeyLabel = promptEl.querySelector('.h-key'),
     promptLabel = promptEl.querySelector('.h-plabel'),
+    // Hold-zone meter under the crosshair: charge while inside, the way back while outside (game.ts updateHold)
+    zoneEl = hudMakeEl(
+      'div',
+      'h-zone',
+      '<span class="h-zlabel"></span><span class="h-zbar"><i></i></span><span class="h-zpct"></span>',
+    ),
+    zoneLabel = zoneEl.querySelector('.h-zlabel'),
+    zoneFill = zoneEl.querySelector<HTMLElement>('.h-zbar i'),
+    zonePct = zoneEl.querySelector('.h-zpct'),
+    // Pickup prompt (tap the use key) where the hold prompt sits; the two never show together
+    pickEl = hudMakeEl(
+      'div',
+      'h-pick',
+      '<span class="h-pkey"></span><span class="h-plabel"></span>',
+    ),
+    pickKey = pickEl.querySelector('.h-pkey'),
+    pickLabel = pickEl.querySelector('.h-plabel'),
     feedEl = hudMakeEl('div', 'h-feed'),
     messageEl = hudMakeEl('div', 'h-msg'),
     // Scope: black surround with a round eyepiece, duplex reticle with mil dots (SVG scales with the viewport)
@@ -289,6 +311,8 @@ function createHud(raw: GameContext) {
     crosshair,
     hitMarker,
     promptEl,
+    pickEl,
+    zoneEl,
     feedEl,
     messageEl,
     healthPanel,
@@ -329,6 +353,8 @@ function createHud(raw: GameContext) {
     promptText: string | null;
     promptT: number;
     promptKey: string | null;
+    zone: string;
+    pick: string;
     marksOn: boolean | null;
     done: number;
     total: number;
@@ -353,6 +379,8 @@ function createHud(raw: GameContext) {
     promptText: null,
     promptT: -1,
     promptKey: null,
+    zone: '',
+    pick: '',
     marksOn: null,
     done: -1,
     total: -1,
@@ -371,6 +399,79 @@ function createHud(raw: GameContext) {
   const feedLines: FeedLine[] = [];
   let markers: HudMarker[] = [];
   const projected = new Vector3();
+  /** The use key as the player's device shows it (touch button, gamepad Y, keyboard E). */
+  const useKeyLabel = (): string => {
+    if (ctx.input.touch) {
+      return translate('ui.touchUse');
+    }
+    if (ctx.input.gamepad && !ctx.input.locked) {
+      return 'Y';
+    }
+    return 'E';
+  };
+  /** One marker per pickup over the item, shown near and on screen only (updatePickupMarks). */
+  const pickMarks: { el: HTMLElement; last: string }[] = [];
+  const PICK_MARK_RANGE = 12;
+  const updatePickupMarks = (camera: NonNullable<typeof ctx.camera>): void => {
+    const items = ctx.pickups?.items ?? [];
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i]!;
+      let mark = pickMarks[i];
+      if (!mark) {
+        const el = hudMakeEl('div', `h-pm ${item.kind === 'med' ? 'med' : 'ammo'}`, '<i></i>');
+        worldMarks.appendChild(el);
+        mark = pickMarks[i] = { el, last: '' };
+      }
+      const dist = Math.hypot(item.x - ctx.player.pos.x, item.z - ctx.player.pos.z);
+      let key = 'off';
+      // The one the prompt is about gets the prompt instead (they would overlap)
+      if (!item.taken && dist < PICK_MARK_RANGE && item !== ctx.pickups?.focus.item) {
+        projected.set(item.x, item.y + 0.55, item.z).project(camera);
+        if (projected.z < 1 && Math.abs(projected.x) < 0.95 && Math.abs(projected.y) < 0.95) {
+          const x = Math.round((projected.x * 0.5 + 0.5) * viewWidth),
+            y = Math.round((-projected.y * 0.5 + 0.5) * viewHeight),
+            // Full strength within 4 m, gone at the range edge
+            fade =
+              Math.round(Math.min(1, (PICK_MARK_RANGE - dist) / (PICK_MARK_RANGE - 4)) * 20) / 20;
+          key = `${x},${y},${fade}`;
+          if (key !== mark.last) {
+            mark.el.style.transform = `translate3d(${x}px,${y}px,0)`;
+            mark.el.style.opacity = String(fade);
+          }
+        }
+      }
+      if (key !== mark.last) {
+        mark.el.classList.toggle('on', key !== 'off');
+        mark.last = key;
+      }
+    }
+    // Prompt for the pickup in reach: take it, or why not
+    const focus = ctx.pickups?.focus;
+    const kind = focus?.item?.kind === 'med' ? 'med' : 'ammo';
+    const pickKeyText =
+      !focus?.item || lastDrawn.promptOn ? '' : `${kind}|${focus.needed}|${useKeyLabel()}`;
+    if (pickKeyText !== lastDrawn.pick) {
+      lastDrawn.pick = pickKeyText;
+      pickEl.classList.toggle('on', pickKeyText !== '');
+      // The touch use button lights only when tapping it would do something
+      ctx.input.setPrompt?.(Boolean(focus?.needed && pickKeyText) || Boolean(lastDrawn.promptOn));
+      if (pickKeyText && focus) {
+        const label = useKeyLabel();
+        pickEl.classList.toggle('full', !focus.needed);
+        readDefined(pickKey).textContent = label;
+        readDefined(pickKey).classList.toggle('wide', label.length > 1);
+        readDefined(pickLabel).textContent = translate(
+          focus.needed
+            ? kind === 'med'
+              ? 'ui.pickUp.med'
+              : 'ui.pickUp.ammo'
+            : kind === 'med'
+              ? 'ui.pickFull.med'
+              : 'ui.pickFull.ammo',
+        );
+      }
+    }
+  };
   let lastKillLine: FeedLine | null = null,
     lastKillFrame = -1;
   const onResize = function onResize(): void {
@@ -553,22 +654,12 @@ function createHud(raw: GameContext) {
       if (isOn !== lastDrawn.promptOn) {
         lastDrawn.promptOn = isOn;
         promptEl.classList.toggle('on', isOn);
-        if (ctx.input.setPrompt) {
-          ctx.input.setPrompt(isOn);
-        }
+        ctx.input.setPrompt?.(isOn || Boolean(lastDrawn.pick && ctx.pickups?.focus.needed));
       }
       if (!isOn) {
         return;
       }
-      const keyLabel = ((): string => {
-        if (ctx.input.touch) {
-          return translate('ui.touchUse');
-        }
-        if (ctx.input.gamepad && !ctx.input.locked) {
-          return 'Y';
-        }
-        return 'E';
-      })();
+      const keyLabel = useKeyLabel();
       if (keyLabel !== lastDrawn.promptKey) {
         lastDrawn.promptKey = keyLabel;
         readDefined(promptKeyLabel).textContent = keyLabel;
@@ -588,6 +679,29 @@ function createHud(raw: GameContext) {
         );
         promptEl.classList.toggle('busy', progressStep > 0);
       }
+    },
+    /**
+     * Hold-zone meter: `label` with the charge (0..1); `outside` is the label to show while the player is out of the
+     * zone (the charge then drains), null while inside. Null label hides it.
+     */
+    /** True while the hold-to-interact prompt is up (pickups leave the use key to it). */
+    interactPrompt(): boolean {
+      return Boolean(lastDrawn.promptOn);
+    },
+    setZone(label: string | null, share: number = 0, outside: string | null = null): void {
+      const pct = Math.floor(Math.min(1, Math.max(0, share)) * 100);
+      const key = label === null ? '' : `${label}|${outside ?? ''}|${pct}`;
+      if (key === lastDrawn.zone) return;
+      lastDrawn.zone = key;
+      zoneEl.classList.toggle('on', label !== null);
+      // The pickup prompt steps below the meter while it shows (they share the space under the crosshair)
+      pickEl.classList.toggle('low', label !== null);
+      if (label === null) return;
+      // Alarm colour only while charge is being lost; before any progress the way there is plain directions
+      zoneEl.classList.toggle('out', outside !== null && pct > 0);
+      readDefined(zoneLabel).textContent = outside ?? label;
+      readDefined(zoneFill).style.width = `${pct}%`;
+      readDefined(zonePct).textContent = `${pct.toLocaleString(getLocale())}%`;
     },
     /** If Idle says "radio" only when it's empty (challenging without interruption or crowding in on the mission line), then he says "no". */
     radio(
@@ -782,6 +896,9 @@ function createHud(raw: GameContext) {
           marker.wEl.classList.toggle('dim', nearCenter);
         }
       }
+    }
+    if (ctx.pickups) {
+      updatePickupMarks(camera);
     }
     const crossOn = ads <= 0.6 && player.alive && weapon.state !== 'reloading_hidden';
     if (crossOn !== lastDrawn.crossOn) {
@@ -1773,6 +1890,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           } else if (act === 'aim-assist') {
             menuSettings.aimAssist = !menuSettings.aimAssist;
             syncSettingsFromDom('aimAssist');
+            applyQualityLabel();
             hudSaveSettings(menuSettings);
           } else if (act === 'mutations') {
             // Effective at the next deployment and this is the same.

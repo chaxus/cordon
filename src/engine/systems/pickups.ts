@@ -1,5 +1,6 @@
 /**
- * Pick COUNCILS: Ammunition boxesCATE and medical kits, set from the bunkers at the start of the operation and walk to pick them up automatically.
+ * Pickups: ammunition boxes and medical kits, set from the cover points at the start of the operation; the player takes
+ * one with the use key while looking at it (systems/hud shows a marker over each and the prompt).
  * (b) Collections are useful: at least one quarter of a Other Pickup (ammunition 15, blood 12.5) is missing; ammunition is replaced until the start of the operation. Stay where you are.
  * Each re-joining acted (game.resetRun) with the re-picking of the position and the return SIZO.
  */
@@ -18,9 +19,11 @@ const DEFAULT_RULES = { ammo: 4, med: 3 } as const;
 const SPACING_M = 10,
   AVOID_START_M = 12,
   AVOID_EXTRACT_M = 8;
-/** How nomenclature can be picked up (horizontal distance, upper-down distance), rice. */
-const REACH_M = 1.3,
-  REACH_Y_M = 1.6;
+/** How close a pickup can be taken from (horizontal, vertical), metres, and how far off the view it may be (cos of the
+ * angle between the look direction and the pickup, horizontal; ≈35°). Taken with the use key, not by walking over. */
+const REACH_M = 2,
+  REACH_Y_M = 1.6,
+  FACING_COS = 0.82;
 /** Reserve ammo (two magazines) from one ammunition container, blood from a medical bag. */
 export const PICKUP_AMMO = 60,
   PICKUP_HEAL = 50;
@@ -38,7 +41,17 @@ type PickupHost = {
     extraction?: { pos: Vec };
     def?: { pickups?: { ammo: number; med: number } };
   };
-  player?: { alive: boolean; pos: Vec; health: number; maxHealth: number; heal(n: number): void };
+  player?: {
+    alive: boolean;
+    pos: Vec;
+    yaw: number;
+    health: number;
+    maxHealth: number;
+    heal(n: number): void;
+  };
+  input?: { pressed(action: string): boolean };
+  /** True while the game's hold-to-interact prompt (relay, keycard, …) is up: the use key belongs to it then. */
+  hud?: { interactPrompt?: () => boolean };
   weapon?: { reserve?: number; maxReserve?: number; addAmmo?: (n: number) => void };
   mutations?: { ids: readonly string[] };
 };
@@ -102,8 +115,10 @@ export const createPickups = function createPickups(raw: GameContext) {
   };
   place();
 
-  /** You can pick it up, you can give it back as much as you want; you can't return 0. Twice when it comes to "scarces." */
-  const give = (kind: PickupKind): number => {
+  /**
+   * What a pickup gives the player now (0: not needed). Applies it only when `apply`. Twice under "scarce".
+   */
+  const give = (kind: PickupKind, apply = true): number => {
     const boost = ctx.mutations?.ids.includes('scarce') ? 2 : 1;
     if (kind === 'ammo') {
       const weapon = ctx.weapon,
@@ -114,6 +129,7 @@ export const createPickups = function createPickups(raw: GameContext) {
           Math.round((PICKUP_AMMO / Math.max(1, handfeel.weapon.reserve)) * cap),
         );
       if (!weapon?.addAmmo || cap - have < scaledPickup * MIN_NEED) return 0;
+      if (!apply) return Math.min(scaledPickup * boost, cap - have);
       const needRatio = (cap - have) / Math.max(1, cap);
       const amount = Math.min(
         PICKUP_AMMO * boost,
@@ -125,35 +141,57 @@ export const createPickups = function createPickups(raw: GameContext) {
     const player = ctx.player;
     if (!player || player.maxHealth - player.health < PICKUP_HEAL * MIN_NEED) return 0;
     const amount = Math.min(PICKUP_HEAL * boost, player.maxHealth - player.health);
+    if (!apply) return Math.round(amount);
     player.heal(amount);
     return Math.round(amount);
   };
 
+  /** The pickup the player can take now (in reach, roughly in view), and whether they need it; read by the HUD. */
+  const focus: { item: Item | null; needed: boolean } = { item: null, needed: false };
+
   return {
     items,
+    focus,
     update(): void {
       const player = ctx.player;
+      focus.item = null;
       if (!player?.alive) return;
+      // Look direction on the ground (player.ts: forward = (−sin yaw, ·, −cos yaw))
+      const fx = -Math.sin(player.yaw),
+        fz = -Math.cos(player.yaw);
+      let best = -Infinity;
       for (const item of items) {
         if (item.taken) continue;
-        if (
-          Math.hypot(player.pos.x - item.x, player.pos.z - item.z) > REACH_M ||
-          Math.abs(player.pos.y - item.y) > REACH_Y_M
-        ) {
-          continue;
+        const dx = item.x - player.pos.x,
+          dz = item.z - player.pos.z,
+          dist = Math.hypot(dx, dz);
+        if (dist > REACH_M || Math.abs(player.pos.y - item.y) > REACH_Y_M) continue;
+        // Standing on it counts as looking at it; otherwise it has to be roughly ahead
+        const facing = dist < 0.6 ? 1 : (dx * fx + dz * fz) / dist;
+        if (facing < FACING_COS) continue;
+        const score = facing - dist * 0.1;
+        if (score > best) {
+          best = score;
+          focus.item = item;
         }
-        const amount = give(item.kind);
-        if (amount <= 0) continue;
-        item.taken = true;
-        if (item.mesh) item.mesh.visible = false;
-        ctx.events.emit(GameEvents.Pickup, {
-          kind: item.kind,
-          amount,
-          pos: { x: item.x, y: item.y, z: item.z },
-        });
       }
+      const item = focus.item;
+      if (!item) return;
+      focus.needed = give(item.kind, false) > 0;
+      if (!focus.needed || ctx.hud?.interactPrompt?.() || !ctx.input?.pressed('interact')) return;
+      const amount = give(item.kind);
+      if (amount <= 0) return;
+      item.taken = true;
+      if (item.mesh) item.mesh.visible = false;
+      focus.item = null;
+      ctx.events.emit(GameEvents.Pickup, {
+        kind: item.kind,
+        amount,
+        pos: { x: item.x, y: item.y, z: item.z },
+      });
     },
     reset(): void {
+      focus.item = null;
       place();
     },
   };

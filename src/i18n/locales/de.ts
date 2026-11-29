@@ -224,6 +224,10 @@ const catalog: Record<MessageKey, string> = {
   'ui.pausedKicker': 'Einsatz unterbrochen',
   'ui.pickup.ammo': '+{amount} Patronen',
   'ui.pickup.med': '+{amount} Gesundheit',
+  'ui.pickUp.ammo': 'Munition aufnehmen',
+  'ui.pickUp.med': 'Medikit aufnehmen',
+  'ui.pickFull.ammo': 'Munition voll',
+  'ui.pickFull.med': 'Gesundheit voll',
   'ui.premise':
     'Innerhalb der Absperrung folgen die Maschinen noch dem letzten Befehl, den sie erhalten haben. Finde einen Weg hindurch.',
   'ui.pressureCalm': 'Ruhig',
