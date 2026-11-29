@@ -19,7 +19,15 @@ import {
   Vector2,
   Vector3,
 } from '../../three/binds';
-import { merge, paint, type RGB } from './model-kit';
+import {
+  merge,
+  paint,
+  type RGB,
+  EDGE_SOFTEN,
+  EDGE_SEGMENTS,
+  filletOutline,
+  creaseNormals,
+} from './model-kit';
 import type { RifleGeometries } from './rifle-model';
 
 type P2 = readonly [number, number];
@@ -99,18 +107,25 @@ const extrude = (
   bevel: number,
   holes: readonly (readonly P2[])[] = [],
 ) => {
-  const b = Math.min(bevel, depth / 3);
-  const geo = new ExtrudeGeometry(toShape(outline, holes), {
-    depth: Math.max(1e-5, depth - 2 * b),
-    bevelEnabled: b > 0,
-    bevelThickness: b,
-    bevelSize: b,
-    // Without holes the bevel stays inside the outline; with holes it grows outward (holes shrink by b).
-    bevelOffset: holes.length ? 0 : -b,
-    bevelSegments: 1,
-    curveSegments: 6,
-  });
-  return geo.translate(0, 0, b);
+  // Parts with holes keep the authored bevel: a wider one grows them outward and can close thin walls over the holes
+  const b = Math.min(holes.length ? bevel : bevel * EDGE_SOFTEN, depth / 3);
+  const geo = new ExtrudeGeometry(
+    toShape(
+      filletOutline(outline, 2 * b),
+      holes.map((h) => filletOutline(h, 2 * b)),
+    ),
+    {
+      depth: Math.max(1e-5, depth - 2 * b),
+      bevelEnabled: b > 0,
+      bevelThickness: b,
+      bevelSize: b,
+      // Without holes the bevel stays inside the outline; with holes it grows outward (holes shrink by b).
+      bevelOffset: holes.length ? 0 : -b,
+      bevelSegments: EDGE_SEGMENTS,
+      curveSegments: 6,
+    },
+  );
+  return creaseNormals(geo.translate(0, 0, b));
 };
 
 /** Side outline (u forward, y up) extruded along x from x0 to x1. */

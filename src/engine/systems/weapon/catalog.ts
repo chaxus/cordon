@@ -69,6 +69,8 @@ export interface WeaponModelConfig {
   hasRifleMarkings?: boolean;
   /** Magazine polymer tint color [r, g, b] linear. */
   magColor: Vec3Tuple;
+  /** Finish of the furniture ('poly' channel: stock, grip, handguards). Defaults to polymer. */
+  furniture?: 'polymer' | 'wood' | 'cerakote';
   /** Tempo multiplier for the weapon's reload choreography (each class has its own plan; 1.0 = as authored). */
   reloadSpeed: number;
 }
@@ -245,6 +247,7 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       // Stamped steel magazine (AK), and the charging handle rides the bolt carrier on every shot
       magColor: [0.05, 0.05, 0.055],
       handleRides: true,
+      furniture: 'wood',
       reloadSpeed: 1,
     },
   },
@@ -423,6 +426,7 @@ export const WEAPON_CATALOG: readonly WeaponDef[] = [
       magHalf: SNIPER.magHalf,
       magRake: SNIPER.magRake,
       magColor: [0.05, 0.05, 0.052],
+      furniture: 'cerakote',
       reloadSpeed: 0.9,
     },
   },

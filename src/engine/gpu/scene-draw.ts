@@ -26,6 +26,8 @@ import { SCENE_DRAW_SHADER, SCENE_LIGHTING_WGSL, SCENE_SHADOW_SHADER } from './s
 import { customShaderSource, uniformLayout, type CustomSpec } from './custom';
 import type { TextureStore } from './textures';
 
+/** Viewmodel key + rim light strength, relative to the scene's ambient irradiance (draw.wgsl "viewmodel light rig"). */
+const VIEWMODEL_RIG = 1;
 /** materials SL_ACUT (cutout) flag in decal patch param bit 11, same as render/extract.ts. */
 const SL_ACUT_BIT = 8;
 /** Axis-aligned box of one building's interior (world metres). */
@@ -1058,7 +1060,7 @@ export const createSceneDraw = (
     l: LightingSetup,
     shadowOn: boolean,
     lights: RenderList['lights'],
-    env: { intensity: number; interior: boolean; capturing?: boolean },
+    env: { intensity: number; interior: boolean; capturing?: boolean; rig?: number },
   ): void => {
     const d = frameScratch;
     d.fill(0);
@@ -1093,7 +1095,7 @@ export const createSceneDraw = (
       put4(d, at + 4, p.r, p.g, p.b, p.decay);
     }
     d.set(v.view, FRAME_VIEW_FLOAT);
-    put4(d, FRAME_VIEW_FLOAT + 16, v.height, v.proj[5] as number, 0, 0);
+    put4(d, FRAME_VIEW_FLOAT + 16, v.height, v.proj[5] as number, env.rig ?? 0, 0);
     device.queue.writeBuffer(buf, 0, d as unknown as GPUAllowSharedBufferSource);
   };
 
@@ -1615,6 +1617,7 @@ export const createSceneDraw = (
       writeFrame(viewFrame, viewmodel, lighting, false, list.lights, {
         intensity: lighting.viewmodelEnvIntensity,
         interior: lighting.viewmodelInterior,
+        rig: VIEWMODEL_RIG,
       });
       reflections.forEach((reflection, i) => {
         if (reflection && reflFrames[i])

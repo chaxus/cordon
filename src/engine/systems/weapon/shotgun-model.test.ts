@@ -31,7 +31,8 @@ describe('M87 Breacher (870-pattern pump gun) model', () => {
         expect(Number.isFinite(pos!.getX(i) + pos!.getY(i) + pos!.getZ(i))).toBe(true);
       }
     }
-    expect(total).toBeLessThanOrEqual(6500);
+    // Rounded 3-segment bevels and filleted outlines (model-kit EDGE_SEGMENTS) roughly triple the faces; one viewmodel on screen
+    expect(total).toBeLessThanOrEqual(22000);
     for (const key of ['ano', 'gun', 'poly', 'plain', 'bolt', 'handle'] as const) {
       const pos = geos[key].getAttribute('position')!;
       let maxZ = -Infinity,

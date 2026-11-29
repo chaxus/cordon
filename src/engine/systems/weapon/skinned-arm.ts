@@ -35,8 +35,8 @@ const tint = (hex: number): RGB => {
   return [rgb[0]! / FABRIC_BASE[0]!, rgb[1]! / FABRIC_BASE[1]!, rgb[2]! / FABRIC_BASE[2]!];
 };
 
-const TINT_SLEEVE: RGB = tint(0x283a58);
-const TINT_CUFF: RGB = tint(0x1f2a40);
+const TINT_SLEEVE: RGB = tint(0x2a3346);
+const TINT_CUFF: RGB = tint(0x1d2330);
 
 export interface SkinnedArmRig {
   readonly cfg: ArmIkConfig;
