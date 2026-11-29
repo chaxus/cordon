@@ -344,6 +344,7 @@ const en = {
   'ui.nextBrief.railyard':
     'The spur line runs on to the harbour office. Whoever sealed this yard did it from there.',
   'ui.nextBrief.office': 'The office logs point to Pier 9. That is where the cordon is held.',
+  'ui.aimAssist': 'Aim assist',
 } as const;
 
 export default en;

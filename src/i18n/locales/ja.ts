@@ -342,6 +342,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.nextBrief': '次の現場が待っている。',
   'ui.nextBrief.railyard': '支線は港湾事務所へ続く。この操車場を封鎖したのは、そこからだ。',
   'ui.nextBrief.office': '事務所の記録は9号埠頭を指している。封鎖線の中枢はそこにある。',
+  'ui.aimAssist': 'エイムアシスト',
 };
 
 export default catalog;

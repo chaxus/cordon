@@ -344,6 +344,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.nextBrief': 'محل بعدی منتظر است.',
   'ui.nextBrief.railyard': 'خط فرعی تا دفتر بندر ادامه دارد. هر کس این محوطه را بست، از آنجا بست.',
   'ui.nextBrief.office': 'سوابق دفتر به اسکله ۹ اشاره دارد. مرکز قرنطینه آنجاست.',
+  'ui.aimAssist': 'کمک نشانه‌گیری',
 };
 
 export default catalog;

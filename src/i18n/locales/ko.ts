@@ -339,6 +339,7 @@ const catalog: Record<MessageKey, string> = {
   'ui.nextBrief': '다음 현장이 기다린다.',
   'ui.nextBrief.railyard': '지선은 항만 사무소로 이어진다. 이 조차장을 봉쇄한 건 그곳이다.',
   'ui.nextBrief.office': '사무소 기록이 9번 부두를 가리킨다. 봉쇄선의 중심이 거기 있다.',
+  'ui.aimAssist': '조준 보조',
 };
 
 export default catalog;

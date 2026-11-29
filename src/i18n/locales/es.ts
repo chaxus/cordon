@@ -349,6 +349,7 @@ const catalog: Record<MessageKey, string> = {
     'El ramal sigue hasta la oficina del puerto. Quien selló este patio lo hizo desde allí.',
   'ui.nextBrief.office':
     'Los registros de la oficina apuntan al Muelle 9. Allí se sostiene el cordón.',
+  'ui.aimAssist': 'Asistencia de apuntado',
 };
 
 export default catalog;
