@@ -17,7 +17,13 @@ import {
   type ResourceUpdates,
 } from './render-list';
 import { allShaderSources } from './shader-sources';
-import { MAX_REFLECTIONS, createSceneDraw, type LightingSetup, type ViewSetup } from './scene-draw';
+import {
+  MAX_INTERIOR_PROBES,
+  MAX_REFLECTIONS,
+  createSceneDraw,
+  type LightingSetup,
+  type ViewSetup,
+} from './scene-draw';
 import { createPost } from './post';
 import { createTextureStore, type TextureStore } from './textures';
 import { createBaker, type Baker } from './baker';
@@ -425,11 +431,14 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   };
   const shadowNeedsCopy: [boolean, boolean] = [true, true];
   const shadowHadDynamic: [boolean, boolean] = [false, false];
+  /** One prefiltered cube per building interior, packed as a cube array (6 layers per probe), in probeBoxes order. */
   let interiorTexture: GPUTexture | null = null;
+  let probeBoxes: readonly GpuBox[] = [];
   const envViews = (): void => {
     sceneDraw.setEnvironment(
       envTexture ? envTexture.createView({ dimension: 'cube' }) : null,
-      interiorTexture ? interiorTexture.createView({ dimension: 'cube' }) : null,
+      interiorTexture ? interiorTexture.createView({ dimension: 'cube-array' }) : null,
+      probeBoxes,
     );
   };
   const applySky = (): void => {
@@ -625,13 +634,47 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   const PROBE_SIZE = 128;
   const PROBE_NEAR = 0.15;
   const PROBE_FAR = 300;
+  /** Capture every building's probe (up to MAX_INTERIOR_PROBES) and pack them into one cube array. */
   const captureInterior = (list: RenderList | null): void => {
     interiorTexture?.destroy();
     interiorTexture = null;
+    probeBoxes = [];
     // Unbind old probe first: capture bind groups must not reference destroyed textures
     envViews();
-    const box = interiorBox;
-    if (!box || !list) return;
+    const boxes = (interiorBoxes.length ? interiorBoxes : interiorBox ? [interiorBox] : []).slice(
+      0,
+      MAX_INTERIOR_PROBES,
+    );
+    if (!boxes.length || !list) return;
+    const cubes = boxes.map((box) => captureProbe(box, list));
+    const first = cubes[0]!;
+    const packed = device.createTexture({
+      label: 'interior-probes',
+      size: [first.width, first.height, 6 * cubes.length],
+      format: first.format,
+      mipLevelCount: first.mipLevelCount,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    const enc = device.createCommandEncoder();
+    cubes.forEach((cube, i) => {
+      for (let level = 0; level < cube.mipLevelCount; level += 1) {
+        const size = Math.max(1, cube.width >> level);
+        enc.copyTextureToTexture(
+          { texture: cube, mipLevel: level, origin: { x: 0, y: 0, z: 0 } },
+          { texture: packed, mipLevel: level, origin: { x: 0, y: 0, z: 6 * i } },
+          { width: size, height: size, depthOrArrayLayers: 6 },
+        );
+      }
+    });
+    device.queue.submit([enc.finish()]);
+    void device.queue.onSubmittedWorkDone().then(() => {
+      for (const cube of cubes) cube.destroy();
+    });
+    interiorTexture = packed;
+    probeBoxes = boxes;
+    envViews();
+  };
+  const captureProbe = (box: GpuBox, list: RenderList): GPUTexture => {
     // Legacy: box center, height above floor min(2.4, height × 0.4)
     const eye: [number, number, number] = [
       (box.min[0] + box.max[0]) / 2,
@@ -748,12 +791,12 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     } finally {
       sceneDraw.setMirrored(false);
     }
-    interiorTexture = sky.prefilter(raw);
+    const prefiltered = sky.prefilter(raw);
     void device.queue.onSubmittedWorkDone().then(() => {
       raw.destroy();
       depth.destroy();
     });
-    envViews();
+    return prefiltered;
   };
   let lastSetup: LightingSetup | null = null;
   type WorldTarget = {

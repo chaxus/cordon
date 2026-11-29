@@ -16,6 +16,8 @@ struct Frame {
   points: array<PointLight, 16>,
   view: mat4x4f,      // view matrix (custom material billboards need camera right/up)
   screen: vec4f,      // x target pixel height, y projection [5] (world size per pixel at dist 1 = 2 / (y · x))
+  probeMin: array<vec4f, 4>, // interior probe boxes (xyz min), one per building, count in envAux.y
+  probeMax: array<vec4f, 4>,
 };
 // 256 bytes (dynamic offset stride)
 struct Obj {

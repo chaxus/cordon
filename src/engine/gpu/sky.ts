@@ -201,7 +201,11 @@ export const createSky = (
       format: ENV_FORMAT,
       mipLevelCount: levels,
       dimension: '2d',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      // COPY_SRC: interior probes are packed into one cube array (renderer.ts captureInterior)
+      usage:
+        GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.TEXTURE_BINDING |
+        GPUTextureUsage.COPY_SRC,
     });
   const faceView = (t: GPUTexture, face: number, level: number): GPUTextureView =>
     t.createView({
