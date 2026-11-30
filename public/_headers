@@ -7,9 +7,9 @@
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
-# Site-wide security headers: same-origin resources plus Cloudflare Web Analytics beacon, no iframe embedding, HTTPS only; inline styles come from shell-injected stylesheets (removing 'unsafe-inline' blocks them).
+# Site-wide security headers: same-origin resources plus Cloudflare Web Analytics and GA4, no iframe embedding, HTTPS only; inline styles come from shell-injected stylesheets (removing 'unsafe-inline' blocks them).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; worker-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=31536000
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

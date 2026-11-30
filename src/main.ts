@@ -1,4 +1,5 @@
 import { BootShell } from './shell/boot-shell';
+import { initAnalytics } from './analytics';
 import { onLocaleChange, translate } from './i18n';
 import { Div, View, createRoot } from '@alixex/ranview';
 
@@ -70,6 +71,8 @@ const enginePromise: Promise<unknown> = import('./engine').catch((error: unknown
   chrome.showBootError(error);
   return undefined;
 });
+
+initAnalytics();
 
 // Repeat visits hit the SW cache (scripts/sw-template.js); skip registration in dev so edits are not cached
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
