@@ -43,7 +43,8 @@ Registry: `src/i18n/locale.ts`. Catalogs: `src/i18n/locales/<code>.ts` (English 
 - Do not trade visual quality for frame rate; quality is controlled only by quality tiers and automatic downshift.
 - No WebGL fallback; do not add three back as a runtime dependency.
 - Performance changes need before/after benchmarks: same conditions, alternate with baseline, take median (see `docs/performance-roadmap.md`).
-- When a piece of work is done, add an entry under `changelogs/` (format in `changelogs/README.md`); if behavior changes, update the matching docs.
+- **Changelogs required (exhaustive / 事无巨细):** every meaningful change needs a detailed `changelogs/` entry (format in `changelogs/README.md`: background, options table with Chosen/Rejected/Deferred, file-level approach, every pitfall, verification commands/outcomes, leftovers) plus an index row. One-line summaries are not done. If behavior changes, update the matching docs.
+- **Never put privacy or security material in changelogs:** no API tokens, OAuth client secrets/private keys, passwords, personal emails, account/user IDs, raw cookies, or private console fields. OK: public URLs, cookie **names**, config paths, secret *slot* names (`wrangler secret put NAME`). Never paste secret values.
 
 ## Commands
 
