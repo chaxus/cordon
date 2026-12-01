@@ -277,7 +277,7 @@ describe('input polarity / viewmodel guards', () => {
   });
 
   it('language is switched only from Settings (no floating corner switch)', () => {
-    const hud = read('./systems/hud/index.ts');
+    const hud = read('./systems/hud/menus.ts');
     expect(hud).toMatch(/row-lang/);
     expect(hud).toMatch(/r-select[^>]*data-act="locale"/);
     expect(hud).toMatch(/r-option/);
