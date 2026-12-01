@@ -2,8 +2,8 @@
 fn surf(uv: vec2f) {
 var big = fbm(uv, vec2f(2.0), 5, 1.0); var mid = fbm(uv, vec2f(12.0), 5, 2.0); var fine = fbm(uv, vec2f(180.0), 3, 3.0);
 var form = fbm(uv, vec2f(2.0, 7.0), 5, 4.0);
-var po = vor(uv * 70.0, vec2f(70.0), 5.0); var pore = step(po.z, 0.35) * smoothstep(0.16 * po.w + 0.03, 0.02, po.x);
-var po2 = vor(uv * 260.0, vec2f(260.0), 6.0); var pore2 = step(po2.z, 0.5) * smoothstep(0.3 * po2.w, 0.05, po2.x);
+var po = vor(uv * 70.0, vec2f(70.0), 5.0); var pore = step(po.z, 0.35) * (1.0 - smoothstep(0.02, 0.16 * po.w + 0.03, po.x));
+var po2 = vor(uv * 260.0, vec2f(260.0), 6.0); var pore2 = step(po2.z, 0.5) * (1.0 - smoothstep(0.05, max(0.051, 0.3 * po2.w), po2.x));
 var wu = uv + (vec2f(fbm(uv, vec2f(6.0), 3, 7.0), fbm(uv, vec2f(6.0), 3, 8.0)) - 0.5) * 0.12 + (vec2f(fbm(uv, vec2f(48.0), 3, 17.0), fbm(uv, vec2f(48.0), 3, 18.0)) - 0.5) * 0.022;
 var cr = vor(wu * 3.0, vec2f(3.0), 9.0);
 var crack = (1.0 - smoothstep(0.0012, 0.0045, cr.y - cr.x)) * smoothstep(0.45, 0.6, fbm(uv, vec2f(3.0), 2, 10.0));

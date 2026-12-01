@@ -5,7 +5,7 @@ var n = fbm(wu, vec2f(6.0), 7, 3.0);
 var fl = fbm(wu, vec2f(11.0), 6, 4.0);
 var tf = fract(fl * 4.0); var layer = floor(fl * 4.0) / 4.0 + smoothstep(0.0, 0.45, tf) * 0.25;
 var flakeEdge = (1.0 - smoothstep(0.0, 0.1, tf)) * smoothstep(0.4, 0.6, fbm(uv, vec2f(9.0), 3, 14.0));
-var pv = vor(uv * 70.0, vec2f(70.0), 5.0); var pit = step(pv.z, 0.5) * smoothstep(0.35 * pv.w + 0.05, 0.03, pv.x);
+var pv = vor(uv * 70.0, vec2f(70.0), 5.0); var pit = step(pv.z, 0.5) * (1.0 - smoothstep(0.03, 0.35 * pv.w + 0.05, pv.x));
 var pv2 = vor(uv * 190.0, vec2f(190.0), 15.0); var speck = (1.0 - smoothstep(0.1, 0.35, pv2.x)) * step(pv2.z, 0.4);
 var grain = fbm(uv, vec2f(220.0), 3, 6.0);
 var scaleI = smoothstep(0.75, 0.8, fbm(wu, vec2f(4.0), 5, 7.0) + (grain - 0.5) * 0.1);

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { waitUntilBooted, webGpuLaunchOptions } from './webgpu';
+import { waitUntilBooted } from './webgpu';
 
 // Second visit uses cache: assets from the Service Worker, procedural results from the bake cache.
 // See docs/design-notes.md (engineering notes).
-test.use({ launchOptions: webGpuLaunchOptions });
+// WebGPU launchOptions are configured globally in playwright.config.ts.
 
 test('a second visit loads from the service worker and the bake cache', async ({ page }) => {
   const bakeLines: string[] = [];
