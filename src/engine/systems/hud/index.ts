@@ -1342,7 +1342,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     <div class="m-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <header class="m-topbar">
       <div class="m-eyebrow"><span class="m-live-dot" aria-hidden="true"></span><span class="m-tag" data-i18n="${levelKey('ui.levelTag')}">${translate(levelKey('ui.levelTag'))}</span><span class="m-eyebrow-code" data-i18n="ui.tag">${translate('ui.tag')}</span><span class="m-sep" aria-hidden="true">/</span><span class="m-dim" data-i18n="${levelKey('ui.dim')}">${translate(levelKey('ui.dim'))}</span>${dailyParam ? `<span class="m-tag m-daily"><span data-i18n="ui.daily">${translate('ui.daily')}</span> ${dailyParam}</span>` : ''}</div>
-      <div class="m-telemetry" aria-hidden="true"><span>WEBGPU</span><span class="m-sep">/</span><span>LIVE FEED</span></div>
+      <div class="m-telemetry"><a class="m-gh" href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">github.com/chaxus/cordon</a></div>
     </header>
     <div class="m-title-body">
       <div class="m-title-main">
@@ -1357,7 +1357,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           <r-button class="btn m-nav-item m-only-narrow" data-index="04" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
         </nav>
         <p class="m-note" data-i18n="ui.note">${translate('ui.note')}</p>
-        <p class="m-source"><a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">GitHub · chaxus/cordon</a><span aria-hidden="true">/</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
+        <p class="m-source"><a class="m-gh" href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">github.com/chaxus/cordon</a><span aria-hidden="true">·</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
       </div>
       <aside class="m-legend" data-i18n-aria="ui.legendAria" aria-label="${translate('ui.legendAria')}">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="ui.move">${translate('ui.move')}</span></span><span><kbd>Mouse</kbd> <span data-i18n="ui.look">${translate('ui.look')}</span></span><span><kbd>LMB</kbd> <span data-i18n="ui.fire">${translate('ui.fire')}</span></span><span><kbd>RMB</kbd> <span data-i18n="ui.aim">${translate('ui.aim')}</span></span><span><kbd>R</kbd> <span data-i18n="ui.reload">${translate('ui.reload')}</span></span></div>
@@ -1377,7 +1377,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
       <r-button class="btn" data-act="restart" data-i18n="ui.restart">${translate('ui.restart')}</r-button>
     </div>
-    <p class="m-source"><a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">GitHub · chaxus/cordon</a><span aria-hidden="true">/</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
+    <p class="m-source"><a class="m-gh" href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">github.com/chaxus/cordon</a><span aria-hidden="true">·</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
   </section>
 
   <section class="m-screen m-card m-dead" data-s="dead" data-i18n-aria="ui.dead" aria-label="${translate('ui.dead')}">

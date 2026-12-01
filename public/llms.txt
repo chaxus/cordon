@@ -27,10 +27,16 @@ Play: https://cordon.chaxus.com/ — needs a browser with WebGPU (recent Chrome,
 
 ## Source
 
-- Repository: https://github.com/chaxus/cordon
+- Repository (primary): https://github.com/chaxus/cordon
 - README: https://github.com/chaxus/cordon#readme
 - Agent orientation (architecture, layering, rules): https://github.com/chaxus/cordon/blob/main/AGENTS.md
 - Engineering notes for every change: https://github.com/chaxus/cordon/tree/main/changelogs
+
+## FAQ
+
+- What is Cordon? A free browser FPS with three harbour missions and procedural weapons/audio; play at https://cordon.chaxus.com/.
+- Where is the source? https://github.com/chaxus/cordon (MIT).
+- What browser? Recent Chrome, Edge, Safari or Firefox with WebGPU.
 
 ## Author
 
