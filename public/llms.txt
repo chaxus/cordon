@@ -4,20 +4,23 @@
 
 Play: https://cordon.chaxus.com/ — needs a browser with WebGPU (recent Chrome, Edge, Safari or Firefox). Works with mouse and keyboard, gamepad, or touch (phones in landscape or portrait). Can be installed as a PWA.
 
+Full reference for agents: https://cordon.chaxus.com/llms-full.txt
+Machine-readable manifest: https://cordon.chaxus.com/meta.json
+
 ## The game
 
-- Three missions in a rainy harbour, played in order: the North Spur railyard (take the gate keycard, hold the gate panel while it charges), the North Basin harbour office (shut down three beacons) and Pier 9 (cut two power feeds, destroy the signal mast's cores, then escape to the boat against the clock). Each ends at an exit that leads to the next.
+- Three missions in a rainy harbour, played in order: the North Spur railyard (`?level=railyard`, take the gate keycard, hold the gate panel while it charges), the North Basin harbour office (`?level=office`, shut down three beacons) and Pier 9 (`?level=berth4`, cut two power feeds, destroy the signal mast's cores, then escape to the boat against the clock). Each ends at an exit that leads to the next.
 - Enemies come in waves: spotters on high ground, lurchers on the ground.
-- Five weapons with fictional names modelled on well-known guns: an AK-pattern rifle, an MP5-pattern SMG, a pump shotgun, a Glock-pattern pistol and an AWM-pattern bolt-action sniper with a scope.
+- Five weapons with fictional names modelled on well-known guns: TR-4 (AK-pattern rifle), VX-9 (MP5-pattern SMG), M87 (pump shotgun), P12 (Glock-pattern pistol) and KR-338 (AWM-pattern bolt-action sniper with a scope).
 - Ammo boxes and medkits are marked in the world and taken with the use key.
-- Eight UI languages: English, 简体中文, 日本語, Español, Português, 한국어, Deutsch, فارسی.
+- Eight UI languages (`?lang=`): English (`en`), 简体中文 (`zh-CN`), 日本語 (`ja`), Español (`es`), Português (`pt`), 한국어 (`ko`), Deutsch (`de`), فارسی (`fa`).
 
 ## Controls
 
 - Keyboard and mouse: WASD move, mouse look, left button fire, right button aim, R reload, E use / take, Space jump, Shift sprint, C crouch, F melee, 1–5 or wheel switch weapons, Esc pause. Keys can be rebound in Settings.
 - Gamepad: standard layout (Y is use, D-pad right / down switch to the next / last weapon).
 - Touch: left thumb moves, right thumb looks, on-screen buttons for fire, aim, reload, jump and use; tap a weapon in the weapon strip to switch.
-- Settings: quality preset (low to ultra), sensitivity, field of view, invert Y, aim assist (off by default), radio voice, accessibility (high contrast, reduced motion).
+- Settings: quality preset (`?q=low|medium|high|ultra`), sensitivity, field of view, invert Y, aim assist (off by default), radio voice, accessibility (high contrast, reduced motion).
 
 ## Technology
 

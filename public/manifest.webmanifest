@@ -1,8 +1,9 @@
 {
   "id": "/",
-  "name": "Cordon — WebGPU first-person shooter",
+  "lang": "en",
+  "name": "Cordon — Free Browser First-Person Shooter",
   "short_name": "Cordon",
-  "description": "A first-person shooter that runs in the browser on a hand-written WebGPU renderer.",
+  "description": "Free browser first-person shooter: three missions in a rainy harbour, five procedural weapons, everything generated in-page with no downloads.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
@@ -20,5 +21,14 @@
       "purpose": "maskable"
     },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "screenshots": [
+    {
+      "src": "/og.jpg",
+      "sizes": "1200x630",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Cordon title screen: a rainy container quay at dusk"
+    }
   ]
 }
