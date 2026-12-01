@@ -1,11 +1,7 @@
 import { readDefined } from '../core/prelude';
 import {
-  fxBusDry,
-  fxBusMusic,
   fxBusWorld,
   fxClamp,
-  fxEventAliases,
-  fxImageCache,
   fxParamV,
   fxMusic,
   fxRenderSound,
@@ -14,270 +10,52 @@ import {
   fxSoundBank,
   fxTime,
 } from './fx-synth';
-import type { EngineModule, GameContext } from '../context';
-
+import type { GameContext } from '../context';
 import { log } from '../core/log';
 import { GameEvents, type GameEventName } from '../core/events';
 import { runVariations } from '../core/run-variations';
 import { resolveLevelDef } from '../world/levels';
-import { createAppVoice } from '../../i18n/voice';
+import { createRadioDsp, type RadioMood, type RadioVoiceMode } from './radio-dsp';
 import {
-  createRadioDsp,
-  normalizeRadioMode,
-  type RadioMood,
-  type RadioVoiceMode,
-} from './radio-dsp';
-
-interface SoundDef {
-  n: number;
-  isIR?: number;
-  loop?: number;
-  bus?: string;
-  max?: number;
-  pri?: number;
-  ref?: number;
-  roll?: number;
-  music?: number;
-  boot?: number;
-}
-
-const soundBank: Record<string, SoundDef> = fxSoundBank;
-const eventAliases: Record<string, string> = fxEventAliases;
-const impactBySurface: Record<string, string> = fxBusDry;
-const stepBySurface: Record<string, string> = fxImageCache;
-const musicBus: ReadonlySet<string> = fxBusMusic;
-
-type RuntimeAudio = BaseAudioContext & {
-  resume: () => Promise<void>;
-  suspend: (when?: number) => Promise<void>;
-};
-
-interface AudioShared {
-  bufs: Map<string, AudioBuffer>;
-}
-
-interface ShotOpts {
-  surface?: string;
-  variant?: number | null;
-  delay?: number;
-  pos?: { x?: number; y?: number; z?: number } | number[] | null;
-  gain?: number;
-  pitch?: number;
-  jitter?: number;
-  ref?: number;
-  roll?: number | null;
-  offset?: number;
-  hrtf?: boolean;
-  fade?: number;
-  bus?: string;
-  _auto?: boolean;
-}
-
-interface AudioPos {
-  x: number;
-  y: number;
-  z: number;
-}
-
-type VoiceBus = 'world' | 'near' | 'dry' | 'music';
-type GainBus = 'world' | 'near' | 'amb' | 'dry' | 'music';
-
-interface Voice {
-  g: GainNode;
-  pan: PannerNode | null;
-  src: AudioBufferSourceNode | null;
-  end: number;
-  start: number;
-  name: string;
-  pri: number;
-}
-
-interface AudioBox {
-  min: AudioPos;
-  max: AudioPos;
-}
-
-type RenderedClip = NonNullable<ReturnType<typeof fxRenderSound>>;
-type SynthStep = NonNullable<ReturnType<typeof fxRenderSoundAsync>>;
-type ReadyFn = (buf: AudioBuffer) => void;
-
-interface SynthJob {
-  name: string;
-  v: number;
-  k: string;
-  steps: SynthStep | null;
-}
-
-type LoopPosIn = { x?: number; y?: number; z?: number } | number[];
-
-interface LoopControl {
-  alive: boolean;
-  setPos: (pos: LoopPosIn) => void;
-  setGain: (gain: number) => void;
-  setPitch: (pitch: number) => void;
-  stop: (fade?: number) => void;
-}
-
-interface LoopVoice {
-  name: string;
-  alive: boolean;
-  audibleTarget: number;
-  audible: number;
-  px: number;
-  py: number;
-  pz: number;
-  gainTarget: number;
-  gain: number;
-  pitchTarget: number;
-  pitch: number;
-  src: AudioBufferSourceNode | null;
-  g: GainNode;
-  pan: PannerNode | null;
-  rate: number;
-  d?: number;
-  setPos: (pos: LoopPosIn) => void;
-  setGain: (gain: number) => void;
-  setPitch: (pitch: number) => void;
-  stop: (fade?: number) => void;
-}
-
-interface MusicLayer {
-  g: GainNode;
-  rand: AudioBufferSourceNode;
-  bufCount: number;
-  c?: number;
-}
-
-interface MusicBed {
-  playing: boolean;
-  layers: Record<string, MusicLayer | undefined>;
-  startTime?: number;
-}
-
-interface AudioEnemy {
-  alive?: boolean;
-  type?: string;
-  pos?: AudioPos;
-}
-
-interface TrackState {
-  loadBuffer: null;
-  type: string;
-  lx: number;
-  ly: number;
-  lz: number;
-  d: number;
-  tune: number;
-  speed: number;
-  h?: LoopControl | null;
-}
-
-interface RelayHum {
-  id: unknown;
-  index: number;
-  pos: AudioPos;
-  h: LoopControl;
-}
-
-interface AudioEvent {
-  suppressed?: unknown;
-  phase?: unknown;
-  kind?: unknown;
-  text?: unknown;
-  fallbackText?: unknown;
-  mood?: unknown;
-  surface?: unknown;
-  pos?: unknown;
-  point?: unknown;
-  enemy?: unknown;
-  weaponId?: unknown;
-  shotPitch?: unknown;
-  shotGain?: unknown;
-  reloadPitch?: unknown;
-  part?: unknown;
-  from?: unknown;
-  dir?: unknown;
-  sprint?: unknown;
-  speed?: unknown;
-  amount?: unknown;
-  type?: unknown;
-  time?: unknown;
-  melee?: unknown;
-  crash?: unknown;
-  size?: unknown;
-  id?: unknown;
-  index?: unknown;
-  intensity?: unknown;
-  state?: unknown;
-}
-
-interface SelfTestOpts {
-  seconds?: number;
-  interior?: boolean;
-}
-
-const asEnemy = function asEnemy(value: unknown): AudioEnemy | null {
-  if (!value || typeof value !== 'object') {
-    return null;
-  }
-  return value;
-};
-
-const asAudioEvent = function asAudioEvent(value: unknown): AudioEvent {
-  if (!value || typeof value !== 'object') {
-    return {};
-  }
-  return value;
-};
-
-const asRecord = function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== 'object') {
-    return null;
-  }
-  return value as Record<string, unknown>;
-};
-
-const readBoxes = function readBoxes(value: unknown): AudioBox[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  const boxes: AudioBox[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') {
-      continue;
-    }
-    const box = item as Record<string, unknown>;
-    const min = readPos(box['min']);
-    const max = readPos(box['max']);
-    if (min && max) {
-      boxes.push({ min, max });
-    }
-  }
-  return boxes;
-};
-
-function readPos(value: unknown): AudioPos | null {
-  if (!value || typeof value !== 'object') {
-    return null;
-  }
-  const pos = value as Record<string, unknown>;
-  const posX = pos['x'];
-  const posY = pos['y'];
-  const posZ = pos['z'];
-  if (typeof posX !== 'number' || typeof posY !== 'number' || typeof posZ !== 'number') {
-    return null;
-  }
-  return { x: posX, y: posY, z: posZ };
-}
-
-const ctxString = function ctxString(
-  mod: EngineModule | undefined,
-  key: string,
-  fallback: string,
-): string {
-  const value = mod?.[key];
-  return typeof value === 'string' ? value : fallback;
-};
+  asAudioEvent,
+  asEnemy,
+  asRecord,
+  ctxString,
+  DEFAULT_SHOT,
+  eventAliases,
+  impactBySurface,
+  musicBus,
+  readBoxes,
+  readPos,
+  soundBank,
+  stepBySurface,
+  WEAPON_SHOTS,
+  type AudioEvent,
+  type AudioShared,
+  type LoopControl,
+  type LoopPosIn,
+  type LoopVoice,
+  type MusicBed,
+  type ReadyFn,
+  type RelayHum,
+  type RenderedClip,
+  type RuntimeAudio,
+  type SelfTestOpts,
+  type ShotOpts,
+  type SoundDef,
+  type SynthJob,
+  type TrackState,
+  type Voice,
+  type VoiceBus,
+  type AudioEnemy,
+} from './audio/types';
+import {
+  createAudioMixer,
+  makePanner as createSpatialPanner,
+  setNodePosition,
+} from './audio/mixer';
+import { createRadioController } from './audio/radio';
+import { renderAudioSelfTest } from './audio/self-test';
 
 const createAudio = async function createAudio(ctx: GameContext) {
   const AudioContextClass =
@@ -411,14 +189,7 @@ const createAudio = async function createAudio(ctx: GameContext) {
   });
 };
 /** Weapon id → its shot sound and tail gain; unknown ids fall back to the rifle. */
-const DEFAULT_SHOT = { sound: 'rifle_shot', tail: 1 } as const;
-const WEAPON_SHOTS: Readonly<Record<string, { sound: string; tail: number }>> = {
-  tr4: { sound: 'ak_shot', tail: 1.1 },
-  vx9: { sound: 'smg_shot', tail: 0.6 },
-  m87: { sound: 'shotgun_shot', tail: 1.35 },
-  p12: { sound: 'pistol_shot', tail: 0.8 },
-  awm: { sound: 'sniper_shot', tail: 1.7 },
-};
+
 function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: AudioShared | null) {
   const seaTerrain = resolveLevelDef(ctx.params).terrain;
   const events = ctx.events,
@@ -568,127 +339,26 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     }
   };
-  const makeGain = (te: number) => {
-      const he = audioCtx.createGain();
-      return ((he.gain.value = te), he);
-    },
-    masterIn = makeGain(1),
-    compressor = audioCtx.createDynamicsCompressor(),
-    preDriveGain = makeGain(0.45),
-    softClipper = audioCtx.createWaveShaper(),
-    masterVolumeGain = makeGain(0.9);
-  compressor.threshold.value = -10;
-  compressor.knee.value = 6;
-  compressor.ratio.value = 6;
-  compressor.attack.value = 0.002;
-  compressor.release.value = 0.14;
-  {
-    const he = new Float32Array(2_049);
-    for (let pe = 0; pe < 2_049; pe += 1) {
-      const ge = ((pe / 2_048) * 2 - 1) * 2,
-        ye = Math.abs(ge);
-      he[pe] = Math.sign(ge) * (ye <= 0.6 ? ye : 0.6 + 0.4 * Math.tanh((ye - 0.6) / 0.4));
-    }
-    softClipper.curve = he;
-    try {
-      softClipper.oversample = '2x';
-    } catch {
-      // some browsers reject oversample values; the clipper still works without it
-    }
-  }
-  masterIn.connect(compressor);
-  compressor.connect(preDriveGain);
-  preDriveGain.connect(softClipper);
-  softClipper.connect(masterVolumeGain);
-  masterVolumeGain.connect(audioCtx.destination);
-  const muffleFilter = audioCtx.createBiquadFilter();
-  muffleFilter.type = 'lowpass';
-  muffleFilter.frequency.value = 2e4;
-  muffleFilter.Q.value = 0.5;
-  const pauseFadeGain = makeGain(1);
-  muffleFilter.connect(pauseFadeGain);
-  pauseFadeGain.connect(masterIn);
-  const buses = {
-    world: makeGain(1),
-    near: makeGain(0.95),
-    amb: makeGain(0.55),
-    dry: makeGain(1),
-    music: makeGain(0.62),
-  };
-  buses.world.connect(muffleFilter);
-  buses.near.connect(muffleFilter);
-  buses.amb.connect(muffleFilter);
-  buses.dry.connect(masterIn);
-  const musicDuckGain = makeGain(1);
-  buses.music.connect(musicDuckGain);
-  musicDuckGain.connect(masterIn);
-  const reverbSend = makeGain(1),
-    outdoorSend = makeGain(1),
-    indoorSend = makeGain(0),
-    outdoorReverb = audioCtx.createConvolver(),
-    indoorReverb = audioCtx.createConvolver(),
-    outdoorReturn = makeGain(0.75),
-    indoorReturn = makeGain(0.95),
-    worldReverbSend = makeGain(0.9),
-    nearReverbSend = makeGain(0.32),
-    musicReverbSend = makeGain(0.2);
-  buses.world.connect(worldReverbSend);
-  worldReverbSend.connect(reverbSend);
-  buses.near.connect(nearReverbSend);
-  nearReverbSend.connect(reverbSend);
-  reverbSend.connect(outdoorSend);
-  reverbSend.connect(indoorSend);
-  outdoorSend.connect(outdoorReverb);
-  indoorSend.connect(indoorReverb);
-  outdoorReverb.connect(outdoorReturn);
-  indoorReverb.connect(indoorReturn);
-  outdoorReturn.connect(muffleFilter);
-  indoorReturn.connect(muffleFilter);
-  buses.music.connect(musicReverbSend);
-  musicReverbSend.connect(indoorReverb);
-  whenBufferReady('ir_outdoor', 0, (te: AudioBuffer): void => {
-    outdoorReverb.buffer = te;
-  });
-  whenBufferReady('ir_shed', 0, (te: AudioBuffer): void => {
-    indoorReverb.buffer = te;
-  });
-  const setNodePosition = function setNodePosition(
-    node: PannerNode,
-    x: number,
-    y: number,
-    z: number,
-  ): void {
-    if (node.positionX) {
-      node.positionX.value = x;
-      node.positionY.value = y;
-      node.positionZ.value = z;
-    } else {
-      node.setPosition(x, y, z);
-    }
-  };
-  const makePanner = function makePanner(hrtf: boolean) {
-    const he = audioCtx.createPanner();
-    return (
-      (he.panningModel = hrtf ? 'HRTF' : 'equalpower'),
-      (he.distanceModel = 'inverse'),
-      (he.refDistance = 3),
-      (he.rolloffFactor = 0.6),
-      (he.maxDistance = 400),
-      (he.coneInnerAngle = 360),
-      he
-    );
-  };
+  const {
+    makeGain,
+    masterVolumeGain,
+    muffleFilter,
+    pauseFadeGain,
+    buses,
+    musicDuckGain,
+    outdoorSend,
+    indoorSend,
+    outdoorReverb,
+    indoorReverb,
+    connectToBus,
+  } = createAudioMixer(audioCtx, whenBufferReady);
+  const makePanner = (hrtf: boolean): PannerNode => createSpatialPanner(audioCtx, hrtf);
   const voicePools: Record<VoiceBus, Voice[]> = { world: [], near: [], dry: [], music: [] };
   const poolFor = function poolFor(bus: string | undefined): Voice[] {
     if (bus === 'world' || bus === 'near' || bus === 'dry' || bus === 'music') {
       return voicePools[bus];
     }
     return voicePools.near;
-  };
-  const connectToBus = function connectToBus(node: AudioNode, bus: string | undefined): void {
-    const name: GainBus =
-      bus === 'near' || bus === 'amb' || bus === 'dry' || bus === 'music' ? bus : 'world';
-    node.connect(buses[name]);
   };
   const allocVoice = function allocVoice(bus: VoiceBus, spatial: boolean): void {
     const pe: Voice = {
@@ -1792,69 +1462,12 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
   onGameEvent(GameEvents.UiHover, (): boolean => playOneShot('ui_hover'));
   /** The number of times the enemy's footsteps is down. */
   let enemyStepGain = 1;
-  const radioVoice = createAppVoice();
-  /** Cap queued lines so voice never lags behind gameplay subtitles. */
-  const RADIO_QUEUE_MAX = 2;
-  const asRadioMood = (value: unknown): RadioMood =>
-    value === 'briefing' || value === 'tactical' || value === 'urgent' || value === 'fatal'
-      ? value
-      : 'tactical';
-  let radioMode: RadioVoiceMode = 'signal',
-    radioPending = 0,
-    radioHeldWhilePaused: { text: string; fallbackText?: string; mood: RadioMood }[] = [];
-  const speakRadio = (text: string, fallbackText?: string, mood: RadioMood = 'tactical'): void => {
-    if (radioMode === 'off' || radioPending >= RADIO_QUEUE_MAX) {
-      return;
-    }
-    radioPending += 1;
-    if (radioMode === 'signal' || !radioVoice.supported) {
-      radioDsp.playSignal(text, mood, (): void => {
-        radioPending = Math.max(0, radioPending - 1);
-      });
-      return;
-    }
-    radioDsp.beginExternal(mood);
-    radioVoice.speak(text, {
-      queue: true,
-      mood,
-      volume: fxClamp(volume, 0, 1),
-      ...(fallbackText !== undefined ? { fallbackText } : {}),
-      onEnd: (): void => {
-        radioPending = Math.max(0, radioPending - 1);
-        radioDsp.endExternal(mood);
-      },
-    });
-  };
-  const stopRadio = (): void => {
-    radioVoice.cancel();
-    radioDsp.cancel();
-    radioPending = 0;
-    radioHeldWhilePaused = [];
-  };
+  const radio = createRadioController(radioDsp, (): number => volume);
   onGameEvent(GameEvents.RadioLine, (te: AudioEvent): void => {
-    const text = typeof te.text === 'string' ? te.text : '';
-    const fallbackText = typeof te.fallbackText === 'string' ? te.fallbackText : undefined;
-    const mood = asRadioMood(te.mood);
-    if (radioMode === 'off' || !text) {
-      return;
-    }
-    if (isPaused) {
-      radioHeldWhilePaused = [
-        ...radioHeldWhilePaused,
-        { text, mood, ...(fallbackText !== undefined ? { fallbackText } : {}) },
-      ].slice(-RADIO_QUEUE_MAX);
-      return;
-    }
-    speakRadio(text, fallbackText, mood);
+    radio.handleRadioLine(te, isPaused);
   });
   onGameEvent(GameEvents.GameState, (te: AudioEvent): void => {
-    if (te.state === 'paused') {
-      radioVoice.cancel();
-      radioDsp.cancel();
-      radioPending = 0;
-    } else if (te.state === 'title' || te.state === 'dead' || te.state === 'intro') {
-      stopRadio();
-    }
+    radio.handleGameState(te.state);
     const he = gameState;
     gameState = typeof te.state === 'string' && te.state ? te.state : gameState;
     if (gameState === 'playing' && he !== 'paused') {
@@ -2076,191 +1689,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       }
     }
   };
-  const renderSelfTest = async function renderSelfTest(raw?: SelfTestOpts) {
-    const te = raw ?? {};
-    await readyPromise;
-    const he = audioCtx.sampleRate,
-      pe = te.seconds || 10,
-      ge = new OfflineAudioContext(2, he * pe, he),
-      ye = new Map<string, ((payload?: unknown) => void)[]>(),
-      Le = {
-        on(Tt: string, Ai: (payload?: unknown) => void): void {
-          const list = ye.get(Tt) ?? [];
-          list.push(Ai);
-          ye.set(Tt, list);
-        },
-        emit(Tt: string, Ai?: unknown): void {
-          for (const sn of ye.get(Tt) ?? []) {
-            sn(Ai);
-          }
-        },
-      },
-      ke = new Float32Array(16);
-    ke[0] = ke[5] = ke[10] = ke[15] = 1;
-    ke[13] = 1.7;
-    const Ue = [
-        {
-          type: 'spotter',
-          alive: true,
-          pos: { x: 6, y: 4, z: -9 },
-        },
-        {
-          type: 'lurcher',
-          alive: true,
-          pos: { x: -8, y: 0, z: -14 },
-        },
-        {
-          type: 'spotter',
-          alive: true,
-          pos: { x: 0, y: 5, z: -30 },
-        },
-      ],
-      ct = {
-        min: { x: -99, y: -9, z: -99 },
-        max: { x: 99, y: 99, z: 99 },
-      },
-      De = {
-        events: Le,
-        params: {},
-        camera: { matrixWorld: { elements: ke } },
-        enemies: { list: [] as { type: string; alive: boolean; pos: AudioPos }[] },
-        level: {
-          interiorBoxes: (() => {
-            if (te.interior) {
-              return [ct];
-            }
-            return [
-              {
-                min: { x: 500, y: 0, z: 500 },
-                max: { x: 501, y: 1, z: 501 },
-              },
-            ];
-          })(),
-          objectives: [{ id: 'A', pos: { x: 4, y: 0, z: 3 } }],
-        },
-      },
-      it = createAudioRuntime(De as unknown as GameContext, ge as RuntimeAudio, {
-        bufs: buffers,
-      }),
-      gt = 0.02;
-    let Ot = 0;
-    const xn = (Tt: number): void => {
-      const Ai = Tt * gt;
-      if (Tt === 0) {
-        Le.emit(GameEvents.GameState, { state: 'playing' });
-      }
-      if (Ai < 3 && Tt % 23 === 0) {
-        Le.emit(GameEvents.PlayerStep, { surface: 'concrete', sprint: false });
-      }
-      if (Tt === 150) {
-        for (const sn of Ue) {
-          De.enemies.list.push(sn);
-          Le.emit(GameEvents.EnemySpawn, { enemy: sn });
-        }
-        Le.emit(GameEvents.EnemyAlert, { enemy: Ue[0] });
-        it.setIntensity(1);
-      }
-      if (Ai >= 3 && Ai < 6) {
-        if (Tt % 4 === 0 && (Ai < 4.2 || Ai > 4.8)) {
-          Le.emit(GameEvents.WeaponFire, {});
-          Le.emit(GameEvents.Impact, {
-            point: { x: 4, y: 1, z: -12 },
-            surface: Tt % 8 ? 'metal' : 'concrete',
-            from: 'player',
-          });
-          Le.emit(GameEvents.ShellBounce, {
-            pos: { x: 0.6, y: 0, z: 0.2 },
-            surface: 'concrete',
-          });
-        }
-        if (Tt % 13 === 0) {
-          Le.emit(GameEvents.EnemyFire, {
-            enemy: Ue[0],
-            pos: readDefined(Ue[0]).pos,
-            type: 'spotter',
-          });
-        }
-        if (Tt % 17 === 0) {
-          Le.emit(GameEvents.EnemyFire, {
-            enemy: Ue[1],
-            pos: readDefined(Ue[1]).pos,
-            type: 'lurcher',
-          });
-        }
-        if (Tt % 25 === 0) {
-          Le.emit(GameEvents.EnemyStep, { pos: readDefined(Ue[1]).pos, type: 'lurcher' });
-        }
-      }
-      if (Tt === 300) {
-        Le.emit(GameEvents.Explosion, {
-          pos: { x: 3, y: 0, z: -5 },
-          size: 1.5,
-        });
-      }
-      if (Tt === 350) {
-        Le.emit(GameEvents.PlayerHit, { amount: 20 });
-      }
-      if (Tt === 360) {
-        readDefined(Ue[0]).alive = false;
-        Le.emit(GameEvents.EnemyKilled, {
-          enemy: Ue[0],
-          pos: readDefined(Ue[0]).pos,
-          type: 'spotter',
-        });
-      }
-      if (Tt === 400) {
-        Le.emit(GameEvents.ObjectiveDone, { id: 'A', index: 0, total: 3 });
-        it.setIntensity(0.15);
-      }
-    };
-    for (let Tt = 1; Tt * gt < pe - 0.01; Tt += 1) {
-      void ge.suspend(Tt * gt).then((): undefined => {
-        xn(Tt);
-        it.update(gt);
-        Ot += 1;
-        void ge.resume();
-        return undefined;
-      });
-    }
-    xn(0);
-    it.update(gt);
-    const $shared = performance.now(),
-      Ht = await ge.startRendering(),
-      Je = performance.now() - $shared,
-      Pt = {
-        interior: Boolean(te.interior),
-        renderMs: Math.round(Je),
-        steps: Ot,
-        peak: 0,
-        over: 0,
-        nan: 0,
-        rmsDb: [] as number[],
-        inst: it.debug(),
-      },
-      Vt = Ht.getChannelData(0),
-      ss = Ht.getChannelData(1),
-      Hs = Math.round(he / 2);
-    for (let Tt = 0; Tt * Hs < Vt.length; Tt += 1) {
-      let Ai = 0;
-      for (let sn = Tt * Hs; sn < (Tt + 1) * Hs && sn < Vt.length; sn += 1) {
-        const os = Vt[sn],
-          rs = ss[sn];
-        if (!(Math.abs(readDefined(os)) < 1e9) || !(Math.abs(readDefined(rs)) < 1e9)) {
-          Pt.nan += 1;
-        }
-        const Ni = Math.max(Math.abs(readDefined(os)), Math.abs(readDefined(rs)));
-        if (Ni > Pt.peak) {
-          Pt.peak = Ni;
-        }
-        if (Ni >= 0.999) {
-          Pt.over += 1;
-        }
-        Ai += readDefined(os) * readDefined(os) + readDefined(rs) * readDefined(rs);
-      }
-      Pt.rmsDb.push(+(10 * Math.log10(Ai / (2 * Hs) + 1e-12)).toFixed(1));
-    }
-    return ((Pt.peak = +Pt.peak.toFixed(3)), Pt);
-  };
+  const renderSelfTest = (raw?: SelfTestOpts) =>
+    renderAudioSelfTest(audioCtx, readyPromise, buffers, createAudioRuntime, raw);
   return Object.assign(audioApi, {
     ctx: audioCtx,
     resume: resumeAudio,
@@ -2287,27 +1717,18 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     },
     /** Radio mode ('signal' | 'voice' | 'off', or legacy boolean); cancels immediately when off. */
     setVoice(mode: RadioVoiceMode | boolean): void {
-      radioMode = normalizeRadioMode(mode);
-      if (radioMode === 'off') {
-        stopRadio();
-      }
+      radio.setVoice(mode);
     },
     /** Play a decoded pre-recorded voice clip through the full radio DSP chain (future Route 1 hook). */
     playRadioClip(buffer: AudioBuffer, mood: RadioMood = 'tactical'): void {
-      if (radioMode !== 'off') {
-        radioDsp.playClip(buffer, mood);
-      }
+      radio.playRadioClip(buffer, mood);
     },
     setPaused(te: boolean): void {
       // ue gates bus silence in update; paused ⇒ muted.
       const resumed = isPaused && !te;
       isPaused = te;
-      if (resumed && radioMode !== 'off') {
-        const held = radioHeldWhilePaused;
-        radioHeldWhilePaused = [];
-        for (const line of held) {
-          speakRadio(line.text, line.fallbackText, line.mood);
-        }
+      if (resumed) {
+        radio.flushHeldOnResume();
       }
     },
     names: Object.keys(soundBank).filter((te): boolean => !soundBank[te]?.isIR),
