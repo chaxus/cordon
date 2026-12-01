@@ -6,11 +6,11 @@ var po = vor(uv * 70.0, vec2f(70.0), 5.0); var pore = step(po.z, 0.35) * smooths
 var po2 = vor(uv * 260.0, vec2f(260.0), 6.0); var pore2 = step(po2.z, 0.5) * smoothstep(0.3 * po2.w, 0.05, po2.x);
 var wu = uv + (vec2f(fbm(uv, vec2f(6.0), 3, 7.0), fbm(uv, vec2f(6.0), 3, 8.0)) - 0.5) * 0.12 + (vec2f(fbm(uv, vec2f(48.0), 3, 17.0), fbm(uv, vec2f(48.0), 3, 18.0)) - 0.5) * 0.022;
 var cr = vor(wu * 3.0, vec2f(3.0), 9.0);
-var crack = smoothstep(0.0045, 0.0012, cr.y - cr.x) * smoothstep(0.45, 0.6, fbm(uv, vec2f(3.0), 2, 10.0));
+var crack = (1.0 - smoothstep(0.0012, 0.0045, cr.y - cr.x)) * smoothstep(0.45, 0.6, fbm(uv, vec2f(3.0), 2, 10.0));
 var chip = smoothstep(0.83, 0.87, fbm(uv, vec2f(7.0), 4, 11.0) + (fine - 0.5) * 0.08 + (mid - 0.5) * 0.06);
-var ag = vor(uv * 140.0, vec2f(140.0), 12.0); var stone = smoothstep(0.5, 0.3, ag.x) * step(ag.z, 0.6);
+var ag = vor(uv * 140.0, vec2f(140.0), 12.0); var stone = (1.0 - smoothstep(0.3, 0.5, ag.x)) * step(ag.z, 0.6);
 var dj = min(uv, 1.0 - uv); var jd = min(dj.x, dj.y);
-var joint = smoothstep(0.0022, 0.0012, jd); var jstain = smoothstep(0.07, 0.0, jd + (mid - 0.5) * 0.04);
+var joint = (1.0 - smoothstep(0.0012, 0.0022, jd)); var jstain = (1.0 - smoothstep(0.0, 0.07, jd + (mid - 0.5) * 0.04));
 var h = 0.6 + (mid - 0.5) * 0.25 + (fine - 0.5) * 0.12 + (form - 0.5) * 0.06;
 h -= pore * 0.35 + pore2 * 0.08 + crack * 0.2; h = mix(h, 0.42 + stone * 0.12 + fine * 0.08, chip); h = mix(h, 0.05, joint);
 var col = L(0.53, 0.52, 0.49) * (0.72 + 0.4 * big + 0.22 * (mid - 0.5) + 0.08 * (form - 0.5));

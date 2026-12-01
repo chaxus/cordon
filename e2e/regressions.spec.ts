@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { deployAndPlay, waitUntilBooted, webGpuLaunchOptions } from './webgpu';
 
 // Gameplay regressions: hold polarity, pool indices, projectile trails.
-test.use({ launchOptions: { args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] } });
+test.use({ launchOptions: webGpuLaunchOptions });
 
 type Win = typeof globalThis & {
   __G: {
@@ -9,13 +10,6 @@ type Win = typeof globalThis & {
     input: { gamepad: boolean; move: { y: number } };
     enemies: { debug: { bolts: Array<Record<string, unknown>> } };
   };
-};
-
-const deploy = async (page: Page, query = ''): Promise<void> => {
-  await page.goto(`/?q=test&noaudio=1${query}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#boot')).toHaveClass(/done|is-done/, { timeout: 120_000 });
-  await page.locator('[data-act="deploy"]').click();
-  await page.waitForTimeout(1500);
 };
 
 test.describe('gameplay regressions', () => {
@@ -40,8 +34,7 @@ test.describe('gameplay regressions', () => {
         configurable: true,
       });
     });
-    await deploy(page);
-    // Intro cutscene ignores movement input: wait until playable
+    await deployAndPlay(page);
     await expect
       .poll(
         () =>
@@ -55,7 +48,7 @@ test.describe('gameplay regressions', () => {
   });
 
   test('the sea is a horizontal plane at sea level', async ({ page }) => {
-    await deploy(page);
+    await deployAndPlay(page);
     const box = await page.evaluate(() => {
       let sea: Record<string, unknown> | null = null;
       (globalThis as Win).__G.scene.traverse((o) => {
@@ -84,7 +77,7 @@ test.describe('gameplay regressions', () => {
   });
 
   test('every live enemy bolt is drawn from instance 0', async ({ page }) => {
-    await deploy(page);
+    await deployAndPlay(page);
     const result = await page.evaluate(async () => {
       const G = (globalThis as Win).__G;
       let mesh: { count: number; instanceMatrix: { array: Float32Array } } | null = null;
@@ -129,40 +122,45 @@ test.describe('gameplay regressions', () => {
 });
 
 test('every shader compiles without errors', async ({ page }) => {
+  test.setTimeout(240_000);
   await page.goto('/?q=test&noaudio=1&shadercheck=1', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#boot')).toHaveClass(/done|is-done/, { timeout: 120_000 });
-  const check = await page
-    .waitForFunction(
-      () => {
-        const s = (
-          globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
-        ).__stats?.();
-        const c = s?.['shaderCheck'] as
-          | { done: boolean; modules: number; errors: string[] }
-          | undefined;
-        return c?.done ? c : null;
+  await waitUntilBooted(page);
+  // SwiftShader compiles every WGSL module slowly; fail fast if the device dies mid-pass.
+  await expect
+    .poll(
+      async () => {
+        const fatal = await page
+          .locator('#fatal')
+          .isVisible()
+          .catch(() => false);
+        if (fatal) {
+          const text = (await page.locator('#fatal').textContent())?.trim() ?? '';
+          throw new Error(`GPU fatal during shadercheck: ${text || '(empty #fatal)'}`);
+        }
+        return page.evaluate(() => {
+          const s = (
+            globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
+          ).__stats?.();
+          const c = s?.['shaderCheck'] as { done?: boolean } | undefined;
+          return c?.done === true;
+        });
       },
-      null,
-      { timeout: 60_000 },
+      { timeout: 180_000 },
     )
-    .then((h) => h.jsonValue() as Promise<{ modules: number; errors: string[] }>);
-  expect(check.errors).toEqual([]);
+    .toBe(true);
+  const result = await page.evaluate(() => {
+    const s = (
+      globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
+    ).__stats?.();
+    return s?.['shaderCheck'] as { modules: number; errors: string[] };
+  });
+  expect(result.errors).toEqual([]);
   // Every shader listed in shader-sources.ts compiled
-  expect(check.modules).toBeGreaterThanOrEqual(59);
+  expect(result.modules).toBeGreaterThanOrEqual(59);
 });
 
 test('a lost GPU device shows the reload banner and freezes the game', async ({ page }) => {
-  await page.goto('/?q=test&noaudio=1', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#boot')).toHaveClass(/done|is-done/, { timeout: 120_000 });
-  await page.locator('[data-act="deploy"]').click();
-  // Wait until actually in a match: device loss should pause
-  await page.waitForFunction(
-    () =>
-      (globalThis as typeof globalThis & { __G: { game: { state: string } } }).__G.game.state ===
-      'playing',
-    null,
-    { timeout: 60_000 },
-  );
+  await deployAndPlay(page);
   type G = {
     __G: {
       game: { state: string };

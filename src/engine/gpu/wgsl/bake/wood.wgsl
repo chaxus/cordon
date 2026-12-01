@@ -1,7 +1,7 @@
 
 fn surf(uv: vec2f) {
 var kv = vor(uv * vec2f(2.0, 4.0), vec2f(2.0, 4.0), 1.0); var isK = step(kv.z, 0.3);
-var knot = isK * smoothstep(0.2, 0.0, length((kv.x) * vec2f(1.0))); var core = isK * smoothstep(0.05, 0.03, kv.x);
+var knot = isK * (1.0 - smoothstep(0.0, 0.2, length((kv.x) * vec2f(1.0)))); var core = isK * (1.0 - smoothstep(0.03, 0.05, kv.x));
 var wob = fbm(uv, vec2f(1.0, 3.0), 3, 2.0);
 var ring = fract(uv.y * 44.0 + (wob - 0.5) * 2.4 + knot * knot * 4.0 + (fbm(uv, vec2f(4.0, 30.0), 2, 12.0) - 0.5) * 0.35);
 var late = smoothstep(0.5, 0.92, ring) * (1.0 - smoothstep(0.92, 1.0, ring));

@@ -9,7 +9,7 @@
     let c = vec2f(hash12(vec2f(fi, 1.7)), hash12(vec2f(fi, 9.2))) * vec2f(aspect, 1.0);
     let sz = mix(0.012, 0.085, pow(hash12(vec2f(fi, 4.4)), 3.0));
     let r = length(p - c) / sz;
-    let disc = smoothstep(1.0, 0.86, r) * (0.35 + 0.65 * smoothstep(0.35, 0.98, r));
+    let disc = (1.0 - smoothstep(0.86, 1.0, r)) * (0.35 + 0.65 * smoothstep(0.35, 0.98, r));
     acc += disc * mix(0.15, 0.7, hash12(vec2f(fi, 6.1)));
   }
   let smudge = fbm5(vUv * vec2f(5.0, 9.0) + 3.0) * fbm3(vUv * 2.3 + 9.0);

@@ -3,11 +3,11 @@ fn surf(uv: vec2f) {
 var w = uv.x * 10.0; var cz = 0.5 + 0.5 * cos(w * TAU);
 var big = fbm(uv, vec2f(2.0), 4, 1.0); var fine = fbm(uv, vec2f(160.0, 480.0), 2, 3.0);
 var streak = fbm(uv, vec2f(40.0, 1.0), 3, 6.0); var streak2 = fbm(uv, vec2f(10.0, 1.0), 3, 16.0);
-var lapV = smoothstep(0.004, 0.0015, abs(uv.y - 0.012) * 2.286);
-var lapZone = smoothstep(0.32, 0.0, (uv.y - 0.012) * 2.286) * step(0.012, uv.y);       // drip end of the upper sheet
+var lapV = (1.0 - smoothstep(0.0015, 0.004, abs(uv.y - 0.012) * 2.286));
+var lapZone = (1.0 - smoothstep(0.0, 0.32, (uv.y - 0.012) * 2.286)) * step(0.012, uv.y);       // drip end of the upper sheet
 var fi = floor(w + 0.5); var onC = step(glmod(fi, 5.0), 0.5);
 var fd = length(vec2f((w - fi) / 10.0 * 0.762, (uv.y - 0.5) * 2.286));
-var fast = onC * smoothstep(0.008, 0.006, fd); var washer = onC * smoothstep(0.014, 0.011, fd) * (1.0 - fast);
+var fast = onC * (1.0 - smoothstep(0.006, 0.008, fd)); var washer = onC * (1.0 - smoothstep(0.011, 0.014, fd)) * (1.0 - fast);
 var rg = fbm(uv, vec2f(90.0, 270.0), 3, 15.0);
 var which = smoothstep(0.45, 0.7, fbm(uv, vec2f(3.0, 1.0), 3, 5.0));
 var rust = smoothstep(0.5, 0.95, lapZone * which * (0.55 + 0.9 * streak) + (rg - 0.5) * 0.22) * (0.5 + 0.5 * rg);

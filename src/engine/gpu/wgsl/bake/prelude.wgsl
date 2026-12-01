@@ -98,7 +98,7 @@ fn paintDmg(uv: vec2f, amt: f32, chip: ptr<function, f32>, stain: ptr<function, 
   let sbreak = smoothstep(0.4, 0.65, fbm(uv, vec2f(50.0), 2, 28.0));
   *chip = sat(max(max(c1, c2), max(c3, max(s1, s2) * sbreak)));
   let v = vor(uv * vec2f(20.0, 11.0), vec2f(20.0, 11.0), 23.0);
-  let b1 = step(v.z, dn) * smoothstep(0.42, 0.14, v.x) * (0.3 + 0.7 * v.w);
+  let b1 = step(v.z, dn) * (1.0 - smoothstep(0.14, 0.42, v.x)) * (0.3 + 0.7 * v.w);
   let bn = fbm(uv, vec2f(36.0), 4, 29.0);
   *stain = sat(max(b1 * smoothstep(0.4, 0.7, bn) * 0.8, smoothstep(th - 0.03, th + 0.02, wearN) * smoothstep(0.4, 0.7, bn) * 0.7));
   let streak = fbm(uv, vec2f(120.0, 1.0), 3, 30.0);

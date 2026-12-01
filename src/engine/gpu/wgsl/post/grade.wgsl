@@ -52,10 +52,10 @@ fn flare(uv: vec2f, sun: vec2f, vis: f32) -> vec3f {
   c += sunCol * (0.020 / (r * r * 9.0 + 0.010) + 0.10 * exp(-r * 3.2));
   c += sunCol * spikes * 0.16 * exp(-r * 6.5);
   var g = vec3f(0.0);
-  let k0 = length(p + s * 0.38); g += vec3f(0.30, 0.75, 0.55) * smoothstep(0.085, 0.06, k0) * 0.050;
-  let k1 = length(p + s * 0.82); g += vec3f(0.85, 0.45, 0.25) * smoothstep(0.045, 0.030, k1) * 0.075;
-  let k2 = length(p + s * 1.35); g += vec3f(0.35, 0.50, 0.95) * smoothstep(0.17, 0.12, k2) * (0.4 + 0.6 * smoothstep(0.05, 0.16, k2)) * 0.040;
-  let k3 = length(p - s * 0.45); g += vec3f(0.80, 0.70, 0.35) * smoothstep(0.030, 0.018, k3) * 0.060;
+  let k0 = length(p + s * 0.38); g += vec3f(0.30, 0.75, 0.55) * (1.0 - smoothstep(0.06, 0.085, k0)) * 0.050;
+  let k1 = length(p + s * 0.82); g += vec3f(0.85, 0.45, 0.25) * (1.0 - smoothstep(0.030, 0.045, k1)) * 0.075;
+  let k2 = length(p + s * 1.35); g += vec3f(0.35, 0.50, 0.95) * (1.0 - smoothstep(0.12, 0.17, k2)) * (0.4 + 0.6 * smoothstep(0.05, 0.16, k2)) * 0.040;
+  let k3 = length(p - s * 0.45); g += vec3f(0.80, 0.70, 0.35) * (1.0 - smoothstep(0.018, 0.030, k3)) * 0.060;
   let hr = length(p + s * 0.15);
   g += vec3f(0.45, 0.55, 0.85) * exp(-pow((hr - 0.52) * 16.0, 2.0)) * 0.035 * smoothstep(0.1, 0.5, length(s));
   c += g * sunCol * 2.4;

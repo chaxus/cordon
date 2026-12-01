@@ -3,7 +3,7 @@ fn surf(uv: vec2f) {
 var big = fbm(uv, vec2f(3.0), 5, 1.0); var mid = fbm(uv, vec2f(20.0), 4, 2.0); var fine = fbm(uv, vec2f(250.0), 2, 3.0); var mott = fbm(uv, vec2f(9.0), 5, 11.0);
 var col = L(0.41, 0.445, 0.435) * (0.78 + 0.3 * big + 0.22 * (mott - 0.5));
 col *= mix(vec3f(1.03, 1.0, 0.97), vec3f(0.95, 1.0, 1.03), fbm(uv, vec2f(2.0), 3, 19.0));
-var ag = vor(uv * 180.0, vec2f(180.0), 12.0); col *= 1.0 + (ag.w - 0.5) * 0.14 * smoothstep(0.5, 0.2, ag.x);
+var ag = vor(uv * 180.0, vec2f(180.0), 12.0); col *= 1.0 + (ag.w - 0.5) * 0.14 * (1.0 - smoothstep(0.2, 0.5, ag.x));
 var gloss = smoothstep(0.35, 0.62, fbm(uv, vec2f(5.0), 5, 4.0));          // sealer still intact
 var lane = smoothstep(0.35, 0.65, fbm(uv, vec2f(1.0, 3.0), 3, 13.0));     // traffic lanes worn matt
 var worn = sat(1.0 - gloss * 0.85 + lane * 0.45 - 0.15);
@@ -11,8 +11,8 @@ var sc1 = scr(uv, 14.0, 5.0, 0.012, 0.5, 6.3, 0.7); var sc2 = scr(uv, 40.0, 6.0,
 var t1 = abs(uv.y - 0.31 - 0.06 * sin(uv.x * TAU)); var t2 = abs(uv.x - 0.62 - 0.09 * sin(uv.y * TAU + 1.0));
 var t3 = abs(uv.y - 0.74 - 0.1 * sin(uv.x * TAU * 2.0 + 2.0)); var t4 = abs(uv.x - 0.2 - 0.05 * sin(uv.y * TAU + 4.0));
 var tread = 0.6 + 0.4 * sin((uv.x + uv.y) * TAU * 90.0);
-var tm = smoothstep(0.022, 0.016, t1) * smoothstep(0.35, 0.6, fbm(uv, vec2f(8.0), 3, 7.0)) + smoothstep(0.02, 0.014, t2) * smoothstep(0.4, 0.65, fbm(uv, vec2f(6.0), 3, 8.0))
-         + smoothstep(0.026, 0.018, t3) * smoothstep(0.45, 0.7, fbm(uv, vec2f(5.0), 3, 14.0)) + smoothstep(0.018, 0.012, t4) * smoothstep(0.4, 0.65, fbm(uv, vec2f(7.0), 3, 15.0));
+var tm = (1.0 - smoothstep(0.016, 0.022, t1)) * smoothstep(0.35, 0.6, fbm(uv, vec2f(8.0), 3, 7.0)) + (1.0 - smoothstep(0.014, 0.02, t2)) * smoothstep(0.4, 0.65, fbm(uv, vec2f(6.0), 3, 8.0))
+         + (1.0 - smoothstep(0.018, 0.026, t3)) * smoothstep(0.45, 0.7, fbm(uv, vec2f(5.0), 3, 14.0)) + (1.0 - smoothstep(0.012, 0.018, t4)) * smoothstep(0.4, 0.65, fbm(uv, vec2f(7.0), 3, 15.0));
 tm = sat(tm * tread);
 col = mix(col, L(0.1, 0.1, 0.105), tm * 0.75);
 col *= 1.0 - worn * 0.1; col = mix(col, col * 1.25, sc1 * 0.4);

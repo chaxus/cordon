@@ -1,16 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitUntilBooted, webGpuLaunchOptions } from './webgpu';
 
 const FATAL_PAGE =
   /ChunkLoadError|Loading chunk \d+ failed|Failed to fetch dynamically imported module/i;
 
-// Runtime is WebGPU-only: headless Chrome needs these flags to obtain an adapter.
-const webGpuArgs = ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'];
-
-test.use({
-  launchOptions: {
-    args: webGpuArgs,
-  },
-});
+// Runtime is WebGPU-only: full Chromium + SwiftShader flags (see e2e/webgpu.ts).
+test.use({ launchOptions: webGpuLaunchOptions });
 
 const attachCollectors = (page: Page): { pageErrors: string[] } => {
   const pageErrors: string[] = [];
@@ -33,8 +28,9 @@ const settleFrames = async (page: Page, frames = 8): Promise<void> => {
 const hardPageHits = (errors: readonly string[]): string[] =>
   errors.filter((text) => FATAL_PAGE.test(text));
 
-/** The boot subtitle stays fixed; readiness is `__stats` + `#boot.done`. */
-const waitUntilBooted = async (page: Page): Promise<void> => {
+/** The boot subtitle stays fixed; readiness is `#boot.done` (and `__stats` for probes). */
+const waitUntilReady = async (page: Page): Promise<void> => {
+  await waitUntilBooted(page);
   await expect
     .poll(
       async () =>
@@ -42,10 +38,9 @@ const waitUntilBooted = async (page: Page): Promise<void> => {
           const stats = (globalThis as typeof globalThis & { __stats?: unknown }).__stats;
           return typeof stats === 'function';
         }),
-      { timeout: 120_000 },
+      { timeout: 30_000 },
     )
     .toBe(true);
-  await expect(page.locator('#boot')).toHaveClass(/done|is-done/, { timeout: 30_000 });
 };
 
 test.describe('playable smoke', () => {
@@ -54,7 +49,7 @@ test.describe('playable smoke', () => {
     const { pageErrors } = attachCollectors(page);
     await page.goto('/?q=test&noaudio=1', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#app')).toBeAttached();
-    await waitUntilBooted(page);
+    await waitUntilReady(page);
     await page.locator('#view').click({ force: true });
     await settleFrames(page);
     await expect(page.locator('canvas').first()).toBeAttached();
@@ -67,7 +62,7 @@ test.describe('playable smoke', () => {
     // Soft-GL: use test quality so intro→playing can finish inside the probe window.
     // Visual presets stay cinematic in production; this only speeds the CI smoke path.
     await page.goto('/?q=test&noaudio=1', { waitUntil: 'domcontentloaded' });
-    await waitUntilBooted(page);
+    await waitUntilReady(page);
     const deploy = page.locator('[data-act="deploy"]');
     await expect(deploy).toBeVisible({ timeout: 30_000 });
     await deploy.click();
