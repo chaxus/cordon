@@ -3,11 +3,20 @@
 [![Play](https://img.shields.io/badge/play-cordon.chaxus.com-0b0d0f?style=flat-square)](https://cordon.chaxus.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b0d0f?style=flat-square)](LICENSE)
 
+<p align="center">
+  <b>English</b> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.pt.md">Português</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.fa.md">فارسی</a>
+</p>
+
 **Cordon** is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer. No game engine,
 no Three.js at runtime, no texture, model or audio downloads: every building, weapon, texture, sound and piece of music
 is generated in your browser.
-
-![Cordon title screen: a rainy container quay at dusk](public/og.jpg)
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com) — needs a browser with WebGPU (recent Chrome, Edge, Safari or
 Firefox). Install it as an app from the browser menu (PWA); repeat visits load from the service worker.
