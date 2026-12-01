@@ -122,40 +122,21 @@ test.describe('gameplay regressions', () => {
 });
 
 test('every shader compiles without errors', async ({ page }) => {
-  // ~62 modules × up to 20s soft timeout + boot; keep headroom for CI CPU.
-  test.setTimeout(360_000);
+  // Renderer awaits shadercheck before the frame loop; boot only finishes after.
+  test.setTimeout(240_000);
   await page.goto('/?q=test&noaudio=1&shadercheck=1', { waitUntil: 'domcontentloaded' });
-  await waitUntilBooted(page);
-  const readCheck = () =>
-    page.evaluate(() => {
-      const s = (
-        globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
-      ).__stats?.();
-      return (
-        (s?.['shaderCheck'] as { done: boolean; modules: number; errors: string[] } | undefined) ??
-        null
-      );
-    });
-  // SwiftShader compiles every WGSL module slowly; fail fast if the device dies mid-pass.
-  await expect
-    .poll(
-      async () => {
-        const fatal = await page
-          .locator('#fatal')
-          .isVisible()
-          .catch(() => false);
-        if (fatal) {
-          const text = (await page.locator('#fatal').textContent())?.trim() ?? '';
-          throw new Error(`GPU fatal during shadercheck: ${text || '(empty #fatal)'}`);
-        }
-        const c = await readCheck();
-        return c?.done === true;
-      },
-      { timeout: 300_000 },
-    )
-    .toBe(true);
-  const result = await readCheck();
+  await waitUntilBooted(page, 180_000);
+  const result = await page.evaluate(() => {
+    const s = (
+      globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
+    ).__stats?.();
+    return (
+      (s?.['shaderCheck'] as { done: boolean; modules: number; errors: string[] } | undefined) ??
+      null
+    );
+  });
   expect(result, 'shaderCheck missing from __stats').not.toBeNull();
+  expect(result!.done, JSON.stringify(result)).toBe(true);
   expect(result!.errors, result!.errors.join('\n')).toEqual([]);
   // Every shader listed in shader-sources.ts compiled
   expect(result!.modules).toBeGreaterThanOrEqual(59);

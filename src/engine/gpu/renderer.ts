@@ -199,47 +199,52 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     if (uncaptured <= 5) console.error(`[gpu] ${(event as GPUUncapturedErrorEvent).error.message}`);
   });
   // ?shadercheck=1: compile all shaders (shader-sources.ts) at startup; errors in __stats().shaderCheck, e2e expects empty
-  // On-demand custom materials included so we need not wait for them on screen
+  // On-demand custom materials included so we need not wait for them on screen.
+  // Await BEFORE the frame loop starts: concurrent SwiftShader compile + render
+  // stalls getCompilationInfo forever (CI hung 7/8 green with only this test red).
   const shaderCheck =
     typeof location !== 'undefined' && /[?&]shadercheck=1\b/.test(location.search)
       ? { done: false, modules: 0, errors: [] as string[] }
       : null;
   if (shaderCheck) {
     const useF16 = device.features?.has('shader-f16') === true;
-    // Soft GPUs (CI SwiftShader) can stall forever inside getCompilationInfo on a
-    // single module while the frame loop also runs. Bound each module and always
-    // flip `done` so e2e can fail with the collected errors instead of hanging.
-    const COMPILE_MS = 20_000;
-    void (async () => {
-      try {
-        for (const { label, code } of allShaderSources(useF16)) {
-          try {
-            const module = device.createShaderModule({ label, code });
-            const info = await Promise.race([
-              module.getCompilationInfo(),
-              new Promise<never>((_, reject) => {
-                setTimeout(
-                  () => reject(new Error(`getCompilationInfo timed out after ${COMPILE_MS}ms`)),
-                  COMPILE_MS,
-                );
-              }),
-            ]);
-            for (const m of info.messages) {
-              if (m.type === 'error') {
-                shaderCheck.errors.push(`${label}:${m.lineNum}:${m.linePos} ${m.message}`);
-              }
-            }
-          } catch (error: unknown) {
-            const message = error instanceof Error ? error.message : String(error);
-            shaderCheck.errors.push(`${label}: ${message}`);
-          } finally {
-            shaderCheck.modules += 1;
-          }
+    const COMPILE_MS = 8_000;
+    const BUDGET_MS = 120_000;
+    const started = performance.now();
+    try {
+      for (const { label, code } of allShaderSources(useF16)) {
+        if (performance.now() - started > BUDGET_MS) {
+          shaderCheck.errors.push(
+            `aborted after ${BUDGET_MS}ms with ${shaderCheck.modules} modules compiled`,
+          );
+          break;
         }
-      } finally {
-        shaderCheck.done = true;
+        try {
+          const module = device.createShaderModule({ label, code });
+          const info = await Promise.race([
+            module.getCompilationInfo(),
+            new Promise<never>((_, reject) => {
+              setTimeout(
+                () => reject(new Error(`getCompilationInfo timed out after ${COMPILE_MS}ms`)),
+                COMPILE_MS,
+              );
+            }),
+          ]);
+          for (const m of info.messages) {
+            if (m.type === 'error') {
+              shaderCheck.errors.push(`${label}:${m.lineNum}:${m.linePos} ${m.message}`);
+            }
+          }
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
+          shaderCheck.errors.push(`${label}: ${message}`);
+        } finally {
+          shaderCheck.modules += 1;
+        }
       }
-    })();
+    } finally {
+      shaderCheck.done = true;
+    }
   }
   const setAnimationLoop = createAnimationLoop();
   const context = canvas.getContext('webgpu');

@@ -54,12 +54,11 @@ about making CI actually drive WebGPU.
     so local runs keep hardware WebGPU instead of forcing CPU software rendering.
   - Removed redundant per-file `test.use({ launchOptions })` in e2e specs
     (already configured globally in `playwright.config.ts`).
-- PR CI (run after follow-up): 7/8 e2e passed; only
-  `every shader compiles without errors` timed out waiting for
-  `shaderCheck.done` (180s × 2). Soft GPUs can stall inside
-  `getCompilationInfo` while the frame loop runs; the async loop had no
-  `finally`, so a hang left `done` false forever. Fix: per-module 20s race +
-  always set `done`, longer e2e / job timeouts, clearer assertion dump.
+- PR CI: 7/8 e2e; `shadercheck` still timed out after a fire-and-forget loop with
+  per-module 20s races (worst case 62×20s ≫ poll budget) while competing with
+  the frame loop on SwiftShader. Fix: **await** the full compile pass inside
+  `createGpuRenderer` before the animation loop, 8s/module + 120s wall budget,
+  `done` in `finally`; e2e only asserts after boot (check already finished).
 
 ## Verification
 
@@ -67,8 +66,8 @@ about making CI actually drive WebGPU.
   sea / bolts / device-lost green; shadercheck re-run after smoothstep rewrite.
 - Review follow-up verified locally: `pnpm typecheck`, `pnpm lint`,
   `pnpm fmt:check`, `pnpm test`.
-- Not verified until next PR CI: full 8/8 on `ubuntu-latest` after the
-  shadercheck hang guard.
+- Not verified until next PR CI: full 8/8 on `ubuntu-latest` after awaiting
+  shadercheck before the frame loop.
 
 ## Leftovers
 
