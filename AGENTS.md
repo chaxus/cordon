@@ -14,12 +14,17 @@ src/engine/
   gpu/          WebGPU renderer, baking, post-processing; RenderList only (render-list.ts); must not import game code
   gpu/wgsl/     All WGSL sources (bake / post / scene / sky / custom / water / util; ?raw import; shader-sources.ts lists assembled shaders)
   render/       createRender: scene container and camera; each frame extracts RenderList for gpu (quality tier, lightning, reflection pre-pass); extract.ts turns scene graph into RenderList; resources.ts assigns ids and packs geometry / textures / identities
-  math/ three/  three-compatible shim (scene graph and math); `three` alias points here; semantics follow three r180
+  math/ three/  three-compatible shim (scene graph and math); `three` alias points here; semantics follow three r180 (`math/stubs.ts` barrel → `stub-types`, `scene-graph`, `bounding`, `buffer-geometry`, `textures`, `materials`, `renderables`, `cameras-lights`, `misc-stubs`)
   core/         Events, RNG, shared utilities, quality tiers (prelude.ts)
-  world/ props/ materials/ physics/ systems/   Levels, props, materials, physics, gameplay (fx, audio, HUD, weapons, enemies)
+  world/ props/ materials/ physics/ systems/   Levels, props, materials, physics, gameplay:
+    systems/hud/      `index.ts` (`createHud`), `menus.ts` (`mTitleMain`), `settings.ts`, `copy.ts`, `types.ts`, `helpers.ts`, `ranui.ts`
+    systems/weapon/   `create.ts` (`createWeapon`), `constants.ts`, `materials.ts`, `arm-rig.ts`, `instance-builder.ts`, `catalog.ts`, `intent.ts`, `reload-anim.ts`, `reload-stage.ts`, per-weapon `*-model.ts`
+    systems/audio.ts  Runtime + event wiring; submodules under `systems/audio/` (`types.ts`, `mixer.ts`, `radio.ts`, `self-test.ts`)
+    systems/game.ts   Mission state machine (`createGame`); submodules under `systems/game/` (`types.ts`, `debrief.ts`, `ordnance.ts`)
 src/shell/ src/i18n/   Launch shell (language switch, style injection) and multilingual copy
   i18n/locale.ts       Shared locale registry + `ran-locale` persist (cookie on `.chaxus.com`)
   i18n/locales/        Per-locale UI catalogs (en is the key source of truth)
+public/         Static metadata & discovery: `robots.txt`, `sitemap.xml`, `llms.txt`, `llms-full.txt`, `meta.json`, `manifest.webmanifest`, `_headers` (tested by `src/seo-geo.test.ts`)
 changelogs/     Process log, `YYYY-MM-DD-summary.md`
 docs/           Architecture assessment, performance roadmap, AAA gap, tech selection, design notes
 ```
