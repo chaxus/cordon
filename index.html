@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Cordon — a WebGPU first-person shooter in your browser</title>
+    <title>Cordon — a free first-person shooter in your browser</title>
     <meta
       name="description"
-      content="Cordon is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer: three missions in a rainy harbour, five procedural weapons. Free, no install needed."
+      content="Cordon is a free browser first-person shooter: three missions in a rainy harbour, five procedural weapons, everything generated in-page. Free, no install needed."
     />
     <link rel="canonical" href="https://cordon.chaxus.com/" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -16,11 +16,12 @@
     <meta name="theme-color" content="#0a0a0b" />
     <meta name="author" content="chaxus" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Cordon" />
-    <meta property="og:title" content="Cordon — a WebGPU first-person shooter in your browser" />
+    <meta property="og:title" content="Cordon — a free first-person shooter in your browser" />
     <meta
       property="og:description"
-      content="Cordon is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer: three missions in a rainy harbour, five procedural weapons. Free, no install needed."
+      content="Cordon is a free browser first-person shooter: three missions in a rainy harbour, five procedural weapons, everything generated in-page. Free, no install needed."
     />
     <meta property="og:url" content="https://cordon.chaxus.com/" />
     <meta property="og:image" content="https://cordon.chaxus.com/og.jpg" />
@@ -28,12 +29,13 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Cordon title screen: a rainy container quay at dusk" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Cordon — a WebGPU first-person shooter in your browser" />
+    <meta name="twitter:title" content="Cordon — a free first-person shooter in your browser" />
     <meta
       name="twitter:description"
-      content="Cordon is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer: three missions in a rainy harbour, five procedural weapons. Free, no install needed."
+      content="Cordon is a free browser first-person shooter: three missions in a rainy harbour, five procedural weapons, everything generated in-page. Free, no install needed."
     />
     <meta name="twitter:image" content="https://cordon.chaxus.com/og.jpg" />
+    <meta name="twitter:image:alt" content="Cordon title screen: a rainy container quay at dusk" />
     <link rel="author" href="https://chaxus.com/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt" />
     <script type="application/ld+json">
@@ -52,7 +54,7 @@
             "@id": "https://cordon.chaxus.com/#game",
             "name": "Cordon",
             "url": "https://cordon.chaxus.com/",
-            "description": "Cordon is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer: three missions in a rainy harbour, five procedural weapons. Free, no install needed.",
+            "description": "Cordon is a free browser first-person shooter: three missions in a rainy harbour, five procedural weapons, everything generated in-page. Free, no install needed.",
             "image": "https://cordon.chaxus.com/og.jpg",
             "genre": ["First-person shooter", "Action"],
             "playMode": "SinglePlayer",
@@ -61,19 +63,57 @@
             "operatingSystem": "Any (Chrome, Edge, Safari or Firefox with WebGPU)",
             "inLanguage": ["en", "zh-CN", "ja", "es", "pt", "ko", "de", "fa"],
             "isAccessibleForFree": true,
-            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "sameAs": ["https://github.com/chaxus/cordon"],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "url": "https://cordon.chaxus.com/"
+            },
             "author": { "@id": "https://chaxus.com/#person" },
             "publisher": { "@id": "https://chaxus.com/#person" }
           },
           {
             "@type": "SoftwareSourceCode",
+            "@id": "https://github.com/chaxus/cordon#source",
             "name": "cordon",
+            "url": "https://github.com/chaxus/cordon",
             "codeRepository": "https://github.com/chaxus/cordon",
             "programmingLanguage": "TypeScript",
             "runtimePlatform": "WebGPU",
             "license": "https://opensource.org/licenses/MIT",
             "targetProduct": { "@id": "https://cordon.chaxus.com/#game" },
             "author": { "@id": "https://chaxus.com/#person" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://cordon.chaxus.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is Cordon?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Cordon is a free first-person shooter that runs in the browser. Three rainy-harbour missions, five procedural weapons, and no texture, model or audio downloads — content is generated in-page."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Where is the Cordon source code?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "The open-source MIT repository is at https://github.com/chaxus/cordon."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What browser do I need to play Cordon?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "A recent Chrome, Edge, Safari or Firefox build with WebGPU. Play at https://cordon.chaxus.com/."
+                }
+              }
+            ]
           }
         ]
       }
@@ -84,12 +124,12 @@
     <noscript>
       <h1>Cordon</h1>
       <p>
-        A first-person shooter that runs in the browser on a hand-written WebGPU renderer. It needs
-        JavaScript and a browser with WebGPU.
+        A free first-person shooter in the browser. It needs JavaScript and a browser with WebGPU.
       </p>
       <p>
-        <a href="https://github.com/chaxus/cordon">Source on GitHub</a> · by
-        <a href="https://chaxus.com/">chaxus</a>
+        Source:
+        <a href="https://github.com/chaxus/cordon">https://github.com/chaxus/cordon</a>
+        · by <a href="https://chaxus.com/">chaxus</a>
       </p>
     </noscript>
     <script type="module" src="/src/main.ts"></script>
