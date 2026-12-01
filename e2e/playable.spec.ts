@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitUntilBooted, webGpuLaunchOptions } from './webgpu';
+import { waitUntilBooted } from './webgpu';
 
 const FATAL_PAGE =
   /ChunkLoadError|Loading chunk \d+ failed|Failed to fetch dynamically imported module/i;
 
-// Runtime is WebGPU-only: full Chromium + SwiftShader flags (see e2e/webgpu.ts).
-test.use({ launchOptions: webGpuLaunchOptions });
+// Runtime is WebGPU-only: full Chromium + WebGPU launchOptions live in playwright.config.ts.
 
 const attachCollectors = (page: Page): { pageErrors: string[] } => {
   const pageErrors: string[] = [];

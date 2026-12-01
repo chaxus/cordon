@@ -63,7 +63,7 @@ fn scr(uv: vec2f, f: f32, s: f32, w: f32, ang: f32, spread: f32, dens: f32) -> f
       let o = vec2f(f32(x), f32(y)); let r = h3(i + o, vec2f(f), s); let r2 = h3(i + o, vec2f(f), s + 31.0);
       let c = o + r.xy - fr; let a = ang + (r.z - 0.5) * spread; let dir = vec2f(cos(a), sin(a));
       let al = dot(c, dir); let ac = dot(c, vec2f(-dir.y, dir.x)); let len = 0.15 + r2.x * 0.8;
-      m = max(m, smoothstep(w, w * 0.3, abs(ac)) * smoothstep(len, len * 0.7, abs(al)) * step(r2.y, dens) * (0.35 + 0.65 * r2.z));
+      m = max(m, (1.0 - smoothstep(w * 0.3, w, abs(ac))) * (1.0 - smoothstep(len * 0.7, len, abs(al))) * step(r2.y, dens) * (0.35 + 0.65 * r2.z));
     }
   }
   return m;
@@ -81,7 +81,7 @@ fn rustMask(uv: vec2f, f: vec2f, th: f32, s: f32) -> f32 {
 // ---- shared paint damage model ----
 fn chipsF(uv: vec2f, f: vec2f, s: f32, dens: f32, rmax: f32) -> f32 {
   let v = vor(uv * f, f, s); let e = fbm(uv, f * 3.0, 3, s + 3.0) - 0.5; let r = rmax * (0.25 + 0.75 * v.w);
-  return step(v.z, dens) * smoothstep(r, r * 0.55, v.x + e * 0.6);
+  return step(v.z, dens) * (1.0 - smoothstep(r * 0.55, r, v.x + e * 0.6));
 }
 // chip: 0 = intact paint .. 1 = through to substrate; stain: thin oxide halo; run: rust run below damage (-V is down)
 // GLSL out parameter → ptr<function, f32>

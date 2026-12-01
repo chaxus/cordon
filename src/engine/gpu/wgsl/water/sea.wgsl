@@ -31,7 +31,7 @@ fn groupWeights(xz: vec2f) -> vec3f {
   let b = cu.uBreakwater;
   let g = cu.uGate;
   let outside = smoothstep(b.x - g.x, b.x + g.x, xz.x);
-  let lit = smoothstep(b.y - g.y, b.y, xz.y) * smoothstep(b.z + g.y, b.z, xz.y);
+  let lit = smoothstep(b.y - g.y, b.y, xz.y) * (1.0 - smoothstep(b.z, b.z + g.y, xz.y));
   let through = (g.z + g.w * lit) * exp(-max(0.0, b.x - xz.x) / b.w);
   return vec3f(outside + (1.0 - outside) * through, outside, 1.0 - outside);
 }

@@ -44,16 +44,25 @@ about making CI actually drive WebGPU.
   bake / post / rain-splash / scene-draw WGSL.
 - Regression deploy waited only 1.5s into a 3.5s intro, so gamepad / device-lost
   probes never saw `playing` on slow software GPU. Shared `deployAndPlay` now
-  calls `__skipIntro`.
+  waits for `[data-act="deploy"]`, calls `__skipIntro`, and checks `#fatal`
+  while polling for `playing`.
+- Review follow-up:
+  - Fixed 11 remaining runtime reverse-edge `smoothstep(low > high)` expressions
+    (WGSL undefined behavior that Tint does not reject at compile time) in
+    `bake/{chainlink,concrete,glass,prelude,rust}.wgsl` and `water/sea.wgsl`.
+  - Scoped SwiftShader flags in `e2e/webgpu.ts` to `CI` / `WEBGPU_SWIFTSHADER=1`
+    so local runs keep hardware WebGPU instead of forcing CPU software rendering.
+  - Removed redundant per-file `test.use({ launchOptions })` in e2e specs
+    (already configured globally in `playwright.config.ts`).
 
 ## Verification
 
 - Local with full Chromium + SwiftShader: playable 2/2; regressions gamepad /
   sea / bolts / device-lost green; shadercheck re-run after smoothstep rewrite.
+- Review follow-up verified locally: `pnpm typecheck`, `pnpm lint`,
+  `pnpm fmt:check`, `pnpm test`.
 - Not verified until PR CI: full 8/8 on `ubuntu-latest`.
 
 ## Leftovers
 
-- Non-literal reverse `smoothstep` edges (e.g. expressions) were not auto-rewritten;
-  shadercheck will catch any Tint still rejects.
 - Playwright browser cache in Actions still deferred (`ci-parallel` leftover).

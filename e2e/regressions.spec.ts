@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { deployAndPlay, waitUntilBooted, webGpuLaunchOptions } from './webgpu';
+import { deployAndPlay, waitUntilBooted } from './webgpu';
 
 // Gameplay regressions: hold polarity, pool indices, projectile trails.
-test.use({ launchOptions: webGpuLaunchOptions });
+// WebGPU launchOptions are configured globally in playwright.config.ts.
 
 type Win = typeof globalThis & {
   __G: {
