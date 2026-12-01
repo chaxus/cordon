@@ -1244,36 +1244,30 @@ body {
   font-weight: 400;
 }
 .m-telemetry {
-  display: flex;
+  display: none;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
+  font: 500 11px/1 var(--ran-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(237, 237, 239, 0.72);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
 }
-.m-gh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(237, 237, 239, 0.78);
+@media (min-width: 780px) {
+  .m-telemetry {
+    display: flex;
+  }
+}
+.m-telemetry a {
+  color: inherit;
   text-decoration: none;
-  border: 0;
-  border-radius: 4px;
-  line-height: 0;
 }
-.m-gh:hover,
-.m-gh:focus-visible {
+.m-telemetry a:hover,
+.m-telemetry a:focus-visible {
   color: var(--bone);
   outline: none;
-}
-.m-gh:focus-visible {
-  box-shadow: 0 0 0 1px rgba(237, 237, 239, 0.55);
-}
-.m-gh-icon {
-  display: block;
-  flex-shrink: 0;
-}
-.m-telemetry .m-gh-icon {
-  width: 18px;
-  height: 18px;
 }
 .m-tag {
   font: 600 11px/1 var(--ran-font-mono);
@@ -2739,29 +2733,30 @@ html.a11y-reduce-motion .h-cue.urgent {
   top: calc(58% + 44px);
 }
 
-/* source and author links (title and pause screens) */
+/* source links — same mono / sep chrome as .m-telemetry / .m-eyebrow */
 .m-source {
   margin-top: 14px !important;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 8px;
   align-items: center;
-  font: 500 13px/1.5 var(--ran-font-mono);
-  letter-spacing: 0.02em;
-  color: rgba(237, 237, 239, 0.55);
+  font: 500 11px/1.4 var(--ran-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(237, 237, 239, 0.72);
 }
-.m-source a:not(.m-gh) {
-  color: rgba(237, 237, 239, 0.88);
+.m-source a {
+  color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid rgba(237, 237, 239, 0.36);
 }
-.m-source a:not(.m-gh):hover,
-.m-source a:not(.m-gh):focus-visible {
+.m-source a:hover,
+.m-source a:focus-visible {
   color: var(--bone);
-  border-bottom-color: currentColor;
+  outline: none;
 }
-.m-source .m-gh {
-  color: rgba(237, 237, 239, 0.88);
+.m-card .m-source,
+.panel-b .m-source {
+  margin-top: 18px !important;
 }
 
 /* touch fire-mode button: only for a weapon with two fire modes (hud.ts sets .none) */

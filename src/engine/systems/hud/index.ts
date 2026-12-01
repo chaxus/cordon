@@ -1319,8 +1319,12 @@ ${hudRebindHtml()}`,
   <div><dt data-i18n="ui.cutRelay">${translate('ui.cutRelay')}</dt><dd data-i18n="ui.touchCutDd">${translate('ui.touchCutDd')}</dd></div>
   <div><dt data-i18n="ui.sprint">${translate('ui.sprint')}</dt><dd data-i18n="ui.touchSprintDd">${translate('ui.touchSprintDd')}</dd></div>
 </dl>`;
-/** Icon-only GitHub control (title topbar + source rows). */
-const GITHUB_ICON_LINK = `<a class="m-gh" href="https://github.com/chaxus/cordon" target="_blank" rel="noopener" aria-label="GitHub"><svg class="m-gh-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg></a>`;
+/**
+ * Source chrome — same mono / sep language as the title topbar (was WEBGPU / LIVE FEED).
+ * Not an icon badge; not a muted footnote.
+ */
+const SOURCE_LINKS = `<a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">GITHUB</a><span class="m-sep" aria-hidden="true">/</span><a href="https://github.com/chaxus/cordon" target="_blank" rel="noopener">chaxus/cordon</a><span class="m-sep" aria-hidden="true">/</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a>`;
+const SOURCE_ROW = `<p class="m-source">${SOURCE_LINKS}</p>`;
 function mTitleMain(root: MenuRoot, title: MenuActions) {
   // Story order is LEVEL_DEFS order; the last level has no next
   const dailyParam = isDailyDate(root.params.daily) ? root.params.daily : null;
@@ -1344,7 +1348,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     <div class="m-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <header class="m-topbar">
       <div class="m-eyebrow"><span class="m-live-dot" aria-hidden="true"></span><span class="m-tag" data-i18n="${levelKey('ui.levelTag')}">${translate(levelKey('ui.levelTag'))}</span><span class="m-eyebrow-code" data-i18n="ui.tag">${translate('ui.tag')}</span><span class="m-sep" aria-hidden="true">/</span><span class="m-dim" data-i18n="${levelKey('ui.dim')}">${translate(levelKey('ui.dim'))}</span>${dailyParam ? `<span class="m-tag m-daily"><span data-i18n="ui.daily">${translate('ui.daily')}</span> ${dailyParam}</span>` : ''}</div>
-      <div class="m-telemetry">${GITHUB_ICON_LINK}</div>
+      <div class="m-telemetry">${SOURCE_LINKS}</div>
     </header>
     <div class="m-title-body">
       <div class="m-title-main">
@@ -1359,7 +1363,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
           <r-button class="btn m-nav-item m-only-narrow" data-index="04" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
         </nav>
         <p class="m-note" data-i18n="ui.note">${translate('ui.note')}</p>
-        <p class="m-source">${GITHUB_ICON_LINK}<span aria-hidden="true">·</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
+        ${SOURCE_ROW}
       </div>
       <aside class="m-legend" data-i18n-aria="ui.legendAria" aria-label="${translate('ui.legendAria')}">
         <div><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> <span data-i18n="ui.move">${translate('ui.move')}</span></span><span><kbd>Mouse</kbd> <span data-i18n="ui.look">${translate('ui.look')}</span></span><span><kbd>LMB</kbd> <span data-i18n="ui.fire">${translate('ui.fire')}</span></span><span><kbd>RMB</kbd> <span data-i18n="ui.aim">${translate('ui.aim')}</span></span><span><kbd>R</kbd> <span data-i18n="ui.reload">${translate('ui.reload')}</span></span></div>
@@ -1379,7 +1383,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <r-button class="btn" data-act="controls" data-i18n="ui.controls">${translate('ui.controls')}</r-button>
       <r-button class="btn" data-act="restart" data-i18n="ui.restart">${translate('ui.restart')}</r-button>
     </div>
-    <p class="m-source">${GITHUB_ICON_LINK}<span aria-hidden="true">·</span><a href="https://chaxus.com/" target="_blank" rel="noopener author">chaxus.com</a></p>
+    ${SOURCE_ROW}
   </section>
 
   <section class="m-screen m-card m-dead" data-s="dead" data-i18n-aria="ui.dead" aria-label="${translate('ui.dead')}">
@@ -1389,6 +1393,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     <dl class="m-stats"><div><dt data-i18n="ui.timeSurvived">${translate('ui.timeSurvived')}</dt><dd data-f="dead-time">00:00</dd></div><div><dt data-i18n="ui.relaysCut">${translate('ui.relaysCut')}</dt><dd data-f="dead-relays">0/3</dd></div></dl>
     <div class="m-actions col"><r-button class="btn primary" type="primary" data-act="retry" data-i18n="ui.retry">${translate('ui.retry')}</r-button>
       <p class="m-note m-act-hint" data-i18n="ui.retryHint">${translate('ui.retryHint')}</p></div>
+    ${SOURCE_ROW}
   </section>
 
   <section class="m-screen m-card m-debrief" data-s="complete" data-i18n-aria="ui.debrief" aria-label="${translate('ui.debrief')}">
@@ -1421,6 +1426,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     </div>
     <div class="m-actions col">${nextLevelActions}<r-button class="btn${nextLevelId ? '' : ' primary'}"${nextLevelId ? '' : ' type="primary"'} data-act="redeploy" data-i18n="ui.redeploy">${translate('ui.redeploy')}</r-button>
       <p class="m-note m-act-hint" data-i18n="ui.redeployHint">${translate('ui.redeployHint')}</p></div>
+    ${SOURCE_ROW}
   </section>
 
   <div class="panel" role="dialog" aria-modal="true" data-i18n-aria="ui.panelAria" aria-label="${translate('ui.panelAria')}" tabindex="-1" hidden>
@@ -1473,6 +1479,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <div class="row"><label id="l-rm" data-i18n="ui.reduceMotion">${translate('ui.reduceMotion')}</label><button class="toggle" data-act="a11y-motion" aria-labelledby="l-rm" aria-pressed="false"><i></i><span>${translate('ui.off')}</span></button></div>
       <p class="panel-note" data-f="qnote"></p>
       <p class="panel-note"><a href="/licenses.txt" target="_blank" rel="noopener" data-i18n="ui.licences">${translate('ui.licences')}</a></p>
+      ${SOURCE_ROW}
     </div>
     <div class="panel-b" data-pane="controls" hidden>
       <h3 data-i18n="ui.kbMouse">${translate('ui.kbMouse')}</h3>${hudKeysHtml()}
@@ -1480,6 +1487,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
       <h3 data-i18n="ui.touch">${translate('ui.touch')}</h3>${hudTouchHelpHtml()}
       <h3 data-i18n="ui.gamepad">${translate('ui.gamepad')}</h3>
       <p class="panel-note" data-i18n="ui.gamepadNote">${translate('ui.gamepadNote')}</p>
+      ${SOURCE_ROW}
     </div>
     <div class="panel-b" data-pane="challenges" data-f="ch-pane" hidden></div>
   </div>
@@ -1803,7 +1811,7 @@ function mTitleMain(root: MenuRoot, title: MenuActions) {
     }).join('');
     pane.innerHTML = `<h3>${translate('ui.loadout')}</h3>${gear}<p class="panel-note">${translate(
       'ui.loadoutNote',
-    )}</p><h3>${translate('ui.challengesDone', { n: state.done.length, total: CHALLENGES.length })}</h3><ul class="ch-list">${list}</ul>`;
+    )}</p><h3>${translate('ui.challengesDone', { n: state.done.length, total: CHALLENGES.length })}</h3><ul class="ch-list">${list}</ul>${SOURCE_ROW}`;
   }
   function toggleGear(id: LoadoutId): void {
     const state = loadChallengeState();
