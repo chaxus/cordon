@@ -14,9 +14,8 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** é um tiro em primeira pessoa gratuito no navegador, com um motor WebGPU escrito à mão. Sem motor de jogo,
-sem Three.js em tempo de execução, sem downloads de texturas, modelos ou áudio: edifícios, armas, materiais, sons e
-música são gerados no seu navegador.
+**Cordon** é um tiro em primeira pessoa gratuito no navegador. Sem downloads de texturas, modelos ou áudio: edifícios,
+armas, materiais, sons e música são gerados no seu navegador.
 
 **Jogar:** [cordon.chaxus.com](https://cordon.chaxus.com) — precisa de um browser com WebGPU (Chrome, Edge, Safari ou
 Firefox recentes). Pode instalar como PWA; visitas seguintes carregam pelo service worker.

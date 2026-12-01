@@ -14,9 +14,8 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** ist ein kostenloser Ego-Shooter im Browser auf einem handgeschriebenen WebGPU-Renderer. Keine Game-Engine,
-kein Three.js zur Laufzeit, keine Downloads von Texturen, Modellen oder Audio: Gebäude, Waffen, Materialien, Sounds und
-Musik entstehen im Browser.
+**Cordon** ist ein kostenloser Ego-Shooter im Browser. Keine Downloads von Texturen, Modellen oder Audio: Gebäude,
+Waffen, Materialien, Sounds und Musik entstehen im Browser.
 
 **Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com) — braucht einen Browser mit WebGPU (aktuelles Chrome, Edge,
 Safari oder Firefox). Als PWA aus dem Browser-Menü installierbar; erneute Besuche laden über den Service Worker.
