@@ -30,8 +30,12 @@ describe('SEO, GEO, and agent-discovery metadata', () => {
     const questions = (faq?.['mainEntity'] as unknown[]) ?? [];
     expect(questions.length).toBeGreaterThanOrEqual(6);
 
-    // Semantic fallback inside #shell for non-JS crawlers (replaced by mountShell at runtime)
-    expect(html).toMatch(/<div id="shell">[\s\S]*?<main>[\s\S]*?<h1>[\s\S]*?<\/main>/);
+    // Semantic fallback inside #shell for non-JS crawlers (visually hidden pre-boot, replaced by mountShell at runtime)
+    expect(html).toMatch(
+      /<div id="shell">[\s\S]*?<main class="sr-only">[\s\S]*?<h1>[\s\S]*?<\/main>/,
+    );
+    expect(html).toMatch(/\.sr-only\s*\{/);
+    expect(html).toMatch(/background:\s*#0a0a0b/);
     // Discovery alternate links
     expect(html).toMatch(/rel="alternate"[^>]*href="\/llms\.txt"/);
     expect(html).toMatch(/rel="alternate"[^>]*href="\/llms-full\.txt"/);

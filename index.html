@@ -182,10 +182,29 @@
         ]
       }
     </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0a0a0b;
+        color: #d4d4d8;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
   </head>
   <body>
     <div id="shell">
-      <main>
+      <main class="sr-only">
         <h1>Cordon — Free Browser First-Person Shooter</h1>
         <p>
           Cordon is a free, open-source first-person shooter that runs directly in your browser.
