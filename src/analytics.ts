@@ -35,3 +35,15 @@ export function initAnalytics(): void {
   script.src = GTAG_SRC;
   document.head.append(script);
 }
+
+/** Sends a lightweight GA4 custom event; safely no-ops in dev, SSR, or unit tests. */
+export function trackEvent(name: string, params?: Record<string, string | number | boolean>): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const win = window as AnalyticsWindow;
+  if (typeof win.gtag !== 'function') {
+    return;
+  }
+  win.gtag('event', name, params ?? {});
+}

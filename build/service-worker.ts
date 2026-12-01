@@ -31,7 +31,9 @@ const shellFiles = (): string[] => {
   return [...files].sort();
 };
 
-/** Emit dist/sw.js at build time: precache entry static import closure (including main engine chunk), styles, and fonts (lazy icons cached on demand via /assets/ cache-first). */
+/** Emit dist/sw.js at build time: precache entry + dynamic engine closure, styles, and fonts (lazy icons cached on demand via /assets/ cache-first). */
+const CORE_CHUNKS = new Set(['index', 'chrome', 'prop-builders', 'level-kit', 'fx-synth']);
+
 export const serviceWorker = (): Plugin => ({
   name: 'cordon-service-worker',
   apply: 'build',
@@ -42,8 +44,14 @@ export const serviceWorker = (): Plugin => ({
       if (!file.startsWith('assets/') || file.endsWith('.map')) continue;
       if (item.type === 'asset') {
         if (file.endsWith('.css') || file.endsWith('.woff2')) wanted.add(file);
-      } else if (item.isEntry || item.name === 'index') {
+      } else if (item.isEntry || CORE_CHUNKS.has(item.name)) {
         queue.push(file);
+        // Entry dynamically imports `./engine`; include its dynamic targets so offline boot works.
+        if (item.isEntry) {
+          for (const dyn of item.dynamicImports) {
+            if (dyn.startsWith('assets/')) queue.push(dyn);
+          }
+        }
       }
     }
     while (queue.length) {
