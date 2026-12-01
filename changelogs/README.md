@@ -9,21 +9,26 @@ Outcomes live in code and git history; process lives here. Humans and agents sho
 
 File names sort by date only; order within a day is in the index table below.
 
-## Structure per entry
+## Structure per entry (exhaustive / 事无巨细)
 
-1. **Context**: why we did it, starting state
-2. **Thinking and evaluation**: options considered, why this path (including rejected ones)
-3. **Approach**: what changed, key design choices
-4. **Problems and fixes**: pitfalls, root cause, fix (file-level detail)
+1. **Context**: why we did it, starting state; related prior entries
+2. **Thinking and evaluation**: options table with Chosen / Rejected / Deferred and reasons
+3. **Approach**: what changed (file paths), key design choices
+4. **Problems and fixes**: every pitfall in the session, root cause, fix (file-level)
 5. **Verification**: what we ran, numbers, what we did not verify
 6. **Leftovers**: unfinished work, known gaps, next steps
 
-Facts and judgments at the time only; mark speculation explicitly. State measurement conditions clearly (DPR, capped at 60 or not, headless vs headed).
+One-line summaries are not done. Facts and judgments at the time only; mark speculation explicitly. State measurement conditions clearly (DPR, capped at 60 or not, headless vs headed).
+
+### Never put privacy or security material here
+
+No API tokens, OAuth client secrets/private keys, passwords, personal emails, account/user IDs, raw cookies, or private console fields. OK: public URLs, cookie **names**, config paths, secret slot names (`wrangler secret put NAME`). Never paste secret values.
 
 ## Index
 
 | Date       | File                                                                                                     | One-liner                                                                                                                                                                                                                                     |
 | ---------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-01 | [2026-12-01-changelogs-exhaustive-no-secrets.md](2026-12-01-changelogs-exhaustive-no-secrets.md)         | Require exhaustive changelogs; forbid privacy/security material in notes                                                                                                                          |
 | 2026-11-29 | [2026-11-29-csp-and-audio-autoplay.md](2026-11-29-csp-and-audio-autoplay.md)                             | Allow Cloudflare Web Analytics beacon in CSP and defer AudioContext + loop starts until user gesture to eliminate console errors/warnings                                                                                                     |
 | 2026-11-29 | [2026-11-29-pad-touch-weapon-switch.md](2026-11-29-pad-touch-weapon-switch.md)                           | Weapon switching on gamepad (D-pad right / down) and touch (tap the weapon strip)                                                                                                                                                             |
 | 2026-11-29 | [2026-11-29-readme.md](2026-11-29-readme.md)                                                             | README rewritten: the game, controls on every device, what is in it, project layout, development                                                                                                                                              |
