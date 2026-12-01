@@ -59,12 +59,12 @@ fn puddle(xz: vec2f) -> f32 {
     let dirx = (f32(k) - 2.5) / 2.5 * (0.7 + 0.5 * jit);
     let c = vec2f(dirx * t * 0.9, (0.3 + 0.5 * fract(jit * 3.7)) * sin(3.14159 * t));
     let d = length((q - c) * vec2f(1.0, 1.6));
-    a += smoothstep(0.12, 0.0, d);
+    a += (1.0 - smoothstep(0.0, 0.12, d));
   }
   // Central jet: up first half, collapses second half
-  let jet = smoothstep(0.08, 0.0, abs(q.x)) * step(q.y, 0.7 * sin(3.14159 * min(1.0, t * 1.6)));
+  let jet = (1.0 - smoothstep(0.0, 0.08, abs(q.x))) * step(q.y, 0.7 * sin(3.14159 * min(1.0, t * 1.6)));
   // Expanding ring at impact
-  let ring = smoothstep(0.06, 0.0, abs(length(vec2f(q.x, q.y * 6.0)) - t)) * step(q.y, 0.08);
+  let ring = (1.0 - smoothstep(0.0, 0.06, abs(length(vec2f(q.x, q.y * 6.0)) - t))) * step(q.y, 0.08);
   let alpha = clamp(a * 0.9 + jet * 0.8 + ring * 0.6, 0.0, 1.0) * in.a;
   if (alpha < 0.003) { discard; }
   return vec4f(in.col, alpha);

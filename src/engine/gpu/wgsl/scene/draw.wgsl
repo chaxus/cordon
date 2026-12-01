@@ -306,7 +306,7 @@ fn triSample(t: texture_2d<f32>, tri: Tri) -> vec4f {
     let slW = obj.slWet.x * obj.slMisc.y * slExpo;
     slWetK = slW * mix(obj.slWetP.z * (0.55 + 0.9 * slStreak), 0.75 + 0.5 * slMac, slUp);
     if (!triplanar) {
-      let slLow = smoothstep(0.5, 0.0, slPos.y) * (1.0 - slUp) * slExpo;
+      let slLow = (1.0 - smoothstep(0.0, 0.5, slPos.y)) * (1.0 - slUp) * slExpo;
       slWetK += slW * slLow * 0.6;
       let slLg = 1.0 - slLow * min(obj.slMacro.w, 0.5) * 0.45;
       sampled = vec4f(sampled.rgb * slLg, sampled.a);
