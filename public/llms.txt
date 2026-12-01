@@ -1,6 +1,6 @@
 # Cordon
 
-> Cordon is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer (TypeScript, no game engine, no Three.js at runtime). Every mesh, texture, sound and piece of music is generated in the browser; nothing but the page is downloaded. Open source (MIT) by chaxus (https://chaxus.com/).
+> Cordon is a free first-person shooter that runs in the browser. Every mesh, texture, sound and piece of music is generated in the browser; nothing but the page is downloaded. Open source (MIT) by chaxus (https://chaxus.com/).
 
 Play: https://cordon.chaxus.com/ — needs a browser with WebGPU (recent Chrome, Edge, Safari or Firefox). Works with mouse and keyboard, gamepad, or touch (phones in landscape or portrait). Can be installed as a PWA.
 

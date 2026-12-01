@@ -14,7 +14,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** 是一款免费的浏览器第一人称射击：手写 WebGPU 渲染器，没有游戏引擎，运行时不用 Three.js，也不下载贴图、模型或音频——建筑、武器、材质、音效和音乐都在浏览器里生成。
+**Cordon** 是一款免费的浏览器第一人称射击：不下载贴图、模型或音频——建筑、武器、材质、音效和音乐都在浏览器里生成。
 
 **游玩：** [cordon.chaxus.com](https://cordon.chaxus.com) — 需要支持 WebGPU 的较新 Chrome、Edge、Safari 或 Firefox。可从浏览器菜单安装为 PWA；再次访问由 Service Worker 加载。
 

@@ -14,9 +14,8 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** is a free first-person shooter that runs in the browser on a hand-written WebGPU renderer. No game engine,
-no Three.js at runtime, no texture, model or audio downloads: every building, weapon, texture, sound and piece of music
-is generated in your browser.
+**Cordon** is a free first-person shooter that runs in the browser. No texture, model or audio downloads: every
+building, weapon, texture, sound and piece of music is generated in your browser.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com) — needs a browser with WebGPU (recent Chrome, Edge, Safari or
 Firefox). Install it as an app from the browser menu (PWA); repeat visits load from the service worker.

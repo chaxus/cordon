@@ -14,8 +14,8 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon**은 손으로 작성한 WebGPU 렌더러로 동작하는 무료 브라우저 1인칭 슈터입니다. 게임 엔진 없음, 런타임에
-Three.js 없음, 텍스처·모델·오디오 다운로드 없음 — 건물, 무기, 재질, 효과음, 음악은 모두 브라우저에서 생성됩니다.
+**Cordon**은 무료 브라우저 1인칭 슈터입니다. 텍스처·모델·오디오 다운로드 없음 — 건물, 무기, 재질, 효과음, 음악은
+모두 브라우저에서 생성됩니다.
 
 **플레이:** [cordon.chaxus.com](https://cordon.chaxus.com) — WebGPU를 지원하는 최신 Chrome, Edge, Safari 또는
 Firefox가 필요합니다. 브라우저 메뉴에서 PWA로 설치할 수 있으며, 재방문 시 Service Worker에서 로드합니다.
