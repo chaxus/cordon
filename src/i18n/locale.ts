@@ -94,12 +94,18 @@ const STORAGE_KEY = 'ran-locale',
     }
     const secure =
       typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
-    // Host-only write first so localhost / preview still persist; then try the
-    // shared parent domain so cordon ↔ atlas ↔ ran can read the same choice.
-    document.cookie = `${STORAGE_KEY}=${encodeURIComponent(locale)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
-    if (typeof location !== 'undefined' && location.hostname.endsWith('chaxus.com')) {
+    const isSharedHost =
+      typeof location !== 'undefined' &&
+      (location.hostname === 'chaxus.com' || location.hostname.endsWith('.chaxus.com'));
+    if (isSharedHost) {
+      // Clear any legacy host-only cookie so `document.cookie` never carries duplicate `ran-locale`
+      // entries when another *.chaxus.com site updates the shared `.chaxus.com` cookie.
+      document.cookie = `${STORAGE_KEY}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
       document.cookie = `${STORAGE_KEY}=${encodeURIComponent(locale)}; Path=/; Domain=${COOKIE_DOMAIN}; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+      return;
     }
+    // Host-only write for localhost / preview deployments.
+    document.cookie = `${STORAGE_KEY}=${encodeURIComponent(locale)}; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
   },
   readPersistedLocale = (): AppLocale | null => {
     try {
