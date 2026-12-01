@@ -6,11 +6,11 @@ Sibling repos (atlas / auth) raised the changelog bar to exhaustive detail and f
 
 ## Thinking
 
-| Option | Decision | Why |
-| ------ | -------- | --- |
-| README-only tweak | **Rejected** | Agents follow `AGENTS.md` |
-| Strengthen AGENTS + changelogs/README together | **Chosen** | Align with atlas/auth/bybrowser/arc |
-| Backfill every historical entry | **Deferred** | Forward-looking standard |
+| Option                                         | Decision     | Why                                 |
+| ---------------------------------------------- | ------------ | ----------------------------------- |
+| README-only tweak                              | **Rejected** | Agents follow `AGENTS.md`           |
+| Strengthen AGENTS + changelogs/README together | **Chosen**   | Align with atlas/auth/bybrowser/arc |
+| Backfill every historical entry                | **Deferred** | Forward-looking standard            |
 
 ## What we did
 
