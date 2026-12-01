@@ -19,6 +19,7 @@ import {
   type LoadoutId,
 } from './challenges';
 import { getLocale, onLocaleChange, translate } from '../../i18n';
+import { trackEvent } from '../../analytics';
 import { missionFlowDefaults } from './mission-flow';
 import {
   hudRadioCopy,
@@ -804,6 +805,7 @@ function createGame(raw: GameContext) {
     hud.show(false);
     post.fade = 1;
     callOptional(ctx.audio, 'setIntensity', 0.15);
+    trackEvent('mission_deploy', { mission: level.id ?? 'default', retry: quick });
     setGameState('intro');
   }
   onLocaleChange((): void => {
@@ -2021,6 +2023,11 @@ function createGame(raw: GameContext) {
       grades: gradeLetters(grades),
       score: scoreInfo(lastDebrief),
       challenges: lastDebrief.challenges,
+    });
+    trackEvent('mission_complete', {
+      mission: level.id ?? 'default',
+      duration_s: Math.round(lastDebrief.time),
+      retries: lastDebrief.retries,
     });
     setGameState('complete');
   }

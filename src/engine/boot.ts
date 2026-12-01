@@ -1,4 +1,5 @@
 import { translate } from '../i18n';
+import { trackEvent } from '../analytics';
 import { Vector2, Vector3, PlaneGeometry } from './three/binds';
 import {
   createEventBus,
@@ -371,6 +372,7 @@ const boot = async function boot(): Promise<void> {
     }
   };
 
+  const bootStartedAt = performance.now();
   await bootDom('Waking the renderer (WebGPU)', 0.04);
   try {
     await Promise.all([
@@ -379,6 +381,7 @@ const boot = async function boot(): Promise<void> {
     ]);
   } catch (error: unknown) {
     if (error instanceof WebGpuUnavailableError) {
+      trackEvent('webgpu_unsupported', { reason: error.message.slice(0, 100) });
       bootBanner(
         `${error.message} — Cordon is WebGPU-only (no WebGL fallback). Use Chrome/Edge or a WebGPU build.`,
       );
@@ -645,6 +648,7 @@ const boot = async function boot(): Promise<void> {
     frameStats(ctx);
   }
   await bootDom('Ready', 1);
+  trackEvent('boot_ready', { duration_ms: Math.round(performance.now() - bootStartedAt) });
   pruneBakeCache();
   if (bootOverlay) {
     if (!showcaseName && !params['shot'] && !params['autostart']) {
