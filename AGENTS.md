@@ -63,4 +63,4 @@ Debug: `?noaudio=1` mute, `?dynres=0` disable dynamic resolution, `?q=<tier>` qu
 ## Commits
 
 - Messages: `feat: / fix: / perf: / chore: / refactor: / docs:` + description; stage only target files.
-- Main branch merges via PR only.
+- Main branch merges via PR only. Land with **Rebase and merge** (`gh pr merge --rebase`) — no merge commits, no squash. Update PR branches with `git rebase origin/main` (not merge).
