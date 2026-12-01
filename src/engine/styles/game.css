@@ -1253,27 +1253,40 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: rgba(237, 237, 239, 0.78);
+  width: 36px;
+  height: 36px;
+  color: var(--signal);
   text-decoration: none;
-  border: 0;
-  border-radius: 4px;
+  border: 1px solid rgba(237, 237, 239, 0.42);
+  border-radius: 8px;
+  background: rgba(10, 10, 11, 0.72);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 8px 20px rgba(0, 0, 0, 0.35);
   line-height: 0;
 }
 .m-gh:hover,
 .m-gh:focus-visible {
-  color: var(--bone);
+  color: var(--signal);
+  background: rgba(20, 20, 24, 0.88);
+  border-color: rgba(237, 237, 239, 0.72);
   outline: none;
 }
 .m-gh:focus-visible {
-  box-shadow: 0 0 0 1px rgba(237, 237, 239, 0.55);
+  box-shadow:
+    0 0 0 2px rgba(10, 10, 11, 0.9),
+    0 0 0 4px rgba(237, 237, 239, 0.55);
 }
 .m-gh-icon {
   display: block;
   flex-shrink: 0;
-}
-.m-telemetry .m-gh-icon {
   width: 18px;
   height: 18px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.m-telemetry .m-gh-icon {
+  width: 20px;
+  height: 20px;
 }
 .m-tag {
   font: 600 11px/1 var(--ran-font-mono);
@@ -2761,7 +2774,13 @@ html.a11y-reduce-motion .h-cue.urgent {
   border-bottom-color: currentColor;
 }
 .m-source .m-gh {
-  color: rgba(237, 237, 239, 0.88);
+  width: 32px;
+  height: 32px;
+  color: var(--signal);
+}
+.m-source .m-gh-icon {
+  width: 16px;
+  height: 16px;
 }
 
 /* touch fire-mode button: only for a weapon with two fire modes (hud.ts sets .none) */
