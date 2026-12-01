@@ -206,16 +206,39 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       : null;
   if (shaderCheck) {
     const useF16 = device.features?.has('shader-f16') === true;
+    // Soft GPUs (CI SwiftShader) can stall forever inside getCompilationInfo on a
+    // single module while the frame loop also runs. Bound each module and always
+    // flip `done` so e2e can fail with the collected errors instead of hanging.
+    const COMPILE_MS = 20_000;
     void (async () => {
-      for (const { label, code } of allShaderSources(useF16)) {
-        const info = await device.createShaderModule({ label, code }).getCompilationInfo();
-        shaderCheck.modules += 1;
-        for (const m of info.messages) {
-          if (m.type === 'error')
-            shaderCheck.errors.push(`${label}:${m.lineNum}:${m.linePos} ${m.message}`);
+      try {
+        for (const { label, code } of allShaderSources(useF16)) {
+          try {
+            const module = device.createShaderModule({ label, code });
+            const info = await Promise.race([
+              module.getCompilationInfo(),
+              new Promise<never>((_, reject) => {
+                setTimeout(
+                  () => reject(new Error(`getCompilationInfo timed out after ${COMPILE_MS}ms`)),
+                  COMPILE_MS,
+                );
+              }),
+            ]);
+            for (const m of info.messages) {
+              if (m.type === 'error') {
+                shaderCheck.errors.push(`${label}:${m.lineNum}:${m.linePos} ${m.message}`);
+              }
+            }
+          } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            shaderCheck.errors.push(`${label}: ${message}`);
+          } finally {
+            shaderCheck.modules += 1;
+          }
         }
+      } finally {
+        shaderCheck.done = true;
       }
-      shaderCheck.done = true;
     })();
   }
   const setAnimationLoop = createAnimationLoop();

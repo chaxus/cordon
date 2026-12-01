@@ -122,9 +122,20 @@ test.describe('gameplay regressions', () => {
 });
 
 test('every shader compiles without errors', async ({ page }) => {
-  test.setTimeout(240_000);
+  // ~62 modules × up to 20s soft timeout + boot; keep headroom for CI CPU.
+  test.setTimeout(360_000);
   await page.goto('/?q=test&noaudio=1&shadercheck=1', { waitUntil: 'domcontentloaded' });
   await waitUntilBooted(page);
+  const readCheck = () =>
+    page.evaluate(() => {
+      const s = (
+        globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
+      ).__stats?.();
+      return (
+        (s?.['shaderCheck'] as { done: boolean; modules: number; errors: string[] } | undefined) ??
+        null
+      );
+    });
   // SwiftShader compiles every WGSL module slowly; fail fast if the device dies mid-pass.
   await expect
     .poll(
@@ -137,26 +148,17 @@ test('every shader compiles without errors', async ({ page }) => {
           const text = (await page.locator('#fatal').textContent())?.trim() ?? '';
           throw new Error(`GPU fatal during shadercheck: ${text || '(empty #fatal)'}`);
         }
-        return page.evaluate(() => {
-          const s = (
-            globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
-          ).__stats?.();
-          const c = s?.['shaderCheck'] as { done?: boolean } | undefined;
-          return c?.done === true;
-        });
+        const c = await readCheck();
+        return c?.done === true;
       },
-      { timeout: 180_000 },
+      { timeout: 300_000 },
     )
     .toBe(true);
-  const result = await page.evaluate(() => {
-    const s = (
-      globalThis as typeof globalThis & { __stats?: () => Record<string, unknown> }
-    ).__stats?.();
-    return s?.['shaderCheck'] as { modules: number; errors: string[] };
-  });
-  expect(result.errors).toEqual([]);
+  const result = await readCheck();
+  expect(result, 'shaderCheck missing from __stats').not.toBeNull();
+  expect(result!.errors, result!.errors.join('\n')).toEqual([]);
   // Every shader listed in shader-sources.ts compiled
-  expect(result.modules).toBeGreaterThanOrEqual(59);
+  expect(result!.modules).toBeGreaterThanOrEqual(59);
 });
 
 test('a lost GPU device shows the reload banner and freezes the game', async ({ page }) => {
