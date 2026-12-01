@@ -1,10 +1,7 @@
-import { Mesh, Vector3 } from '../three/binds';
-import type { Object3D } from 'three';
-import { readDefined, makeBoxGeometry } from '../core/prelude';
-import { EMP, GRENADE, onContact, stepGrenade, type GrenadeState } from './grenades';
+import { Vector3 } from '../three/binds';
 import type { GameContext } from '../context';
 import { GameEvents } from '../core/events';
-import { atKey, saturate, clamp, damp, smoothstep, createRng } from '../core/prelude';
+import { atKey, clamp, createRng, damp, readDefined, saturate, smoothstep } from '../core/prelude';
 import { dailySeed, isDailyDate } from './daily';
 import { createRunFacts } from './run-facts';
 import { AI_EVAL_PATROL, aiEvalFocus, isAiEval } from './ai-eval-mode';
@@ -18,6 +15,7 @@ import {
   type ChallengeId,
   type LoadoutId,
 } from './challenges';
+import { EMP, GRENADE } from './grenades';
 import { getLocale, onLocaleChange, translate } from '../../i18n';
 import { trackEvent } from '../../analytics';
 import { missionFlowDefaults } from './mission-flow';
@@ -32,7 +30,7 @@ import {
 import { wantInteract, wantPause, wantResume } from './game-intent';
 import { runVariations } from '../core/run-variations';
 import { applyRun, recordKey, recordRun, type RecordOutcome } from './records';
-import { GRADE_LETTERS, gradeRun, type RunGrades } from './grading';
+import { gradeRun, type RunGrades } from './grading';
 import {
   drawMutations,
   mutationMultiplier,
@@ -41,195 +39,36 @@ import {
   type MutationId,
 } from './mutations';
 import { handfeel, patchHandfeel } from './handfeel';
-import { createMastFight, type MastLevel } from './finale';
-import { DEFAULT_LEVEL_ID, mergeMissionFlow, type LevelMissionDef } from '../world/levels';
-
+import { createMastFight } from './finale';
+import { DEFAULT_LEVEL_ID, mergeMissionFlow } from '../world/levels';
 import { log } from '../core/log';
-/** The point of birth exceeded this distance by the point of deduction: both the enemy ' s vision distance and the distance from which the shots were heard were 45 m (systems/enemes/turning.ts SIGHT.range, HEA 30.gunshot).*/
-const SPAWN_MAX_DIST = 45;
+import {
+  DIRECTOR_NEAR_M,
+  DOWNPOUR_STEP_GAIN,
+  EXTRA_MAG_ROUNDS,
+  GLASS_DAMAGE,
+  GLASS_HEALTH,
+  GRIP_SPREAD,
+  MED_POUCH_HEALTH,
+  PATROL_ELITES,
+  SPAWN_MAX_DIST,
+  SWARM_SPOTTER_HP,
+  type GameHost,
+  type GameLevel,
+  type GamePost,
+  type RelayObj,
+  type RunRelay,
+} from './game/types';
+import {
+  bestInfo as formatBestInfo,
+  debriefTakeaway,
+  gradeLetters,
+  mutationNames,
+  ratingLabel,
+  scoreInfo,
+} from './game/debrief';
+import { createOrdnanceController } from './game/ordnance';
 
-interface GamePost {
-  saturation?: number;
-  fade?: number;
-  flash?: number;
-}
-interface RelayObj {
-  id?: string;
-  label?: string;
-  pos: Vector3;
-  object?: { userData?: { setState?: (state: string) => void } };
-}
-interface CineNode {
-  pos: number[];
-  look: number[];
-}
-interface GameSpawn {
-  type: string;
-  pos: Vector3;
-}
-interface GamePlayer {
-  pos: Vector3;
-  eye: Vector3;
-  forward: Vector3;
-  enabled: boolean;
-  alive: boolean;
-  health: number;
-  maxHealth: number;
-  invulnerable: boolean;
-  reset(start: { pos: Vector3 } | null | undefined): void;
-  addShake(amount: number): void;
-}
-interface GameLevel {
-  id?: string;
-  objectives?: RelayObj[];
-  cinematicPath?: CineNode[];
-  playerStart?: { pos: Vector3 } | null;
-  extraction?: { pos: Vector3; radius?: number } | null;
-  /** After all the interactive points have been completed, the pre-evacuation guard (LevelDef.hold); the gate is full of power.*/
-  hold?: {
-    pos: Vector3;
-    radius: number;
-    seconds: number;
-    gate: { userData: { setState?: (state: string) => void; charge?: number } };
-  } | null;
-  /** Last-end signal mast (LevelDef.mast): Hit the core after all the interactive points have been completed and remove the late exit time limit.*/
-  mast?: MastLevel | null;
-  enemySpawns?: GameSpawn[];
-  mission?: LevelMissionDef | null;
-}
-interface Marker {
-  id: string;
-  short: string;
-  label: string;
-  pos: Vector3;
-  kind: string;
-}
-interface GameHud {
-  root?: { classList: { contains(name: string): boolean } };
-  reset?: () => void;
-  setRelays?: (cut: number, total: number, labelKey?: string) => void;
-  setTimer?: (seconds: number | null) => void;
-  setMarkers?: (markers: Marker[]) => void;
-  show(on: boolean): void;
-  setObjective(text: string, silent?: boolean): void;
-  message(text: string, seconds: number): void;
-  setPrompt?: (text: string | null, progress?: number) => void;
-  setZone?: (label: string | null, share?: number, outside?: string | null) => void;
-  warn?: (text: string, seconds: number) => void;
-  radio?: (
-    line: string | undefined,
-    seconds: number,
-    opts?: {
-      ifIdle?: boolean;
-      fallbackText?: string;
-      mood?: 'briefing' | 'tactical' | 'urgent' | 'fatal';
-    },
-  ) => void;
-  clearRadio?: () => void;
-}
-interface GameInput {
-  requestLock(): void;
-  exitLock(): void;
-  setGameplay?: (on: boolean) => void;
-  describeMode(): string;
-  onModeChange?: (fn: () => void) => void;
-  down(action: string): boolean;
-  pressed(action: string): boolean;
-  mode: string;
-  locked: boolean;
-  touch: boolean;
-}
-interface GameEnemy {
-  alive: boolean;
-  mode?: string;
-  pos?: Vector3;
-}
-interface GameEnemies {
-  stub?: boolean;
-  list: GameEnemy[];
-  spawn(type: string, pos: Vector3, opts: object): unknown;
-  aliveCount?: () => number;
-}
-interface GrenadeHost {
-  scene?: { add(o: Object3D): void; remove(o: Object3D): void };
-  mats?: { get(name: string, opts?: object): unknown };
-  fx?: { explosion?: (pos: Vector3, size?: number) => void };
-  combat?: { explode?: (pos: Vector3, radius: number, damage: number, from?: string) => void };
-  physics: { raycast(origin: Vector3, dir: Vector3, range: number): { dist: number } | null };
-  enemies: { raycast(origin: Vector3, dir: Vector3, range: number): { dist: number } | null };
-}
-interface GameHost {
-  render?: { post?: GamePost };
-  player: GamePlayer;
-  level: GameLevel;
-  hud: GameHud;
-  input: GameInput;
-  events: {
-    on(event: string, handler: (payload?: unknown) => void): void;
-    emit(event: string, payload?: unknown): void;
-  };
-  camera: {
-    position: Vector3;
-    lookAt(target: Vector3): void;
-    rotation: { z: number };
-    fov: number;
-    updateProjectionMatrix(): void;
-  };
-  time: { t: number };
-  params: {
-    fov?: string;
-    shot?: string;
-    autostart?: string;
-    mutations?: string;
-    daily?: string;
-    /** Evaluation stations: The director is reinforced by scripts (scripts/ai-eval.mjs).*/
-    aieval?: string;
-    /** I'll be able to write a spotter.*/
-    aifocus?: string;
-  };
-  rng: () => number;
-  physics: {
-    terrain: { min: readonly [number, number]; max: readonly [number, number]; quayX: number };
-    lineOfSight(from: Vector3, to: Vector3): boolean;
-    nav: { isWalkable(x: number, z: number): boolean };
-  };
-  enemies: GameEnemies;
-  audio?: object;
-  fx?: object;
-  combat?: { stats?: { shots: number; hits: number; kills: number } };
-  pickups?: { reset?: () => void };
-  weapon?: { reserve?: number; fireMode?: string };
-  ground?: { rainLevel?: number };
-  /** This game's picups double.*/
-  mutations?: { ids: readonly MutationId[] };
-  /** The rifles of this station are modified and the remaining grenades ( Currently scheduled for deployment).*/
-  loadout?: { suppressor: boolean; ap: boolean; launcher: boolean; grenades: number; emps: number };
-  /** Director's current state, debugging and probe reading.*/
-  director?: { tension: number; phase: string };
-  /** Target of the level of the bullet (core of the final mast), commbat.ts reading.*/
-  targets?: { raycast: ReturnType<typeof createMastFight>['raycast'] } | null;
-}
-interface RunRelay {
-  o: RelayObj;
-  id: string;
-  short: string;
-  t: number;
-  cut: boolean;
-  cutting: boolean;
-}
-
-/** For the value of the variable card, see docs/design-notes.md.*/
-const GLASS_HEALTH = 60,
-  GLASS_DAMAGE = 1.4,
-  SWARM_SPOTTER_HP = 0.6,
-  PATROL_ELITES = 2,
-  DOWNPOUR_STEP_GAIN = 0.35;
-/** How close is the enemy of war to the director's tension, rice.*/
-const DIRECTOR_NEAR_M = 15;
-/** The value Diseases of the equipment that Nutritions to Unlock.*/
-const EXTRA_MAG_ROUNDS = 30,
-  MED_POUCH_HEALTH = 20,
-  GRIP_SPREAD = 0.85;
 function createGame(raw: GameContext) {
   const ctx = raw as unknown as GameHost;
   const post: GamePost = (ctx.render && ctx.render.post) ?? {},
@@ -442,10 +281,10 @@ function createGame(raw: GameContext) {
     () => ctx.weapon?.fireMode,
   );
   /** Howitzer in flight.*/
-  const flying: { g: GrenadeState; mesh: Object3D | null; kind: 'he' | 'emp' }[] = [],
-    grenadeFrom = new Vector3(),
-    grenadeDir = new Vector3(),
-    grenadeTo = new Vector3();
+  const { launchGrenade, updateGrenades, throwEmp, clearGrenades } = createOrdnanceController(
+    ctx,
+    player,
+  );
   /** AI director (director.ts) and per-frame damage/kill tallies. */
   let director: DirectorState = initialDirector(),
     directorDamage = 0,
@@ -873,59 +712,8 @@ function createGame(raw: GameContext) {
       total: all.length,
     };
   }
-  /** The closing page is divided into one line: Handbook scores, variable multipliers, and the name of the card in this bureau.*/
-  function scoreInfo(debrief: { score: number; multiplier: number; mutations: MutationId[] }) {
-    return {
-      score: debrief.score,
-      multiplier: debrief.multiplier,
-      cards: mutationNames(debrief.mutations),
-    };
-  }
-  function mutationNames(ids: readonly MutationId[]): string {
-    return ids.map((id) => translate(`ui.mut.${id}` as const)).join(' · ');
-  }
-  /** Letter of four tranches on the settlement page.*/
-  function gradeLetters(grades: RunGrades) {
-    return {
-      time: GRADE_LETTERS[grades.time],
-      stealth: GRADE_LETTERS[grades.stealth],
-      accuracy: GRADE_LETTERS[grades.accuracy],
-      damage: GRADE_LETTERS[grades.damage],
-    };
-  }
-  /** The best results column of the settlement page: this chart, the most efficient time and highest rating for this pressure slot.*/
-  function bestInfo(record: RecordOutcome, pressure: string) {
-    return {
-      kicker: dailyRun
-        ? `${translate('ui.records')} · ${translate('ui.daily')} ${dailyRun}`
-        : `${translate('ui.records')} · ${translate(
-            pressure === 'hot'
-              ? 'ui.pressureHot'
-              : pressure === 'calm'
-                ? 'ui.pressureCalm'
-                : 'ui.pressureStandard',
-          )}`,
-      time: record.entry.bestTime,
-      rating: ratingLabel(record.entry.bestTier),
-      score: record.entry.bestScore,
-      newScore: record.prev !== null && record.newScore,
-      // First clearance doesn't count as a "upload" record. It shows only results.
-      newTime: record.prev !== null && record.newTime,
-      newTier: record.prev !== null && record.newTier,
-    };
-  }
-  /** General comment: Letter and one word, 0 = D 4 Each = S (grading.ts).*/
-  function ratingLabel(grade: number): string {
-    const word =
-      [
-        translate('ui.ratingLoud'),
-        translate('ui.ratingSteady'),
-        translate('ui.ratingClean'),
-        translate('ui.ratingSharp'),
-        translate('ui.ratingSurgical'),
-      ][grade] ?? translate('ui.ratingClean');
-    return `${GRADE_LETTERS[grade as 0] ?? 'B'} · ${word}`;
-  }
+  const bestInfo = (record: Parameters<typeof formatBestInfo>[0], pressure: string) =>
+    formatBestInfo(record, pressure, dailyRun);
   function enterPlaying(): void {
     player.enabled = true;
     hud.show(true);
@@ -974,18 +762,6 @@ function createGame(raw: GameContext) {
       return translate(levelKey('ui.takeNearBoat'));
     }
     return translate(levelKey('ui.takeMidRun'), { cut, total });
-  }
-  function debriefTakeaway(tier: number, retries: number): string {
-    if (retries > 0) {
-      return translate('ui.takeRetried', { n: retries });
-    }
-    if (tier >= 4) {
-      return translate('ui.takeSurgical');
-    }
-    if (tier >= 2) {
-      return translate('ui.takeSteady');
-    }
-    return translate('ui.takeLoud');
   }
   function syncLookMode(force: boolean): void {
     const lookMode = input.describeMode ? input.describeMode() : '';
@@ -1278,175 +1054,6 @@ function createGame(raw: GameContext) {
         callOptional(ctx.ground, 'setRain', rain);
       }
     }
-  }
-  /** Howitzer 107*/
-  function launchGrenade(): void {
-    const loadout = ctx.loadout;
-    if (!loadout?.launcher || loadout.grenades <= 0 || !player.alive) {
-      return;
-    }
-    loadout.grenades -= 1;
-    const dir = player.forward;
-    // Fire against the wall: there's a wall between the/90 and the loading point, this is a dud.
-    if ((ctx as unknown as GrenadeHost).physics.raycast(player.eye, dir, 0.7)) {
-      ctx.events.emit(GameEvents.WeaponLaunch, { pos: player.eye });
-      return;
-    }
-    const g: GrenadeState = {
-      pos: {
-        x: player.eye.x + dir.x * 0.6,
-        y: player.eye.y + dir.y * 0.6 - 0.1,
-        z: player.eye.z + dir.z * 0.6,
-      },
-      // Loading in the direction of the star and then falling only by gravity (12 m at approximately 0.9 m)
-      vel: { x: dir.x * GRENADE.speed, y: dir.y * GRENADE.speed, z: dir.z * GRENADE.speed },
-      travelled: 0,
-      age: 0,
-    };
-    let mesh: Object3D | null = null;
-    try {
-      const host = ctx as unknown as GrenadeHost;
-      mesh = new Mesh(makeBoxGeometry(0.05, 0.05, 0.09), host.mats?.get('steel_dark') as never);
-      mesh.position.set(g.pos.x, g.pos.y, g.pos.z);
-      host.scene?.add(mesh);
-    } catch (error: unknown) {
-      log.error('[game] grenade mesh failed', error);
-    }
-    flying.push({ g, mesh, kind: 'he' });
-    ctx.events.emit(GameEvents.WeaponLaunch, { pos: player.eye });
-  }
-  function updateGrenades(dt: number): void {
-    const host = ctx as unknown as GrenadeHost;
-    for (let i = flying.length - 1; i >= 0; i -= 1) {
-      const shot = flying[i];
-      if (!shot) {
-        continue;
-      }
-      const step = stepGrenade(shot.g, dt);
-      grenadeFrom.set(step.from.x, step.from.y, step.from.z);
-      grenadeDir.set(step.to.x - step.from.x, step.to.y - step.from.y, step.to.z - step.from.z);
-      const len = grenadeDir.length();
-      grenadeDir.divideScalar(Math.max(len, 1e-6));
-      const wall = host.physics.raycast(grenadeFrom, grenadeDir, len),
-        foe = host.enemies.raycast(grenadeFrom, grenadeDir, wall ? wall.dist : len),
-        hit = foe ?? wall;
-      const fuse = shot.kind === 'emp' ? EMP.fuse : GRENADE.fuse;
-      if (shot.kind === 'emp' && (hit || step.next.age >= fuse)) {
-        empBlast(
-          hit
-            ? grenadeFrom.clone().addScaledVector(grenadeDir, hit.dist)
-            : grenadeTo.set(step.to.x, step.to.y, step.to.z).clone(),
-        );
-        removeGrenadeMesh(shot.mesh);
-        flying.splice(i, 1);
-        continue;
-      }
-      if (hit || step.next.age >= fuse) {
-        const at = hit
-          ? grenadeFrom.clone().addScaledVector(grenadeDir, hit.dist)
-          : grenadeTo.set(step.to.x, step.to.y, step.to.z).clone();
-        if (!hit || onContact(step.next) === 'explode') {
-          host.fx?.explosion?.(at, 1.4);
-          host.combat?.explode?.(at, GRENADE.radius, GRENADE.damage, 'player');
-        }
-        removeGrenadeMesh(shot.mesh);
-        flying.splice(i, 1);
-        continue;
-      }
-      shot.g = step.next;
-      shot.mesh?.position.set(step.to.x, step.to.y, step.to.z);
-    }
-  }
-  /** Throws an EMP: Slower than a grenade, throws high, hits something or discharges at the time.*/
-  function throwEmp(): void {
-    const loadout = ctx.loadout;
-    if (!loadout || loadout.emps <= 0 || !player.alive) {
-      return;
-    }
-    loadout.emps -= 1;
-    // Throw it against the wall: There's a wall before the hand, and this EMP, it's a direct light on the hand, it's not going through the wall.
-    if ((ctx as unknown as GrenadeHost).physics.raycast(player.eye, player.forward, 0.5)) {
-      empBlast(player.eye.clone());
-      return;
-    }
-    const dir = player.forward,
-      g: GrenadeState = {
-        pos: {
-          x: player.eye.x + dir.x * 0.4,
-          y: player.eye.y - 0.2,
-          z: player.eye.z + dir.z * 0.4,
-        },
-        vel: { x: dir.x * EMP.speed, y: dir.y * EMP.speed + EMP.lift, z: dir.z * EMP.speed },
-        travelled: 0,
-        age: 0,
-      };
-    let mesh: Object3D | null = null;
-    try {
-      const host = ctx as unknown as GrenadeHost;
-      mesh = new Mesh(makeBoxGeometry(0.09, 0.05, 0.09), host.mats?.get('paint_blue') as never);
-      mesh.position.set(g.pos.x, g.pos.y, g.pos.z);
-      host.scene?.add(mesh);
-    } catch (error: unknown) {
-      log.error('[game] emp mesh failed', error);
-    }
-    flying.push({ g, mesh, kind: 'emp' });
-  }
-  /** EMP power discharge: a range of girdles are out of power and canine sets for a few seconds; no harm to the player.*/
-  function empBlast(at: Vector3): void {
-    let spotters = 0,
-      lurchers = 0;
-    for (const enemy of ctx.enemies.list) {
-      if (!enemy.alive || !enemy.pos || enemy.pos.distanceTo(at) > EMP.radius) {
-        continue;
-      }
-      // No impact across the wall (with commbat.explode, in the middle of the enemy)
-      if (!ctx.physics.lineOfSight(at, grenadeTo.copy(enemy.pos).setY(enemy.pos.y + 0.5))) {
-        continue;
-      }
-      const machine = enemy as GameEnemy & {
-        type?: string;
-        stunT?: number;
-        damage?: (amount: number, point: Vector3, dir: Vector3 | null, part: string) => boolean;
-      };
-      if (machine.type === 'spotter') {
-        machine.damage?.(9999, machine.pos ?? at, null, 'body');
-        spotters += 1;
-      } else if (machine.type === 'lurcher') {
-        machine.stunT = EMP.stunSec;
-        lurchers += 1;
-      }
-    }
-    const host = ctx as unknown as GrenadeHost & {
-      fx?: { sparks?: (pos: Vector3, normal: Vector3 | null, count?: number) => void };
-      render?: {
-        lightPool?: {
-          flash(
-            pos: Vector3,
-            color: number,
-            intensity: number,
-            distance: number,
-            duration: number,
-          ): void;
-        };
-      };
-    };
-    host.fx?.sparks?.(at, null, 60);
-    // A blue light
-    host.render?.lightPool?.flash(at, 0x66aaff, 90, EMP.radius * 1.6, 0.35);
-    ctx.events.emit(GameEvents.EmpBlast, { pos: at, spotters, lurchers });
-  }
-  function clearGrenades(): void {
-    for (const shot of flying) {
-      removeGrenadeMesh(shot.mesh);
-    }
-    flying.length = 0;
-  }
-  function removeGrenadeMesh(mesh: Object3D | null): void {
-    if (!mesh) {
-      return;
-    }
-    (ctx as unknown as GrenadeHost).scene?.remove(mesh);
-    (mesh as Object3D & { geometry?: { dispose?: () => void } }).geometry?.dispose?.();
   }
   function hasMutation(id: MutationId): boolean {
     return mutations.includes(id);
