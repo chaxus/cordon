@@ -2,7 +2,7 @@
 
 ## Context
 
-The product-only README (`2026-12-03-readme-product-only`) still opened with a genre label: “a free first-person shooter in the browser.” That tells a player nothing. A first rewrite listed the objectives (keycard, beacons, power feeds, boat); the owner said it still read like a checklist, not like a person selling a game.
+The product-only README (`2026-12-03-readme-product-only`) still opened with a genre label: “a free first-person shooter in the browser.” That tells a player nothing. A first rewrite listed the objectives (keycard, beacons, power feeds, boat); the owner said it still read like a checklist; a second version told it as one flowing paragraph and was still not enough: it needed a broken, fragmentary story feel.
 
 ## Thinking and evaluation
 
@@ -15,7 +15,7 @@ The product-only README (`2026-12-03-readme-product-only`) still opened with a g
 ## Approach
 
 - Replaced the opening paragraph in `README.md` and `README.{zh-CN,ja,es,pt,ko,de,fa}.md`.
-- New opening: the cordon is up and the machines still follow their last order; you go in alone in the rain, through the railyard, the harbour office and Pier 9, to a boat that will not wait; three missions, five weapons, free, open the page. Place names match each locale's mission table.
+- New opening: five fragment lines (hard line breaks with a trailing backslash) and one closing line, in all eight locales. Nothing in the fragments goes beyond the README premise and the mission table; no backstory was added.
 - Mission table, weapons, and controls are unchanged.
 
 ## Problems and fixes
@@ -24,7 +24,7 @@ None. Copy only.
 
 ## Verification
 
-- Compared each opening to the premise and mission table in the same file (cordon, machines on their last order, three places, boat, single player, five weapons).
+- Compared each opening to the premise and mission table in the same file (cordon, machines on their last order, rain, railyard, keycard, three beacons, two power feeds, boat, five weapons).
 - Ran `pnpm fmt` on the edited markdown.
 - Did not run site e2e; README is not in the production bundle.
 
