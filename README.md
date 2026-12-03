@@ -15,16 +15,14 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** is a free first-person shooter that runs in the browser. No texture, model or audio downloads: every
-building, weapon, texture, sound and piece of music is generated in your browser.
+**Cordon** is a free first-person shooter you play in the browser. Open the site and play — no install, no account.
 
-**Play:** [cordon.chaxus.com](https://cordon.chaxus.com) — needs a browser with WebGPU (recent Chrome, Edge, Safari or
-Firefox). Install it as an app from the browser menu (PWA); repeat visits load from the service worker.
+**Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
 ## The game
 
 Inside the cordon, the machines still follow the last order they were given. Three missions in a rainy harbour, played
-in order, each ending at an exit that leads to the next:
+in order; each exit leads to the next:
 
 | Mission                          | Objective                                                                        |
 | -------------------------------- | -------------------------------------------------------------------------------- |
@@ -32,9 +30,9 @@ in order, each ending at an exit that leads to the next:
 | **Harbour Office** (North Basin) | Shut down three beacons                                                          |
 | **Pier 9** (container yard)      | Cut two power feeds, destroy the signal mast's cores, escape to the boat in time |
 
-Five weapons with fictional names modelled on well-known guns — an AK-pattern rifle, an MP5-pattern SMG, a pump
-shotgun, a Glock-pattern pistol and an AWM-pattern bolt-action sniper with a scope. Ammo boxes and medkits are marked in
-the world and taken with the use key. A daily run, challenges, eight UI languages and accessibility options round it out.
+Five weapons: **TR-4** assault rifle, **VX-9** submachine gun, **M87** pump shotgun, **P12** sidearm, and **KR-338**
+bolt-action sniper with a scope. Ammo boxes and medkits are marked in the world and taken with the use key. A daily
+run, challenges, eight languages, and accessibility options are included.
 
 ### Controls
 
@@ -50,70 +48,13 @@ the world and taken with the use key. A daily run, challenges, eight UI language
 | Grenade launcher, EMP | `G`, `T`                                   | LB, D-pad ↑          | —                             |
 | Pause                 | `Esc` or `P`                               | Start                | `II`                          |
 
-Keys can be rebound in Settings, which also hold the quality preset (low to ultra; defined in `core/prelude.ts`),
-sensitivity, field of view, invert Y, aim assist (off by default), volume, radio voice, language, map, mutations,
-fullscreen and accessibility. Phones play best in landscape; portrait works too.
-
-## What is in it
-
-- **Renderer** (`src/engine/gpu`): physically based lighting, sky and per-building interior probes, cascaded soft
-  shadows, planar reflections on the wet ground, puddles with rain ripples, procedurally baked materials (ground and
-  walls at 2048 on high), HDR post chain, MSAA, dynamic resolution and automatic quality steps.
-- **Viewmodel**: procedural weapons with rounded edges, wood and cerakote finishes and curvature-based edge wear,
-  skinned arms and gloves, a camera-fixed light rig, recoil, breathing, aim sway and movement inertia.
-- **Everything procedural**: buildings with real windows and floors, props, enemies, materials, 60+ synthesized sound
-  effects and a dynamic score.
-- **Loading**: a service worker precaches the build; procedural results are cached for the next visit.
-
-## Project layout
-
-| Path                            | What                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------- |
-| `src/engine/gpu`                | WebGPU renderer (WGSL in `gpu/wgsl`); reads only the `RenderList`           |
-| `src/engine/render`             | Scene → `RenderList` extraction, automatic quality steps                    |
-| `src/engine/systems`            | Game systems: player, weapon, enemies, HUD, audio, input, missions, pickups |
-| `src/engine/world`              | Levels, buildings, ground, water                                            |
-| `src/engine/props`, `materials` | Procedural props and baked materials                                        |
-| `src/i18n`                      | Eight locales                                                               |
-| `build/`                        | Build steps for `vite.config.ts`: service worker, license notices, chunks   |
-| `public/`                       | Manifest, icons, `robots.txt`, `sitemap.xml`, `llms.txt`                    |
-| `e2e/`, `scripts/`              | Playwright tests, benchmarks                                                |
-| `docs/`, `changelogs/`          | Design notes and roadmaps; a process note for every change                  |
-
-Coding agents (and people) start at [`AGENTS.md`](AGENTS.md); [`llms.txt`](public/llms.txt) describes the game for AI
-search.
-
-## Development
-
-```bash
-pnpm install
-pnpm dev
-```
-
-| Command          | Purpose                                                              |
-| ---------------- | -------------------------------------------------------------------- |
-| `pnpm typecheck` | `tsc --noEmit`                                                       |
-| `pnpm lint`      | oxlint (`--deny-warnings`)                                           |
-| `pnpm fmt:check` | oxfmt                                                                |
-| `pnpm test`      | vitest: shim parity, GPU units, gameplay                             |
-| `pnpm build`     | typecheck + production build                                         |
-| `pnpm test:e2e`  | Playwright against `pnpm preview` (build first)                      |
-| `pnpm bench`     | Alternating benchmarks (`scripts/bench.mjs`, needs a running server) |
-| `pnpm deploy`    | Build and publish to Cloudflare Pages                                |
-
-URL parameters for debugging: `?q=<low|medium|high|ultra>`, `?level=<railyard|office|berth4>`, `?lang=<locale>`,
-`?noaudio=1`, `?dynres=0`, `?seed=<n>`, `?cells=<m>`, `?show=weapon`. In the console: `window.__stats()`,
-`window.__G`.
-
-Further reading: [performance roadmap](docs/performance-roadmap.md), [AAA gap analysis](docs/aaa-gap-analysis.md),
-[technology choice](docs/tech-selection.md), [architecture](docs/architecture.md), [design notes](docs/design-notes.md).
+Keys can be rebound in Settings. Settings also cover graphics quality, look sensitivity, field of view, invert Y, aim
+assist (off by default), volume, radio voice, language, map, mutations, fullscreen, and accessibility. Phones play best
+in landscape; portrait works too.
 
 ## Languages
 
-English, 简体中文, 日本語, Español, Português, 한국어, Deutsch and فارسی — the same eight as
-[ran.chaxus.com](https://ran.chaxus.com/). The choice is stored as `ran-locale` (and a `.chaxus.com` cookie) so it is
-shared with [chaxus.com](https://chaxus.com) and ran. Radio voice uses the browser's speech voices and falls back to
-English when a language pack is missing.
+English, 简体中文, 日本語, Español, Português, 한국어, Deutsch, and فارسی.
 
 ## License
 

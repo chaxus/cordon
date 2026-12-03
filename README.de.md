@@ -15,11 +15,9 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** ist ein kostenloser Ego-Shooter im Browser. Keine Downloads von Texturen, Modellen oder Audio: Gebäude,
-Waffen, Materialien, Sounds und Musik entstehen im Browser.
+**Cordon** ist ein kostenloser Ego-Shooter im Browser. Seite öffnen und spielen — ohne Installation, ohne Konto.
 
-**Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com) — braucht einen Browser mit WebGPU (aktuelles Chrome, Edge,
-Safari oder Firefox). Als PWA aus dem Browser-Menü installierbar; erneute Besuche laden über den Service Worker.
+**Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
 ## Das Spiel
 
@@ -28,91 +26,35 @@ Hafen, der Reihe nach; jeder Ausgang führt zur nächsten:
 
 | Mission                       | Ziel                                                                    |
 | ----------------------------- | ----------------------------------------------------------------------- |
-| **Güterbahnhof** (North Spur) | Keycard für das Tor holen, dann das Torpanel halten, bis es geladen ist |
-| **Hafenamt** (North Basin)    | Drei Beacon ausschalten                                                 |
-| **Pier 9** (Containerhof)     | Zwei Stromzuleitungen kappen, Mastkerne zerstören, rechtzeitig zum Boot |
+| **Bahnhofsgelände** (North Spur) | Hol die Gate-Keycard und halte das Gate-Panel, bis es geladen ist    |
+| **Hafenamt** (North Basin)    | Schalte drei Beacon ab                                                  |
+| **Pier 9** (Containerhof)     | Kappe zwei Stromzufuhren, zerstöre die Mast-Kerne, entkomme rechtzeitig zum Boot |
 
-Fünf Waffen mit fiktiven Namen nach bekannten Vorbildern: AK-artiges Gewehr, MP5-artiges SMG, Pumpgun, Glock-artige
-Pistole und AWM-artiger Bolt-Action-Scharfschütze mit Zielfernrohr. Munitionskisten und Medkits sind in der Welt
-markiert und werden mit der Benutzen-Taste genommen. Dazu Daily Run, Challenges, acht UI-Sprachen und Barrierefreiheit.
+Fünf Waffen: Sturmgewehr **TR-4**, Maschinenpistole **VX-9**, Pumpgun **M87**, Pistole **P12** und Repetier-Scharfschützengewehr
+**KR-338** mit Zielfernrohr. Munitionskisten und Medkits sind in der Welt markiert und werden mit der Benutzen-Taste
+aufgenommen. Täglicher Lauf, Herausforderungen, acht Sprachen und Barrierefreiheitsoptionen gehören dazu.
 
 ### Steuerung
 
-|                          | Tastatur und Maus                           | Gamepad                      | Touch                     |
-| ------------------------ | ------------------------------------------- | ---------------------------- | ------------------------- |
-| Bewegen / Blick          | `W` `A` `S` `D` / Maus                      | Sticks                       | linker / rechter Daumen   |
-| Schießen / Zielen        | links / rechts                              | RT / LT                      | `FIRE` / `AIM`            |
-| Nachladen                | `R`                                         | `X`                          | `RLD`                     |
-| Benutzen / Aufnehmen     | `E` (halten bei Zielen, tippen bei Pickups) | `Y`                          | `USE` (in Reichweite)     |
-| Springen, Sprint, Ducken | `Space`, `Shift`, `C` oder `Ctrl`           | A, L3, B                     | `JUMP`                    |
-| Waffen                   | `1`–`5`, Rad, `Q` vorherige                 | D-Pad → nächste, ↓ vorherige | Waffenleiste tippen       |
-| Nahkampf, Feuermodus     | `F` oder `V`, `B`                           | RB oder R3, D-Pad ←          | Modus-Taste (Gewehr, SMG) |
-| Granatwerfer, EMP        | `G`, `T`                                    | LB, D-Pad ↑                  | —                         |
-| Pause                    | `Esc` oder `P`                              | Start                        | `II`                      |
+|                         | Tastatur und Maus                          | Gamepad              | Touch                         |
+| ----------------------- | ------------------------------------------ | -------------------- | ----------------------------- |
+| Bewegen / Blick         | `W` `A` `S` `D` / Maus                     | Sticks               | linker Daumen / rechter       |
+| Schießen / Zielen       | linke / rechte Taste                       | RT / LT              | `FIRE` / `AIM`                |
+| Nachladen               | `R`                                        | `X`                  | `RLD`                         |
+| Benutzen / Aufnehmen    | `E` (halten bei Zielen, tippen bei Pickups)| `Y`                  | `USE` (erscheint in Reichweite)|
+| Springen, Sprint, Ducken| `Space`, `Shift`, `C` oder `Ctrl`          | A, L3, B             | `JUMP`                        |
+| Waffen                  | `1`–`5`, Rad, `Q` letzte                   | D-Pad → nächste, ↓   | Waffenleiste tippen           |
+| Nahkampf, Feuermodus    | `F` oder `V`, `B`                          | RB oder R3, D-Pad ←  | Modus-Taste (Gewehr, SMG)     |
+| Granatwerfer, EMP       | `G`, `T`                                   | LB, D-Pad ↑          | —                             |
+| Pause                   | `Esc` oder `P`                             | Start                | `II`                          |
 
-Tasten sind in den Einstellungen umbelegbar, dazu Qualität (low–ultra; `core/prelude.ts`), Empfindlichkeit, FOV, Y
-invertieren, Zielhilfe (standardmäßig aus), Lautstärke, Funkstimme, Sprache, Karte, Mutationen, Vollbild und
-Barrierefreiheit. Am Handy am besten quer; Hochformat geht auch.
-
-## Inhalt
-
-- **Renderer** (`src/engine/gpu`): physikalische Beleuchtung, Himmel und Interior-Probes je Gebäude, kaskadierte weiche
-  Schatten, planare Reflexion auf nassem Boden, Pfützen mit Regenwellen, prozedural gebackene Materialien (Boden und
-  Wände auf high bei 2048), HDR-Post, MSAA, dynamische Auflösung und automatische Qualitätsstufen.
-- **Viewmodel**: prozedurale Waffen mit abgerundeten Kanten, Holz und Cerakote, krümmungsbasiertem Kantenverschleiß,
-  geskinnten Armen und Handschuhen, kamerafestem Licht, Rückstoß, Atmung, Zielschwanken und Bewegungsinertia.
-- **Alles prozedural**: Gebäude mit echten Fenstern und Stockwerken, Props, Gegner, Materialien, 60+ synthetisierte
-  Effekte und ein dynamischer Score.
-- **Laden**: Service Worker precacht den Build; prozedurale Ergebnisse werden für den nächsten Besuch gecacht.
-
-## Projektstruktur
-
-| Pfad                            | Was                                                                    |
-| ------------------------------- | ---------------------------------------------------------------------- |
-| `src/engine/gpu`                | WebGPU-Renderer (WGSL in `gpu/wgsl`); liest nur `RenderList`           |
-| `src/engine/render`             | Szene → `RenderList`-Extraktion, automatische Qualität                 |
-| `src/engine/systems`            | Systeme: Spieler, Waffe, Gegner, HUD, Audio, Input, Missionen, Pickups |
-| `src/engine/world`              | Level, Gebäude, Boden, Wasser                                          |
-| `src/engine/props`, `materials` | Prozedurale Props und gebackene Materialien                            |
-| `src/i18n`                      | Acht Locales                                                           |
-| `build/`                        | Build-Schritte für `vite.config.ts`: Service Worker, Lizenzen, Chunks  |
-| `public/`                       | Manifest, Icons, `robots.txt`, `sitemap.xml`, `llms.txt`               |
-| `e2e/`, `scripts/`              | Playwright-Tests, Benches                                              |
-| `docs/`, `changelogs/`          | Design und Roadmaps; Prozessnotiz zu jeder Änderung                    |
-
-Agenten (und Menschen) starten bei [`AGENTS.md`](AGENTS.md); [`llms.txt`](public/llms.txt) beschreibt das Spiel für KI.
-
-## Entwicklung
-
-```bash
-pnpm install
-pnpm dev
-```
-
-| Befehl           | Zweck                                                  |
-| ---------------- | ------------------------------------------------------ |
-| `pnpm typecheck` | `tsc --noEmit`                                         |
-| `pnpm lint`      | oxlint (`--deny-warnings`)                             |
-| `pnpm fmt:check` | oxfmt                                                  |
-| `pnpm test`      | vitest: Shim-Parität, GPU-Units, Gameplay              |
-| `pnpm build`     | typecheck + Produktionsbuild                           |
-| `pnpm test:e2e`  | Playwright gegen `pnpm preview` (zuerst bauen)         |
-| `pnpm bench`     | Wechselnde Benches (`scripts/bench.mjs`, Server nötig) |
-| `pnpm deploy`    | Bauen und auf Cloudflare Pages veröffentlichen         |
-
-Debug-URL-Parameter: `?q=<low|medium|high|ultra>`, `?level=<railyard|office|berth4>`, `?lang=<locale>`,
-`?noaudio=1`, `?dynres=0`, `?seed=<n>`, `?cells=<m>`, `?show=weapon`. Konsole: `window.__stats()`,
-`window.__G`.
-
-Weiterlesen: [performance roadmap](docs/performance-roadmap.md), [AAA gap](docs/aaa-gap-analysis.md),
-[tech selection](docs/tech-selection.md), [architecture](docs/architecture.md), [design notes](docs/design-notes.md).
+Tasten lassen sich in den Einstellungen neu belegen. Dort gibt es auch Grafikqualität, Empfindlichkeit, Sichtfeld,
+Y umkehren, Zielhilfe (standardmäßig aus), Lautstärke, Funkstimme, Sprache, Karte, Mutationen, Vollbild und
+Barrierefreiheit. Auf dem Handy am besten quer; Hochformat geht auch.
 
 ## Sprachen
 
-Englisch, 简体中文, 日本語, Español, Português, 한국어, Deutsch und فارسی — dieselben acht wie
-[ran.chaxus.com](https://ran.chaxus.com/). Gespeichert als `ran-locale` (und Cookie `.chaxus.com`), geteilt mit
-[chaxus.com](https://chaxus.com) und ran. Funkstimme nutzt Browserstimmen und fällt auf Englisch zurück, wenn das
-Sprachpaket fehlt.
+English, 简体中文, 日本語, Español, Português, 한국어, Deutsch und فارسی.
 
 ## Lizenz
 
