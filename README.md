@@ -15,7 +15,13 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-The cordon went up, and the machines inside the harbour are still following their last order. You go in alone, in the rain: across the railyard, into the harbour office, then out along Pier 9 to a boat that won't wait. Three missions, five weapons, free — open the page and you're in.
+The cordon went up.\
+Inside, the machines are still carrying out their last order.\
+Rain. A railyard. One keycard.\
+Three beacons. Two power feeds.\
+A boat that won't wait.
+
+Three missions, five weapons, free. Open the page and you're in.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

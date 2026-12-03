@@ -15,7 +15,13 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-Die Absperrung steht, und die Maschinen im Hafen folgen noch immer ihrem letzten Befehl. Du gehst allein hinein, im Regen: über das Bahnhofsgelände, durch das Hafenamt und über Pier 9 zu einem Boot, das nicht warten wird. Drei Missionen, fünf Waffen, kostenlos — Seite öffnen, und du bist drin.
+Die Absperrung steht.\
+Drinnen führen die Maschinen noch ihren letzten Befehl aus.\
+Regen. Ein Bahnhofsgelände. Eine Schlüsselkarte.\
+Drei Baken. Zwei Stromleitungen.\
+Ein Boot, das nicht warten wird.
+
+Drei Missionen, fünf Waffen, kostenlos. Seite öffnen, und du bist drin.
 
 **Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

@@ -15,7 +15,13 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-Levantaron el cordón, pero las máquinas del puerto siguen cumpliendo su última orden. Entras solo, bajo la lluvia: cruzas el patio ferroviario, pasas por la oficina del puerto y sales por el Pier 9 hacia un barco que no va a esperar. Tres misiones, cinco armas, gratis: abre la página y estás dentro.
+Levantaron el cordón.\
+Dentro, las máquinas siguen cumpliendo su última orden.\
+Lluvia. Un patio ferroviario. Una tarjeta de acceso.\
+Tres balizas. Dos líneas de energía.\
+Un barco que no va a esperar.
+
+Tres misiones, cinco armas, gratis. Abre la página y ya estás dentro.
 
 **Jugar:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
