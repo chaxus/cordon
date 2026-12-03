@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** ist ein kostenloser Ego-Shooter im Browser. Seite öffnen und spielen — ohne Installation, ohne Konto.
+**Cordon**: drei Missionen in einem regnerischen Hafen. Schlüsselkarte holen und das Tor öffnen, drei Baken abschalten, zwei Stromleitungen kappen und das Boot erreichen, bevor die Zeit abläuft. Seite öffnen und spielen.
 
 **Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

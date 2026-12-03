@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** is a free first-person shooter you play in the browser. Open the site and play — no install, no account.
+**Cordon**: three missions in a rainy harbour. Take the keycard and open the gate, shut down three beacons, cut two power feeds, and reach the boat before time runs out. Open the site and play.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

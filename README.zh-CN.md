@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** 是一款免费的浏览器第一人称射击。打开网站即可游玩——无需安装，无需账号。
+**Cordon**：雨夜港口三关。拿到门禁卡开闸，关掉三座信标，切断两路电源，赶在时间耗尽前上船。打开网站就能玩。
 
 **游玩：** [cordon.chaxus.com](https://cordon.chaxus.com)
 
