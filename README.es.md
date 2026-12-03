@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon**: tres misiones en un puerto bajo la lluvia. Consigue la tarjeta y abre la puerta, apaga tres balizas, corta dos líneas de energía y llega al barco antes de que se acabe el tiempo. Abre el sitio y juega.
+Levantaron el cordón, pero las máquinas del puerto siguen cumpliendo su última orden. Entras solo, bajo la lluvia: cruzas el patio ferroviario, pasas por la oficina del puerto y sales por el Pier 9 hacia un barco que no va a esperar. Tres misiones, cinco armas, gratis: abre la página y estás dentro.
 
 **Jugar:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
