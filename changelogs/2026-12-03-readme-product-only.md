@@ -8,11 +8,11 @@ drop) left those sections intact.
 
 ## Thinking and evaluation
 
-| Option | Decision | Why |
-| ------ | -------- | --- |
-| Keep a short “for contributors” block with `AGENTS.md` / `pnpm` | Rejected | User asked for zero technical explanation in the README |
-| Move contributor docs only; leave “generated in browser / WebGPU / PWA” | Rejected | Those are still implementation, not product facts |
-| Eight-locale product READMEs: play link, missions, weapons, controls, languages, license | Chosen | Matches site FAQ product facts; agents still have `AGENTS.md` |
+| Option                                                                                   | Decision | Why                                                           |
+| ---------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------- |
+| Keep a short “for contributors” block with `AGENTS.md` / `pnpm`                          | Rejected | User asked for zero technical explanation in the README       |
+| Move contributor docs only; leave “generated in browser / WebGPU / PWA”                  | Rejected | Those are still implementation, not product facts             |
+| Eight-locale product READMEs: play link, missions, weapons, controls, languages, license | Chosen   | Matches site FAQ product facts; agents still have `AGENTS.md` |
 
 ## Approach
 

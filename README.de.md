@@ -24,11 +24,11 @@
 Innerhalb des Absperrungsrings folgen die Maschinen weiterhin dem letzten Befehl. Drei Missionen in einem regnerischen
 Hafen, der Reihe nach; jeder Ausgang führt zur nächsten:
 
-| Mission                       | Ziel                                                                    |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| **Bahnhofsgelände** (North Spur) | Hol die Gate-Keycard und halte das Gate-Panel, bis es geladen ist    |
-| **Hafenamt** (North Basin)    | Schalte drei Beacon ab                                                  |
-| **Pier 9** (Containerhof)     | Kappe zwei Stromzufuhren, zerstöre die Mast-Kerne, entkomme rechtzeitig zum Boot |
+| Mission                          | Ziel                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| **Bahnhofsgelände** (North Spur) | Hol die Gate-Keycard und halte das Gate-Panel, bis es geladen ist                |
+| **Hafenamt** (North Basin)       | Schalte drei Beacon ab                                                           |
+| **Pier 9** (Containerhof)        | Kappe zwei Stromzufuhren, zerstöre die Mast-Kerne, entkomme rechtzeitig zum Boot |
 
 Fünf Waffen: Sturmgewehr **TR-4**, Maschinenpistole **VX-9**, Pumpgun **M87**, Pistole **P12** und Repetier-Scharfschützengewehr
 **KR-338** mit Zielfernrohr. Munitionskisten und Medkits sind in der Welt markiert und werden mit der Benutzen-Taste
@@ -36,17 +36,17 @@ aufgenommen. Täglicher Lauf, Herausforderungen, acht Sprachen und Barrierefreih
 
 ### Steuerung
 
-|                         | Tastatur und Maus                          | Gamepad              | Touch                         |
-| ----------------------- | ------------------------------------------ | -------------------- | ----------------------------- |
-| Bewegen / Blick         | `W` `A` `S` `D` / Maus                     | Sticks               | linker Daumen / rechter       |
-| Schießen / Zielen       | linke / rechte Taste                       | RT / LT              | `FIRE` / `AIM`                |
-| Nachladen               | `R`                                        | `X`                  | `RLD`                         |
-| Benutzen / Aufnehmen    | `E` (halten bei Zielen, tippen bei Pickups)| `Y`                  | `USE` (erscheint in Reichweite)|
-| Springen, Sprint, Ducken| `Space`, `Shift`, `C` oder `Ctrl`          | A, L3, B             | `JUMP`                        |
-| Waffen                  | `1`–`5`, Rad, `Q` letzte                   | D-Pad → nächste, ↓   | Waffenleiste tippen           |
-| Nahkampf, Feuermodus    | `F` oder `V`, `B`                          | RB oder R3, D-Pad ←  | Modus-Taste (Gewehr, SMG)     |
-| Granatwerfer, EMP       | `G`, `T`                                   | LB, D-Pad ↑          | —                             |
-| Pause                   | `Esc` oder `P`                             | Start                | `II`                          |
+|                          | Tastatur und Maus                           | Gamepad             | Touch                           |
+| ------------------------ | ------------------------------------------- | ------------------- | ------------------------------- |
+| Bewegen / Blick          | `W` `A` `S` `D` / Maus                      | Sticks              | linker Daumen / rechter         |
+| Schießen / Zielen        | linke / rechte Taste                        | RT / LT             | `FIRE` / `AIM`                  |
+| Nachladen                | `R`                                         | `X`                 | `RLD`                           |
+| Benutzen / Aufnehmen     | `E` (halten bei Zielen, tippen bei Pickups) | `Y`                 | `USE` (erscheint in Reichweite) |
+| Springen, Sprint, Ducken | `Space`, `Shift`, `C` oder `Ctrl`           | A, L3, B            | `JUMP`                          |
+| Waffen                   | `1`–`5`, Rad, `Q` letzte                    | D-Pad → nächste, ↓  | Waffenleiste tippen             |
+| Nahkampf, Feuermodus     | `F` oder `V`, `B`                           | RB oder R3, D-Pad ← | Modus-Taste (Gewehr, SMG)       |
+| Granatwerfer, EMP        | `G`, `T`                                    | LB, D-Pad ↑         | —                               |
+| Pause                    | `Esc` oder `P`                              | Start               | `II`                            |
 
 Tasten lassen sich in den Einstellungen neu belegen. Dort gibt es auch Grafikqualität, Empfindlichkeit, Sichtfeld,
 Y umkehren, Zielhilfe (standardmäßig aus), Lautstärke, Funkstimme, Sprache, Karte, Mutationen, Vollbild und

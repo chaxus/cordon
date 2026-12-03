@@ -37,17 +37,17 @@ uso. Incluye partida diaria, desafíos, ocho idiomas y opciones de accesibilidad
 
 ### Controles
 
-|                           | Teclado y ratón                              | Mando                | Táctil                           |
-| ------------------------- | -------------------------------------------- | -------------------- | -------------------------------- |
-| Mover / mirar             | `W` `A` `S` `D` / ratón                      | sticks               | pulgar izq. / der.               |
-| Disparar / apuntar        | botón izq. / der.                            | RT / LT              | `FIRE` / `AIM`                   |
-| Recargar                  | `R`                                          | `X`                  | `RLD`                            |
-| Usar / recoger            | `E` (mantener en objetivos; toque en objetos)| `Y`                  | `USE` (aparece al alcance)       |
-| Saltar, sprint, agacharse | `Space`, `Shift`, `C` o `Ctrl`               | A, L3, B             | `JUMP`                           |
-| Armas                     | `1`–`5`, rueda, `Q` anterior                 | D-pad → siguiente, ↓ | toca la franja de armas          |
-| Cuerpo a cuerpo, modo     | `F` o `V`, `B`                               | RB o R3, D-pad ←     | botón de modo (rifle, SMG)       |
-| Lanzagranadas, EMP        | `G`, `T`                                     | LB, D-pad ↑          | —                                |
-| Pausa                     | `Esc` o `P`                                  | Start                | `II`                             |
+|                           | Teclado y ratón                               | Mando                | Táctil                     |
+| ------------------------- | --------------------------------------------- | -------------------- | -------------------------- |
+| Mover / mirar             | `W` `A` `S` `D` / ratón                       | sticks               | pulgar izq. / der.         |
+| Disparar / apuntar        | botón izq. / der.                             | RT / LT              | `FIRE` / `AIM`             |
+| Recargar                  | `R`                                           | `X`                  | `RLD`                      |
+| Usar / recoger            | `E` (mantener en objetivos; toque en objetos) | `Y`                  | `USE` (aparece al alcance) |
+| Saltar, sprint, agacharse | `Space`, `Shift`, `C` o `Ctrl`                | A, L3, B             | `JUMP`                     |
+| Armas                     | `1`–`5`, rueda, `Q` anterior                  | D-pad → siguiente, ↓ | toca la franja de armas    |
+| Cuerpo a cuerpo, modo     | `F` o `V`, `B`                                | RB o R3, D-pad ←     | botón de modo (rifle, SMG) |
+| Lanzagranadas, EMP        | `G`, `T`                                      | LB, D-pad ↑          | —                          |
+| Pausa                     | `Esc` o `P`                                   | Start                | `II`                       |
 
 Las teclas se pueden reasignar en Ajustes. También hay calidad gráfica, sensibilidad, campo de visión, invertir Y,
 asistencia al apuntar (desactivada por defecto), volumen, voz de radio, idioma, mapa, mutaciones, pantalla completa y
