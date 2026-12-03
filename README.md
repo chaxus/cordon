@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon**: three missions in a rainy harbour. Take the keycard and open the gate, shut down three beacons, cut two power feeds, and reach the boat before time runs out. Open the site and play.
+The cordon went up, and the machines inside the harbour are still following their last order. You go in alone, in the rain: across the railyard, into the harbour office, then out along Pier 9 to a boat that won't wait. Three missions, five weapons, free — open the page and you're in.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

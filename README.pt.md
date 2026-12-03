@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon**: três missões num porto à chuva. Pegue o cartão e abra o portão, desligue três balizas, corte duas linhas de energia e chegue ao barco antes que o tempo acabe. Abra o site e jogue.
+O cordão foi levantado, mas as máquinas do porto continuam cumprindo a última ordem. Você entra sozinho, na chuva: atravessa o pátio ferroviário, passa pelo escritório do porto e sai pelo Pier 9 rumo a um barco que não vai esperar. Três missões, cinco armas, de graça: abra a página e você já está dentro.
 
 **Jogar:** [cordon.chaxus.com](https://cordon.chaxus.com)
 

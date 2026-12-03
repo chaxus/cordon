@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon**: drei Missionen in einem regnerischen Hafen. Schlüsselkarte holen und das Tor öffnen, drei Baken abschalten, zwei Stromleitungen kappen und das Boot erreichen, bevor die Zeit abläuft. Seite öffnen und spielen.
+Die Absperrung steht, und die Maschinen im Hafen folgen noch immer ihrem letzten Befehl. Du gehst allein hinein, im Regen: über das Bahnhofsgelände, durch das Hafenamt und über Pier 9 zu einem Boot, das nicht warten wird. Drei Missionen, fünf Waffen, kostenlos — Seite öffnen, und du bist drin.
 
 **Spielen:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
