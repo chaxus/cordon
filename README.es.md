@@ -15,8 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-**Cordon** es un disparo en primera persona gratuito que se juega en el navegador. Abre el sitio y juega — sin
-instalación y sin cuenta.
+**Cordon**: tres misiones en un puerto bajo la lluvia. Consigue la tarjeta y abre la puerta, apaga tres balizas, corta dos líneas de energía y llega al barco antes de que se acabe el tiempo. Abre el sitio y juega.
 
 **Jugar:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
