@@ -40,6 +40,13 @@ function createFakeAudioContext() {
     connect: ReturnType<typeof vi.fn>;
     disconnect: ReturnType<typeof vi.fn>;
   }> = [];
+  const filters: Array<{
+    type: string;
+    frequency: FakeParam;
+    Q: FakeParam;
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  }> = [];
   const sources: Array<{
     buffer: unknown;
     loop: boolean;
@@ -98,13 +105,15 @@ function createFakeAudioContext() {
       };
     },
     createBiquadFilter() {
-      return {
+      const f = {
         type: 'lowpass',
         frequency: createParam(20000),
         Q: createParam(0.5),
         connect: vi.fn(),
         disconnect: vi.fn(),
       };
+      filters.push(f);
+      return f;
     },
     createConvolver() {
       return {
@@ -153,7 +162,7 @@ function createFakeAudioContext() {
       return src;
     },
   };
-  return { fakeCtx, panners, sources };
+  return { fakeCtx, panners, sources, filters };
 }
 
 describe('audio runtime regressions', () => {
@@ -300,5 +309,26 @@ describe('audio runtime regressions', () => {
     for (const src of sources) {
       expect(src.start).toHaveBeenCalled();
     }
+  });
+
+  it('attenuates lowpass frequency on occluded spatial world one-shots via physics.lineOfSight', () => {
+    const { fakeCtx, filters } = createFakeAudioContext();
+    const events = createEventBus();
+    const lineOfSight = vi.fn(() => false);
+    const ctx: GameContext = {
+      params: {},
+      events,
+      physics: { lineOfSight },
+    };
+    const audio = createAudioRuntime(
+      ctx,
+      fakeCtx as unknown as Parameters<typeof createAudioRuntime>[1],
+      null,
+    );
+
+    const ok = audio.play('shell_bounce', { pos: { x: 10, y: 1.7, z: 0 }, gain: 1 });
+    expect(ok).toBe(true);
+    expect(lineOfSight).toHaveBeenCalledTimes(1);
+    expect(filters.some((f) => f.frequency.value === 1650)).toBe(true);
   });
 });

@@ -14,12 +14,28 @@ fn puddle(xz: vec2f) -> f32 {
   return step(cu.uWater.w, cu.uWater.x - h);
 }
 
+fn shelterHeight(xz: vec2f) -> f32 {
+  let uv = (xz - cu.uMaskRect.xy) * cu.uMaskRect.zw;
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return 0.0; }
+  return textureSampleLevel(uOcc, uOccSamp, uv, 0.0).r * 24.0;
+}
+
+fn landingWithOcc(xz: vec2f) -> vec2f {
+  var hit = landing(xz);
+  let occH = shelterHeight(xz);
+  let occY = cu.uGround.y + occH;
+  if (occH > 0.35 && occY > hit.x + 0.15) {
+    hit = vec2f(occY, 2.0);
+  }
+  return hit;
+}
+
 @vertex fn vs_main(v: VIn, @location(4) aSeed: vec4f) -> RainOut {
   let cam = frame.camPos.xyz;
   let d = dropAt(aSeed, cam);
   if (!d.keep) { return hiddenOut(); }
   // Wrapped fall: time since last crossing impact surface (below surface or wrapped to box top)
-  let hit = landing(d.p.xz);
+  let hit = landingWithOcc(d.p.xz);
   let fall = -d.vel.y;
   let h = cu.uBox.y;
   if (abs(hit.x - cam.y) > 0.5 * h) { return hiddenOut(); }
@@ -27,11 +43,12 @@ fn puddle(xz: vec2f) -> f32 {
   let life = since / SPLASH_LIFE;
   // Impact position: rewind horizontal by wind travel over since
   let xz = d.p.xz - vec2f(d.vel.x, d.vel.z) * since;
-  let p = vec3f(xz.x, landing(xz).x + 0.003, xz.y);
+  let hitAt = landingWithOcc(xz);
+  let p = vec3f(xz.x, hitAt.x + 0.003, xz.y);
   let toP = p - cam;
   let dist = length(toP);
   let reach = dist / (0.5 * cu.uBox.x);
-  if (life >= 1.0 || reach >= 1.0 || (indoors(p + vec3f(0.0, 0.1, 0.0)) && hit.y < 1.5)) { return hiddenOut(); }
+  if (life >= 1.0 || reach >= 1.0 || (indoors(p + vec3f(0.0, 0.1, 0.0)) && hitAt.y < 1.5)) { return hiddenOut(); }
   var o: RainOut;
   o.uv = v.pos.xy;
   o.life = life;

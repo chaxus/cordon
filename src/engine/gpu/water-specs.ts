@@ -54,7 +54,7 @@ export const apron: CustomSpec = {
     ['uMarkRect', 'vec4'],
     ['uReflMatrix', 'mat4'],
   ],
-  textures: ['uMask', 'uMarks', 'uDetail', 'uDetailN', 'uRefl'],
+  textures: ['uMask', 'uMarks', 'uDetail', 'uDetailN', 'uRefl', 'uOcc'],
   attributes: [],
   code: WATER_LIGHT + apronWgsl,
 };

@@ -66,8 +66,13 @@ export interface PhysicsHit {
 }
 
 export interface PhysicsApi {
+  boxes?: ReadonlyArray<{ min: Vector3; max: Vector3 }>;
   build?: () => void;
   raycast?: (origin: Vector3, dir: Vector3, dist: number) => PhysicsHit | null;
+  lineOfSight?: (
+    from: Vector3 | [number, number, number],
+    to: Vector3 | [number, number, number],
+  ) => boolean;
 }
 
 /** Loose module bag used while engine modules are still being typed. */

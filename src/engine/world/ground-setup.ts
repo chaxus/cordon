@@ -14,6 +14,7 @@ import { makeDetailMaps } from './apron-maps';
 import { buildApron, dataTexture, marksTexture, paintedArea } from './apron';
 import { createMirror } from './mirror';
 import { createRain } from './rain';
+import { buildRainOcclusionTexture } from './rain-occlusion';
 import { buildSea } from './sea';
 import { QUAY } from './quay';
 
@@ -151,10 +152,18 @@ export const buildGround = async (raw: GameContext) => {
     },
     plane = apronRect(opts.rect, terrain.quayX),
     { painted, textures } = groundTextures(ctx, opts, level.base),
-    apron = buildApron(textures, opts.rect, painted, plane, ctx.mats.uniforms?.wet ?? { value: 1 }),
+    occ = buildRainOcclusionTexture(raw.physics?.boxes ?? [], opts.rect, terrain.groundY),
+    apron = buildApron(
+      { ...textures, occ },
+      opts.rect,
+      painted,
+      plane,
+      ctx.mats.uniforms?.wet ?? { value: 1 },
+    ),
     sea = buildSea(raw, terrain, textures, { swell: harbour, ship: harbour }),
     rain = createRain(ctx, {
       mask: textures.mask,
+      occ,
       maskRect: opts.rect,
       water: apron.uniforms.uWater,
       quayX: terrain.quayX,

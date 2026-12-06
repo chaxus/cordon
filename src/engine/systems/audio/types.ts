@@ -65,6 +65,7 @@ export type GainBus = 'world' | 'near' | 'amb' | 'dry' | 'music';
 
 export interface Voice {
   g: GainNode;
+  lpf: BiquadFilterNode | null;
   pan: PannerNode | null;
   src: AudioBufferSourceNode | null;
   end: number;
@@ -104,6 +105,8 @@ export interface LoopVoice {
   alive: boolean;
   audibleTarget: number;
   audible: number;
+  occ: number;
+  occTarget: number;
   px: number;
   py: number;
   pz: number;
@@ -113,6 +116,7 @@ export interface LoopVoice {
   pitch: number;
   src: AudioBufferSourceNode | null;
   g: GainNode;
+  lpf: BiquadFilterNode | null;
   pan: PannerNode | null;
   rate: number;
   d?: number;

@@ -51,6 +51,7 @@ interface RainHost {
 /** The height map and the range it covers, as well as the water level on the ground at the moment (world/apron-field.ts, shares a uniform with the ground shader), the water splash is brighter in the puddle. */
 interface RainGround {
   mask: Texture;
+  occ: Texture;
   maskRect: { x0: number; z0: number; w: number; h: number };
   water: { value: Vector4 };
   /** Shoreline x (beyond is the sea), ground height, sea surface height. */
@@ -205,9 +206,15 @@ const buildRain = (ground: RainGround, density: number, rand: () => number) => {
     sky = Array.from({ length: SKY_SLOTS }, () => new Vector4(0, 0, -1, -1)),
     drip = Array.from({ length: RAIN_BOX_SLOTS }, () => new Vector4()),
     { x0, z0, w, h } = ground.maskRect,
+    maskRect = { value: new Vector4(x0, z0, 1 / w, 1 / h) },
     // Raindrops and waterdrops share the same seed: the same subscript is the same raindrop
     drops = randomSeeds(Math.round(9e3 * density), rand),
-    streaks = rainLayer(seededQuads(drops), { ...shared, uSky: { value: sky } }, 'rain', 900),
+    streaks = rainLayer(
+      seededQuads(drops),
+      { ...shared, uSky: { value: sky }, uMaskRect: maskRect, uOcc: { value: ground.occ } },
+      'rain',
+      900,
+    ),
     drips = rainLayer(
       seededQuads(randomSeeds(DRIP_COUNT, rand)),
       { ...shared, uDrip: { value: drip } },
@@ -219,7 +226,8 @@ const buildRain = (ground: RainGround, density: number, rand: () => number) => {
       {
         ...shared,
         uMask: { value: ground.mask },
-        uMaskRect: { value: new Vector4(x0, z0, 1 / w, 1 / h) },
+        uOcc: { value: ground.occ },
+        uMaskRect: maskRect,
         uWater: ground.water,
       },
       'rainSplash',
