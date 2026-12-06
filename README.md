@@ -15,13 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-The cordon went up.\
-Inside, the machines are still carrying out their last order.\
-Rain. A railyard. One keycard.\
-Three beacons. Two power feeds.\
-A boat that won't wait.
-
-Three missions, five weapons, free. Open the page and you're in.
+A WebGPU technical exploration — no WebGL or legacy compatibility. A browser FPS game with three levels and maps, five weapons, and instant play in the browser.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
