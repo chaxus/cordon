@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-A WebGPU technical exploration — no WebGL or legacy compatibility. A browser FPS game with three levels and maps, five weapons, and instant play in the browser.
+A 3D FPS exploring the next-generation Web graphics pipeline. Built purely on WebGPU, dropping legacy compatibility for raw rendering performance and modern shader capabilities — three complete levels, zero downloads, instant browser play.
 
 **Play:** [cordon.chaxus.com](https://cordon.chaxus.com)
 
