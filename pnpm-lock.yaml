@@ -12,11 +12,11 @@ importers:
         specifier: ^0.2.4
         version: 0.2.5
       ranui:
-        specifier: 0.5.6
-        version: 0.5.6
+        specifier: 1.0.0
+        version: 1.0.0
       ranuts:
-        specifier: ^0.5.4
-        version: 0.5.6
+        specifier: ^0.5.7
+        version: 0.5.7
     devDependencies:
       '@playwright/test':
         specifier: ^1.65.1
@@ -1034,8 +1034,8 @@ packages:
   devtools-protocol@0.0.1182435:
     resolution: {integrity: sha512-EmlkWb62wSbQNE1gRZZsi4KZYRaF5Skpp183LhRU7+sadKR06O1dHCjZmFSEG6Kv7P6S/UYLxcY3NlYwqKM99w==}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.1:
+    resolution: {integrity: sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==}
 
   dotenv@16.3.1:
     resolution: {integrity: sha512-IPzF4w4/Rd94bA9imS68tZBaYyBWSCE47V1RGuMrB94iyTOIEwRmVL2x/4An+6mETpLrKJ5hQkB8W4kFAadeIQ==}
@@ -1242,8 +1242,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  marked@18.2.0:
-    resolution: {integrity: sha512-KaeL+tAbtvI930q7HE2PN5lYXYdT8EiSmxHlN6F3rsfb57wd5mp5W5TLazpdj4inTQBJdgjYwbs40W/0VUGU+Q==}
+  marked@18.4.0:
+    resolution: {integrity: sha512-evbvoaiBPFO2lk2kSkIbrwjPMuX/HjKyefPdZbtwccsJWY91xlLF/SzB5hRsAOwStztmKC09i+IGsUcTYMt//A==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -1377,12 +1377,16 @@ packages:
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
-  ranui@0.5.6:
-    resolution: {integrity: sha512-yYJCt56qwm8eB4vg9oJRrP9WhtbBTKLwKlD3HBJwTP8nTGLGQXj8YTrhjJmQtu9abBMtLfNL7ZihgGMPepWU+A==}
+  ranui@1.0.0:
+    resolution: {integrity: sha512-oVePWprd45Tr/8NpGEJ7uEWx8cN4WOvOYmm19u2jY7SLVVNdWf2rmAbGN8zHa0Ac9dVIEYFG3ITYOdYfIYub1w==}
     engines: {node: '>=24.0.0'}
 
   ranuts@0.5.6:
     resolution: {integrity: sha512-0xVnwofyeCqMhdHmFMUP1yiscJZQ9ijmaKLS0lpYXWhMCIAIgRZ6QNnn2L8iWqNjMF6NqTYfwiPX/1CcnqzyTQ==}
+    engines: {node: '>=24.0.0'}
+
+  ranuts@0.5.7:
+    resolution: {integrity: sha512-VebSjXCFEwVWYKCIVvzhqDbxDcXzCccSr/vuNh5TJy0zI3RGHmDW7/4EArfIgbF1YhYMpJs1+arpT0quSnD7WQ==}
     engines: {node: '>=24.0.0'}
 
   regex-recursion@6.0.2:
@@ -1394,8 +1398,8 @@ packages:
   regex@6.1.0:
     resolution: {integrity: sha512-6VwtthbV4o/7+OaAF9I5L5V3llLEsoPyq9P1JVXkedTP33c7MfCG0/5NOPcSJn0TzXcG9YUrR0gQSWioew3LDg==}
 
-  remend@1.4.0:
-    resolution: {integrity: sha512-mHiYhhwphs1IgIZmkToKLwJn0U99IjPXuutkA2acrNcG0vlEq2G4TGnd2eT0saIHwh2KjaCpvleHcsd5SAz96A==}
+  remend@1.5.1:
+    resolution: {integrity: sha512-Mvum2BFoAlLukpqIb5bCzzvjdNQk4w9OasdKEUuVkXTEPlWpiN3pRCbbSgOXWZIxbQFB16YL/s4D7PMnQ3oU5Q==}
 
   rollup@4.68.7:
     resolution: {integrity: sha512-CxhzUIc+ocxPAWxHuff+PAluoW1otD6dHqqPK2h2Q38WA1VYk+3gizX6NEg5t2a8yNGQaiHM1R7V+qdwWuvp5Q==}
@@ -2303,7 +2307,7 @@ snapshots:
 
   devtools-protocol@0.0.1182435: {}
 
-  dompurify@3.4.17:
+  dompurify@3.5.1:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -2514,7 +2518,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  marked@18.2.0: {}
+  marked@18.4.0: {}
 
   math-intrinsics@1.1.0: {}
 
@@ -2654,18 +2658,22 @@ snapshots:
 
   property-information@7.2.0: {}
 
-  ranui@0.5.6:
+  ranui@1.0.0:
     dependencies:
       '@alixex/ranview': 0.2.5
       '@shikijs/langs': 4.6.0
-      dompurify: 3.4.17
-      marked: 18.2.0
-      ranuts: 0.5.6
-      remend: 1.4.0
+      dompurify: 3.5.1
+      marked: 18.4.0
+      ranuts: 0.5.7
+      remend: 1.5.1
       shiki: 4.6.0
       temml: 0.14.0
 
   ranuts@0.5.6:
+    dependencies:
+      jschardet: 3.1.4
+
+  ranuts@0.5.7:
     dependencies:
       jschardet: 3.1.4
 
@@ -2679,7 +2687,7 @@ snapshots:
     dependencies:
       regex-utilities: 2.3.0
 
-  remend@1.4.0: {}
+  remend@1.5.1: {}
 
   rollup@4.68.7:
     dependencies:
