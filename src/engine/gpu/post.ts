@@ -5,9 +5,11 @@
  * grade (ACES/AgX, flare, vignette…) → FXAA + sharpen + grain → canvas.
  */
 
+import { createFroxelVolumetrics } from './froxel';
 import type { GpuTimer } from './gpu-timer';
 import { mat4Invert, mat4Multiply } from './math';
 import { postShader, POST_PASSES, type PostPassName, type PostTexKind } from './post-shaders';
+import type { PointLightItem } from './render-list';
 
 /** Grade / volume look constants. */
 const LOOK = {
@@ -84,6 +86,7 @@ export type PostInputs = {
   fog: readonly [number, number, number];
   interiorBox: PostBox | null;
   interiorBoxes?: readonly PostBox[];
+  lights?: readonly PointLightItem[];
   volSteps?: number;
   motionBlur?: boolean;
   bloom?: boolean;
@@ -134,6 +137,12 @@ export const createPost = (
   });
   const uData = new Float32Array(U_FLOATS);
 
+  const froxelEnabled = !(
+    typeof location !== 'undefined' && /[?&]froxel=0\b/.test(location.search)
+  );
+  const froxel = createFroxelVolumetrics(device, timer);
+  let froxelFrame = 0;
+
   type Pipe = { pipeline: GPURenderPipeline; layout: GPUBindGroupLayout; name: PostPassName };
   const pipes = new Map<string, Pipe>();
   const buildPipeDesc = (
@@ -151,7 +160,12 @@ export const createPost = (
         visibility: GPUShaderStage.FRAGMENT,
         texture: {
           sampleType: sampleType(kind),
-          viewDimension: kind === 'depthArray' ? ('2d-array' as const) : ('2d' as const),
+          viewDimension:
+            kind === 'depthArray'
+              ? ('2d-array' as const)
+              : kind === 'float3d'
+                ? ('3d' as const)
+                : ('2d' as const),
         },
       })),
     ];
@@ -188,7 +202,7 @@ export const createPost = (
     pipes.set(key, p);
     return p;
   };
-  /** Compile all post-processing pipelines concurrently via createRenderPipelineAsync to avoid first-frame stalls. */
+  /** Compile all post-processing + froxel compute pipelines concurrently to avoid first-frame stalls. */
   const prewarm = async (): Promise<void> => {
     const pairs: ReadonlyArray<readonly [PostPassName, GPUTextureFormat]> = [
       ['depthHalf', 'r32float'],
@@ -209,8 +223,9 @@ export const createPost = (
       ['final', swapFormat],
     ];
     const hasAsync = typeof device.createRenderPipelineAsync === 'function';
-    await Promise.all(
-      pairs.map(async ([name, format]) => {
+    await Promise.all([
+      froxel.prewarm(),
+      ...pairs.map(async ([name, format]) => {
         const key = `${name}|${format}`;
         if (pipes.has(key)) return;
         const { layout, desc } = buildPipeDesc(name, format);
@@ -221,7 +236,7 @@ export const createPost = (
           pipes.set(key, { pipeline, layout, name });
         }
       }),
-    );
+    ]);
   };
 
   // 每个 pass 实例一份小 uniform（pu）与 bind group 缓存（参数或输入视图不变就复用，跳过每帧 writeBuffer）
@@ -405,6 +420,7 @@ export const createPost = (
     targets['streakB'] = makeTarget(down[2]!.width, down[2]!.height, 'rgba16float');
     // 尺寸变了，上一帧的视图投影不再对应这些像素：停一帧运动模糊（旧版 targetsSized）
     hasPrevViewProj = false;
+    froxel.resetHistory();
   };
 
   const set4 = (d: Float32Array, o: number, x: number, y: number, z: number, w: number): void => {
@@ -439,7 +455,7 @@ export const createPost = (
     return facing ? 1 - Math.min(1, Math.max(0, (edge - 1) / 0.3)) : 0;
   };
 
-  const writeUniforms = (inp: PostInputs, shutter: number): boolean => {
+  const writeUniforms = (inp: PostInputs, shutter: number) => {
     const d = uData;
     const cam = inp.camera;
     const p = cam.projection;
@@ -511,7 +527,8 @@ export const createPost = (
     set4(d, 132, LOOK.agxMix, shutter, LOOK.bloomMix, inp.thunder);
     set4(d, 136, LOOK.grain, LOOK.sharpen, 1, 0);
     const boxCount = Math.min(boxes.length, MAX_INTERIOR_BOXES);
-    set4(d, 140, inp.volSteps ?? 24, inp.planarOn ? 1 : 0, boxCount, 0);
+    const useFroxel = froxelEnabled && !skip.has('vol') && (inp.volSteps ?? 24) > 0;
+    set4(d, 140, inp.volSteps ?? 24, inp.planarOn ? 1 : 0, boxCount, useFroxel ? 1 : 0);
     for (let i = 0; i < MAX_INTERIOR_BOXES; i += 1) {
       const b = boxes[i];
       const off = 144 + i * 8;
@@ -524,9 +541,11 @@ export const createPost = (
       }
     }
     device.queue.writeBuffer(uBuf, 0, d as unknown as GPUAllowSharedBufferSource);
+    const hadPrev = hasPrevViewProj;
+    const prevVpCopy = d.subarray(48, 64);
     prevVpBuf.set(vpScratch);
     hasPrevViewProj = true;
-    return cameraMoved;
+    return { cameraMoved, hadPrev, prevVpCopy, tx, ty, boxes, sunK, ambK, useFroxel };
   };
 
   return {
@@ -551,7 +570,8 @@ export const createPost = (
       if (!targets) return;
       const t = targets;
       const shutter = Math.min(0.5, 1 / 190 / Math.max(inp.dt, 0.001));
-      const cameraMoved = writeUniforms(inp, shutter);
+      const { cameraMoved, hadPrev, prevVpCopy, tx, ty, boxes, sunK, ambK, useFroxel } =
+        writeUniforms(inp, shutter);
       const motionOn = inp.motionBlur !== false && inp.dt > 0 && cameraMoved;
       const bloomOn = inp.bloom !== false;
       if (!dirt && noise) {
@@ -563,9 +583,32 @@ export const createPost = (
       run(enc, 'ao', 'ao', t['aoA']!, [t['depthHalf']!]);
       run(enc, 'aoBlurH', 'blur', t['aoB']!, [t['aoA']!, t['depthHalf']!], [1 / hw, 0, 0.04]);
       run(enc, 'aoBlurV', 'blur', t['aoA']!, [t['aoB']!, t['depthHalf']!], [0, 1 / hh, 0.04]);
-      run(enc, 'vol', 'vol', t['volA']!, [t['depthHalf']!, inp.shadow]);
-      run(enc, 'volBlurH', 'blur', t['volB']!, [t['volA']!, t['depthHalf']!], [1 / hw, 0, 0.3]);
-      run(enc, 'volBlurV', 'blur', t['volA']!, [t['volB']!, t['depthHalf']!], [0, 1 / hh, 0.3]);
+      if (useFroxel) {
+        froxel.encode(enc, inp.shadow, {
+          camWorld: inp.camera.world,
+          prevViewProj: prevVpCopy,
+          shadowMatrix: inp.shadowMatrix,
+          tanHalfX: tx,
+          tanHalfY: ty,
+          sunDir: inp.sunDir,
+          sunRad: [inp.sunColor[0] * sunK, inp.sunColor[1] * sunK, inp.sunColor[2] * sunK],
+          amb: [inp.fog[0] * ambK, inp.fog[1] * ambK, inp.fog[2] * ambK],
+          horizon: inp.horizon,
+          horizonAway: inp.horizonAway,
+          sigma: LOOK.volSigma,
+          farHaze: LOOK.volFarHaze,
+          interiorDust: LOOK.volInteriorDust,
+          time: inp.time,
+          frameIndex: froxelFrame++,
+          hasHistory: hadPrev,
+          boxes,
+          lights: inp.lights ?? [],
+        });
+      } else {
+        run(enc, 'vol', 'vol', t['volA']!, [t['depthHalf']!, inp.shadow]);
+        run(enc, 'volBlurH', 'blur', t['volB']!, [t['volA']!, t['depthHalf']!], [1 / hw, 0, 0.3]);
+        run(enc, 'volBlurV', 'blur', t['volA']!, [t['volB']!, t['depthHalf']!], [0, 1 / hh, 0.3]);
+      }
       const adaptPrev = adapt[adaptIdx]!;
       run(enc, `composite${adaptIdx}`, 'composite', t['scene']!, [
         inp.color,
@@ -575,6 +618,7 @@ export const createPost = (
         t['aoA']!,
         t['volA']!,
         adaptPrev,
+        froxel.scatterView,
       ]);
       let scene: Target = t['scene']!;
       if (motionOn) {
@@ -650,6 +694,7 @@ export const createPost = (
     },
     prewarm,
     dispose() {
+      froxel.dispose();
       destroyTargets();
       adapt.forEach((a) => a.texture.destroy());
       dirt?.texture.destroy();

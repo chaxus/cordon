@@ -77,6 +77,8 @@ export type Sky = {
   prefilter(source: GPUTexture): GPUTexture;
   /** Draw sky into cubemap faces when capturing interior probe (env=1). */
   encodeEnvFace(pass: GPURenderPassEncoder, face: number): void;
+  /** Pre-compile 1x and 4x MSAA sky dome pipelines concurrently via createRenderPipelineAsync. */
+  prewarm(): Promise<void>;
   dispose(): void;
 };
 
@@ -97,20 +99,35 @@ export const createSky = (
   });
   const pipelineLayout = device.createPipelineLayout({ bindGroupLayouts: [layout] });
   const skyPipelines = new Map<number, GPURenderPipeline>();
+  const skyPipelineDesc = (samples: number): GPURenderPipelineDescriptor => ({
+    label: `sky-msaa-${samples}`,
+    layout: pipelineLayout,
+    vertex: { module: skyModule, entryPoint: 'vs_main' },
+    fragment: { module: skyModule, entryPoint: 'fs_main', targets: [{ format: hdrFormat }] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less-equal' },
+    multisample: { count: samples },
+  });
   const skyPipeline = (samples: number): GPURenderPipeline => {
     let p = skyPipelines.get(samples);
     if (!p) {
-      p = device.createRenderPipeline({
-        layout: pipelineLayout,
-        vertex: { module: skyModule, entryPoint: 'vs_main' },
-        fragment: { module: skyModule, entryPoint: 'fs_main', targets: [{ format: hdrFormat }] },
-        primitive: { topology: 'triangle-list' },
-        depthStencil: { format: depthFormat, depthWriteEnabled: false, depthCompare: 'less-equal' },
-        multisample: { count: samples },
-      });
+      p = device.createRenderPipeline(skyPipelineDesc(samples));
       skyPipelines.set(samples, p);
     }
     return p;
+  };
+  const prewarm = async (): Promise<void> => {
+    const hasAsync = typeof device.createRenderPipelineAsync === 'function';
+    await Promise.all(
+      [1, 4].map(async (samples) => {
+        if (skyPipelines.has(samples)) return;
+        const desc = skyPipelineDesc(samples);
+        const p = hasAsync
+          ? await device.createRenderPipelineAsync(desc)
+          : device.createRenderPipeline(desc);
+        if (!skyPipelines.has(samples)) skyPipelines.set(samples, p);
+      }),
+    );
   };
   const envPipeline = (withDepth: boolean): GPURenderPipeline =>
     device.createRenderPipeline({
@@ -383,6 +400,7 @@ export const createSky = (
       pass.setBindGroup(0, faceGroups[face]!);
       pass.draw(3);
     },
+    prewarm,
     dispose() {
       noise.destroy();
       mainBufs.forEach((b) => b.destroy());

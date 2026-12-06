@@ -116,7 +116,35 @@ fn puddleMask(xz: vec2f) -> f32 {
       }
     }
 
-    if (u.g1.x > 0.5) { col = col * vol.a + vol.rgb; }
+    if (u.g1.x > 0.5) {
+      if (u.opt.w > 0.5) {
+        let isSky = z > u.cam.w * 0.97;
+        let rl = length(vec3f((vUv * 2.0 - 1.0) * u.cam.xy, -1.0));
+        let dist = z * rl;
+        let maxD = select(u.sunRad.w, u.sunRad.w * 0.55, isSky);
+        let zSample = min(z, maxD / max(rl, 1e-4));
+        let froxelNear = 0.5;
+        let froxelFar = max(u.sunRad.w, 1.0);
+        let slice = clamp(log(max(zSample, froxelNear) / froxelNear) / log(froxelFar / froxelNear), 0.0, 1.0);
+        var fv = textureSampleLevel(tFroxel, linS, vec3f(tuv(vUv), slice), 0.0);
+        if (!isSky && dist > u.sunRad.w) {
+          let rd = normalize(camRot * vec3f((vUv * 2.0 - 1.0) * u.cam.xy, -1.0));
+          let h1 = u.camPos.y + rd.y * u.sunRad.w;
+          let h2 = u.camPos.y + rd.y * dist;
+          let s1 = 0.30 + 0.70 * exp(-max(h1, 0.0) / 5.5);
+          let s2 = 0.30 + 0.70 * exp(-max(h2, 0.0) / 5.5);
+          let tau = u.amb.w * u.sunDir.w * (dist - u.sunRad.w) * 0.5 * (s1 + s2);
+          let Tf = exp(-tau);
+          let hcSky = horizonColorP(rd, u.sunDir.xyz, u.hor.xyz, u.horAway.xyz);
+          let ambCol = mix(u.amb.xyz, hcSky * 0.55, 0.28);
+          let hc = hcSky * 0.50 + ambCol * 0.6;
+          fv = vec4f(fv.rgb + fv.a * hc * (1.0 - Tf), fv.a * Tf);
+        }
+        col = col * fv.a + fv.rgb;
+      } else {
+        col = col * vol.a + vol.rgb;
+      }
+    }
   }
   return vec4f(col, 1.0);
 }

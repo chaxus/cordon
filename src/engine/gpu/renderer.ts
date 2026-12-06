@@ -338,14 +338,19 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
     label: 'depth-resolve',
     code: DEPTH_RESOLVE_SHADER,
   });
-  const depthResolvePipeline = device.createRenderPipeline({
+  const depthResolveDesc: GPURenderPipelineDescriptor = {
     label: 'depth-resolve',
     layout: 'auto',
     vertex: { module: depthResolveModule, entryPoint: 'vs' },
     fragment: { module: depthResolveModule, entryPoint: 'fs', targets: [] },
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'always' },
-  });
+  };
+  const depthResolvePromise =
+    typeof device.createRenderPipelineAsync === 'function'
+      ? device.createRenderPipelineAsync(depthResolveDesc)
+      : Promise.resolve(device.createRenderPipeline(depthResolveDesc));
+  let depthResolvePipeline!: GPURenderPipeline;
   const resolveDepth = (
     enc: GPUCommandEncoder,
     group: GPUBindGroup,
@@ -393,7 +398,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   };
   let renderSize = internalSize();
   post.resize(renderSize[0], renderSize[1]);
-  await post.prewarm();
+  [depthResolvePipeline] = await Promise.all([depthResolvePromise, post.prewarm(), sky.prewarm()]);
   let depthTex = makeDepth(renderSize[0], renderSize[1]);
   let viewmodelDepth = makeDepth(renderSize[0], renderSize[1]);
   let colorTarget = makeColor(renderSize[0], renderSize[1]);
@@ -1168,6 +1173,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
       fog: lighting.fog,
       interiorBox,
       interiorBoxes,
+      lights: input.list.lights,
       volSteps: qualityOpts.volSteps,
       motionBlur: qualityOpts.motionBlur,
       bloom: qualityOpts.bloom,
