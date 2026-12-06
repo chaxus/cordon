@@ -2,7 +2,7 @@
  * App i18n on top of ranuts/i18n.
  * Shared `ran-locale` key + `.chaxus.com` cookie so locale syncs with atlas / ran.
  */
-import { type MessageKey, catalogs, en, type MessageCatalog } from './messages';
+import { type MessageKey, catalogs, en, loadLocaleCatalog, type MessageCatalog } from './messages';
 import {
   APP_LOCALES,
   LOCALES,
@@ -25,6 +25,8 @@ interface MessageCatalogWriter {
 }
 
 let started = false;
+const extraMessagesByLocale: Partial<Record<AppLocale, Record<string, string>>> = {};
+const catalogReadyListeners = new Set<(locale: string) => void>();
 
 const freshRecord = (): MessageCatalog => {
     const blank = {} as MessageCatalog;
@@ -50,7 +52,19 @@ const freshRecord = (): MessageCatalog => {
     document.documentElement.lang = def.code;
     document.documentElement.dir = def.rtl ? 'rtl' : 'ltr';
   },
+  storeExtraMessages = (opts: InitI18nOptions): void => {
+    if (opts.messages === undefined) {
+      return;
+    }
+    for (const code of APP_LOCALES) {
+      const extra = opts.messages[code];
+      if (extra !== undefined) {
+        extraMessagesByLocale[code] = { ...extraMessagesByLocale[code], ...extra };
+      }
+    }
+  },
   applyExtraMessages = (core: MessageCatalogWriter, opts: InitI18nOptions): void => {
+    storeExtraMessages(opts);
     if (opts.messages === undefined) {
       return;
     }
@@ -62,11 +76,38 @@ const freshRecord = (): MessageCatalog => {
     }
   },
   buildMessages = (opts: InitI18nOptions): Record<AppLocale, MessageCatalog> => {
+    storeExtraMessages(opts);
     const out = {} as Record<AppLocale, MessageCatalog>;
     for (const code of APP_LOCALES) {
-      out[code] = copyMessageMap(catalogs[code], opts.messages?.[code]);
+      const base = catalogs[code] ?? en;
+      out[code] = copyMessageMap(base, extraMessagesByLocale[code]);
     }
     return out;
+  },
+  notifyCatalogReady = (locale: AppLocale): void => {
+    for (const fn of catalogReadyListeners) {
+      fn(locale);
+    }
+  },
+  ensureLocaleLoaded = (locale: AppLocale): void => {
+    if (locale === 'en' || catalogs[locale] !== undefined) {
+      return;
+    }
+    void loadLocaleCatalog(locale)
+      .then((catalog) => {
+        const core = getI18n();
+        if (core === null) {
+          return;
+        }
+        core.addMessages(locale, copyMessageMap(catalog, extraMessagesByLocale[locale]));
+        if (core.getLocale() === locale) {
+          syncDocumentLang(locale);
+          notifyCatalogReady(locale);
+        }
+      })
+      .catch(() => {
+        // Keep English fallback if a lazy locale chunk fails to load offline.
+      });
   },
   initAppI18n = (opts: InitI18nOptions = {}): I18nCore<MessageCatalog> => {
     if (started) {
@@ -90,9 +131,11 @@ const freshRecord = (): MessageCatalog => {
     const active: AppLocale = isAppLocale(resolved) ? resolved : 'en';
     persistLocale(active);
     syncDocumentLang(active);
+    ensureLocaleLoaded(active);
     instance.onChange((next) => {
       if (isAppLocale(next)) {
         persistLocale(next);
+        ensureLocaleLoaded(next);
       }
       syncDocumentLang(next);
     });
@@ -131,6 +174,7 @@ const freshRecord = (): MessageCatalog => {
     return isAppLocale(loc) ? loc : 'en';
   },
   setLocale = (locale: AppLocale): void => {
+    ensureLocaleLoaded(locale);
     getI18n()?.setLocale(locale);
     persistLocale(locale);
   },
@@ -142,7 +186,12 @@ const freshRecord = (): MessageCatalog => {
     if (core === null) {
       return silentUnsubscribe;
     }
-    return core.onChange(fn);
+    catalogReadyListeners.add(fn);
+    const unsubCore = core.onChange(fn);
+    return (): void => {
+      catalogReadyListeners.delete(fn);
+      unsubCore();
+    };
   };
 
 export type { AppLocale, MessageKey, MessageCatalog, InitI18nOptions };
