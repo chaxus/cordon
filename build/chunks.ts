@@ -2,6 +2,10 @@
  * Chunk split: keep visual quality assets together; split the shell, synth, level kit and prop builders for parse cost.
  */
 export const manualChunks = (id: string): string | undefined => {
+  // Keep non-English locale catalogs as tiny on-demand lazy chunks rather than bundling them into chrome.
+  if (id.includes('/src/i18n/locales/') && !id.endsWith('/locales/en.ts')) {
+    return undefined;
+  }
   if (id.includes('/src/shell/') || id.includes('/src/i18n/') || id.includes('@alixex/ranview')) {
     return 'chrome';
   }

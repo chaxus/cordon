@@ -31,7 +31,7 @@ const shellFiles = (): string[] => {
   return [...files].sort();
 };
 
-/** Emit dist/sw.js at build time: precache entry + dynamic engine closure, styles, and fonts (lazy icons cached on demand via /assets/ cache-first). */
+/** Emit dist/sw.js at build time: precache entry + dynamic engine closure, styles, and fonts (lazy icons & non-English locales cached on demand via /assets/ cache-first). */
 const CORE_CHUNKS = new Set(['index', 'chrome', 'prop-builders', 'level-kit', 'fx-synth']);
 
 export const serviceWorker = (): Plugin => ({

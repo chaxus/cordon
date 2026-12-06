@@ -393,6 +393,7 @@ export const createGpuRenderer = async (canvas: HTMLCanvasElement): Promise<GpuR
   };
   let renderSize = internalSize();
   post.resize(renderSize[0], renderSize[1]);
+  await post.prewarm();
   let depthTex = makeDepth(renderSize[0], renderSize[1]);
   let viewmodelDepth = makeDepth(renderSize[0], renderSize[1]);
   let colorTarget = makeColor(renderSize[0], renderSize[1]);

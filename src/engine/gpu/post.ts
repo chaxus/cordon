@@ -99,6 +99,7 @@ export type Post = {
   resize(width: number, height: number): void;
   setNoise(rgba: Uint8Array, size: number): void;
   encode(enc: GPUCommandEncoder, inputs: PostInputs): void;
+  prewarm(): Promise<void>;
   dispose(): void;
 };
 
@@ -135,10 +136,10 @@ export const createPost = (
 
   type Pipe = { pipeline: GPURenderPipeline; layout: GPUBindGroupLayout; name: PostPassName };
   const pipes = new Map<string, Pipe>();
-  const pipeFor = (name: PostPassName, format: GPUTextureFormat): Pipe => {
-    const key = `${name}|${format}`;
-    let p = pipes.get(key);
-    if (p) return p;
+  const buildPipeDesc = (
+    name: PostPassName,
+    format: GPUTextureFormat,
+  ): { layout: GPUBindGroupLayout; desc: GPURenderPipelineDescriptor } => {
     const spec = POST_PASSES[name];
     const entries: GPUBindGroupLayoutEntry[] = [
       { binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
@@ -167,16 +168,60 @@ export const createPost = (
       label: `post-${name}`,
       code: postShader(spec, useF16),
     });
-    const pipeline = device.createRenderPipeline({
-      label: `post-${name}`,
-      layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
-      vertex: { module, entryPoint: 'vs_main' },
-      fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
-      primitive: { topology: 'triangle-list' },
-    });
-    p = { pipeline, layout, name };
+    return {
+      layout,
+      desc: {
+        label: `post-${name}`,
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+        vertex: { module, entryPoint: 'vs_main' },
+        fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
+        primitive: { topology: 'triangle-list' },
+      },
+    };
+  };
+  const pipeFor = (name: PostPassName, format: GPUTextureFormat): Pipe => {
+    const key = `${name}|${format}`;
+    let p = pipes.get(key);
+    if (p) return p;
+    const { layout, desc } = buildPipeDesc(name, format);
+    p = { pipeline: device.createRenderPipeline(desc), layout, name };
     pipes.set(key, p);
     return p;
+  };
+  /** Compile all post-processing pipelines concurrently via createRenderPipelineAsync to avoid first-frame stalls. */
+  const prewarm = async (): Promise<void> => {
+    const pairs: ReadonlyArray<readonly [PostPassName, GPUTextureFormat]> = [
+      ['depthHalf', 'r32float'],
+      ['ao', 'rg8unorm'],
+      ['blur', 'rg8unorm'],
+      ['blur', 'rgba16float'],
+      ['vol', 'rgba16float'],
+      ['composite', 'rgba16float'],
+      ['motion', 'rgba16float'],
+      ['down', 'rgba16float'],
+      ['up', 'rgba16float'],
+      ['streak', 'rgba16float'],
+      ['adapt', 'rgba16float'],
+      ['localLumH', 'r16float'],
+      ['localLum', 'r16float'],
+      ['dirt', 'rgba8unorm'],
+      ['grade', 'rgba8unorm'],
+      ['final', swapFormat],
+    ];
+    const hasAsync = typeof device.createRenderPipelineAsync === 'function';
+    await Promise.all(
+      pairs.map(async ([name, format]) => {
+        const key = `${name}|${format}`;
+        if (pipes.has(key)) return;
+        const { layout, desc } = buildPipeDesc(name, format);
+        const pipeline = hasAsync
+          ? await device.createRenderPipelineAsync(desc)
+          : device.createRenderPipeline(desc);
+        if (!pipes.has(key)) {
+          pipes.set(key, { pipeline, layout, name });
+        }
+      }),
+    );
   };
 
   // 每个 pass 实例一份小 uniform（pu）与 bind group 缓存（参数或输入视图不变就复用，跳过每帧 writeBuffer）
@@ -603,6 +648,7 @@ export const createPost = (
       );
       run(enc, 'final', 'final', { view: inp.target, format: swapFormat }, [t['ldr']!]);
     },
+    prewarm,
     dispose() {
       destroyTargets();
       adapt.forEach((a) => a.texture.destroy());
