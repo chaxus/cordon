@@ -59,8 +59,8 @@ const RAIN_SEED: CustomSpec['attributes'] = [['aSeed', 'float32x4']];
 /** world/rain.ts createRain: looping rain streaks around the camera (additive blend; rain-streaks.wgsl). */
 const rain: CustomSpec = {
   key: 'rain',
-  uniforms: [...RAIN_SHARED, ['uSky', 'vec4x8']],
-  textures: [],
+  uniforms: [...RAIN_SHARED, ['uSky', 'vec4x8'], ['uMaskRect', 'vec4']],
+  textures: ['uOcc'],
   attributes: RAIN_SEED,
   code: rainSharedWgsl + rainStreaksWgsl,
 };
@@ -78,7 +78,7 @@ const rainDrip: CustomSpec = {
 const rainSplash: CustomSpec = {
   key: 'rainSplash',
   uniforms: [...RAIN_SHARED, ['uMaskRect', 'vec4'], ['uWater', 'vec4']],
-  textures: ['uMask'],
+  textures: ['uMask', 'uOcc'],
   attributes: RAIN_SEED,
   code: rainSharedWgsl + rainSplashWgsl,
 };

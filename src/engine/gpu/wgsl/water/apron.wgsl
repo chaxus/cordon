@@ -216,16 +216,22 @@ fn maskAt(xz: vec2f) -> vec4f {
   let g = paint(dryGround(xz, mk), xz, mk);
   let footprint = length(fwidth(xz));
 
+  // Top-down rain shelter mask (world/rain-occlusion.ts): dry & ripple-free under canopies, containers, and crane decks
+  let occUv = (xz - cu.uMaskRect.xy) * cu.uMaskRect.zw;
+  let inOcc = all(occUv >= vec2f(0.0)) && all(occUv <= vec2f(1.0));
+  let occRaw = select(0.0, textureSampleLevel(uOcc, uOccSamp, clamp(occUv, vec2f(0.0), vec2f(1.0)), 0.0).r, inOcc);
+  let shelter = smoothstep(0.02, 0.06, occRaw);
+
   // 水：水深 = 水位 − 路面高（骨料让水边有一点不规则）；水面以门槛为中心过渡，和 isPuddle 对得上
   let grain = g.grain;
   let w = cu.uWater;
   let depth = w.x - (w.y + mk.r * w.z) + (grain - 0.5) * 0.0006;
-  let water = smoothstep(0.5 * w.w, 1.5 * w.w, depth) * cu.uWetG;
-  let deep = smoothstep(w.w, 0.03, depth) * cu.uWetG;
+  let water = smoothstep(0.5 * w.w, 1.5 * w.w, depth) * cu.uWetG * (1.0 - 0.85 * shelter);
+  let deep = smoothstep(w.w, 0.03, depth) * cu.uWetG * (1.0 - 0.85 * shelter);
   // All wet in rain; within 6 mm of puddle rim capillary soaks deeper
   let film = clamp(cu.uRain * 2.0, 0.0, 1.0) * cu.uWetG;
   let soak = smoothstep(-0.006, 0.0, depth) * cu.uWetG;
-  let wet = max(film * 0.8, soak);
+  let wet = max(film * 0.8, soak) * mix(1.0, 0.28, shelter);
   // Wet darkening: water fills pores, multi-scatter exit — porous areas much darker (up to half when soaked)
   var albedo = g.albedo * (1.0 - 0.5 * wet * g.porous);
   albedo = mix(albedo, albedo * 0.8 + SILT * 0.2, deep);
@@ -235,7 +241,7 @@ fn maskAt(xz: vec2f) -> vec4f {
   var nxz = g.nxz * (1.0 - 0.6 * wet) * (1.0 - water);
   // Rain ripples in near puddles by rain rate (impacts/s/cell; large drops for visible rings);
   // Rings finer than 2 px fade by pixel width to avoid sparkle
-  let rippleSeen = 1.0 - smoothstep(0.25 * RIPPLE_LAMBDA, 0.5 * RIPPLE_LAMBDA, footprint);
+  let rippleSeen = (1.0 - smoothstep(0.25 * RIPPLE_LAMBDA, 0.5 * RIPPLE_LAMBDA, footprint)) * (1.0 - shelter);
   if (water * rippleSeen > 0.01) {
     let perCell = 0.3 + 0.06 * (1.0 + 39.0 * cu.uRain);
     nxz += ripples(xz, cu.uTime, perCell) * water * rippleSeen;
