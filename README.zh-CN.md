@@ -15,7 +15,7 @@
   <a href="README.fa.md">فارسی</a>
 </p>
 
-WebGPU 技术探索，不考虑 WebGL 和低版本兼容性，FPS 游戏，有三个关卡和地图，五把武器，打开即玩。
+探索下一代 Web 图形渲染管线的 3D FPS 游戏。完全基于 WebGPU 构建，舍弃向后兼容性以追求极致渲染性能与现代化着色器特性；包含三张完整关卡地图，无需下载，打开网页即可畅玩。
 
 **游玩：** [cordon.chaxus.com](https://cordon.chaxus.com)
 
