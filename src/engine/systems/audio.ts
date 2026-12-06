@@ -360,9 +360,17 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     return voicePools.near;
   };
+  const makeOcclusionFilter = (): BiquadFilterNode => {
+    const f = audioCtx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 2e4;
+    if (f.Q) f.Q.value = 0.7;
+    return f;
+  };
   const allocVoice = function allocVoice(bus: VoiceBus, spatial: boolean): void {
     const pe: Voice = {
       g: makeGain(0),
+      lpf: null,
       pan: null,
       src: null,
       end: 0,
@@ -371,9 +379,12 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       pri: 0,
     };
     if (spatial) {
+      const lpf = makeOcclusionFilter();
       const pan = makePanner(false);
+      pe.lpf = lpf;
       pe.pan = pan;
-      pe.g.connect(pan);
+      pe.g.connect(lpf);
+      lpf.connect(pan);
       pan.connect(buses[bus]);
     } else {
       pe.g.connect(buses[bus]);
@@ -393,6 +404,29 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     allocVoice('music', false);
   }
   const listenerPos = { x: 0, y: 1.7, z: 0 };
+  const occFrom: [number, number, number] = [0, 0, 0];
+  const occTo: [number, number, number] = [0, 0, 0];
+  let occCheckTimer = 0;
+  const isAudioOccluded = (x: number, y: number, z: number): boolean => {
+    const los = ctx.physics?.lineOfSight;
+    if (typeof los !== 'function') {
+      return false;
+    }
+    const dx = x - listenerPos.x;
+    const dy = y - listenerPos.y;
+    const dz = z - listenerPos.z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < 2.25 || d2 > 4225) {
+      return false;
+    }
+    occFrom[0] = listenerPos.x;
+    occFrom[1] = listenerPos.y;
+    occFrom[2] = listenerPos.z;
+    occTo[0] = x;
+    occTo[1] = y;
+    occTo[2] = z;
+    return !los(occFrom, occTo);
+  };
   let unlocked = false,
     isPaused = false,
     volume = 0.9,
@@ -536,7 +570,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
     }
     const Ot = opts.jitter ?? 0.035,
       xn = fxClamp((opts.pitch || 1) * (1 + (rand() * 2 - 1) * Ot), 0.25, 4);
-    gt.setValueAtTime((opts.gain ?? 1) * (1 - rand() * 0.08), it);
+    let occGain = 1;
     if (Ue) {
       const Ht = (() => {
         if (Array.isArray(ke)) {
@@ -552,10 +586,21 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       if (!pan) {
         throw new TypeError("Cannot read properties of null (reading 'positionX')");
       }
-      setNodePosition(pan, Ht.x || 0, Ht.y || 0, Ht.z || 0);
+      const px = Ht.x || 0;
+      const py = Ht.y || 0;
+      const pz = Ht.z || 0;
+      setNodePosition(pan, px, py, pz);
       pan.refDistance = opts.ref || pe.ref || 3;
       pan.rolloffFactor = opts.roll ?? pe.roll ?? 0.6;
+      const occluded = isAudioOccluded(px, py, pz);
+      if (De.lpf) {
+        De.lpf.frequency.value = occluded ? 1650 : 2e4;
+      }
+      if (occluded) {
+        occGain = 0.58;
+      }
     }
+    gt.setValueAtTime((opts.gain ?? 1) * occGain * (1 - rand() * 0.08), it);
     const $shared = audioCtx.createBufferSource();
     return (
       ($shared.buffer = ye),
@@ -603,6 +648,8 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       alive: true,
       audibleTarget: 1,
       audible: 1,
+      occ: 0,
+      occTarget: 0,
       px: 0,
       py: 0,
       pz: 0,
@@ -612,6 +659,7 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       pitch: opts.pitch || 1,
       src: null,
       g: makeGain(0),
+      lpf: null,
       pan: null,
       rate: opts.fade || 6,
       setPos(): void {},
@@ -624,7 +672,13 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
       ye.pan = makePanner(Boolean(opts.hrtf));
       ye.pan.refDistance = opts.ref || pe.ref || 3;
       ye.pan.rolloffFactor = opts.roll ?? pe.roll ?? 0.6;
-      ye.g.connect(ye.pan);
+      if (name !== 'sea') {
+        ye.lpf = makeOcclusionFilter();
+        ye.g.connect(ye.lpf);
+        ye.lpf.connect(ye.pan);
+      } else {
+        ye.g.connect(ye.pan);
+      }
       Le = ye.pan;
     }
     connectToBus(Le, opts.bus || (opts.pos ? 'world' : pe.music ? 'music' : 'amb'));
@@ -682,6 +736,9 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
               ye.src.disconnect();
             }
             ye.g.disconnect();
+            if (ye.lpf) {
+              ye.lpf.disconnect();
+            }
             if (ye.pan) {
               ye.pan.disconnect();
             }
@@ -1675,9 +1732,21 @@ function createAudioRuntime(ctx: GameContext, audioCtx: RuntimeAudio, shared: Au
         }
       }
     }
+    const checkOcc = (occCheckTimer -= frameDt) <= 0;
+    if (checkOcc) {
+      occCheckTimer = 0.1;
+    }
     for (const De of liveLoops) {
+      if (De.lpf) {
+        if (checkOcc) {
+          De.occTarget = isAudioOccluded(De.px, De.py, De.pz) ? 1 : 0;
+        }
+        De.occ += (De.occTarget - De.occ) * ye(8);
+        De.lpf.frequency.value = 2e4 * 0.085 ** fxClamp(De.occ, 0, 1);
+      }
       De.audible += (De.audibleTarget - De.audible) * ye(4);
-      De.gain += (De.gainTarget * De.audible - De.gain) * ye(De.rate);
+      const occScale = 1 - 0.42 * De.occ;
+      De.gain += (De.gainTarget * De.audible * occScale - De.gain) * ye(De.rate);
       if (Number.isFinite(De.gain)) {
         De.g.gain.value = De.gain;
       }

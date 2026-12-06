@@ -151,6 +151,7 @@ export const marksTexture = (
 
 export interface ApronTextures {
   mask: Texture;
+  occ?: Texture;
   detail: Texture;
   detailN: Texture;
   marks: Texture;
@@ -186,6 +187,7 @@ export const buildApron = (
       uReflLod: { value: 0 },
       uReflMatrix: { value: new Matrix4() },
       uRefl: { value: textures.black as Texture | null },
+      uOcc: { value: textures.occ ?? textures.black },
     },
     material = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
   material.name = 'apron_wet';

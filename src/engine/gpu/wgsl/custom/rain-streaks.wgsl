@@ -13,6 +13,12 @@ fn skylit(p: vec3f) -> bool {
   return false;
 }
 
+fn shelterHeight(xz: vec2f) -> f32 {
+  let uv = (xz - cu.uMaskRect.xy) * cu.uMaskRect.zw;
+  if (any(uv < vec2f(0.0)) || any(uv > vec2f(1.0))) { return 0.0; }
+  return textureSampleLevel(uOcc, uOccSamp, uv, 0.0).r * 24.0;
+}
+
 @vertex fn vs_main(v: VIn, @location(4) aSeed: vec4f) -> RainOut {
   let cam = frame.camPos.xyz;
   let d = dropAt(aSeed, cam);
@@ -22,7 +28,9 @@ fn skylit(p: vec3f) -> bool {
   let reach = dist / (0.5 * cu.uBox.x);
   // Distant streaks are 1–2 px and already fading: cull early (farDrop) from 55% half-width, 70% at edge
   let farDrop = smoothstep(0.55, 1.0, reach) * 0.7;
-  if (!d.keep || (indoors(d.p) && !skylit(d.p)) || d.p.y < landing(d.p.xz).x
+  let occH = shelterHeight(d.p.xz);
+  let underShelter = occH > 0.35 && d.p.y < cu.uGround.y + occH - 0.12;
+  if (!d.keep || ((indoors(d.p) || underShelter) && !skylit(d.p)) || d.p.y < landing(d.p.xz).x
       || rainHash(aSeed.yzx * 29.0 + 7.7) < farDrop) {
     return hiddenOut();
   }
