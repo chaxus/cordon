@@ -28,7 +28,7 @@ import localLumHWgsl from './wgsl/post/local-lum-h.wgsl?raw';
 import localLumWgsl from './wgsl/post/local-lum.wgsl?raw';
 import finalWgsl from './wgsl/post/final.wgsl?raw';
 
-export type PostTexKind = 'float' | 'unfilterable' | 'depth' | 'depthArray';
+export type PostTexKind = 'float' | 'float3d' | 'unfilterable' | 'depth' | 'depthArray';
 export type PostTexSpec = readonly [name: string, kind: PostTexKind];
 
 const U_STRUCT = uniformsWgsl;
@@ -43,7 +43,9 @@ const texDecl = (specs: readonly PostTexSpec[]): string =>
           ? 'texture_depth_2d'
           : kind === 'depthArray'
             ? 'texture_depth_2d_array'
-            : 'texture_2d<f32>';
+            : kind === 'float3d'
+              ? 'texture_3d<f32>'
+              : 'texture_2d<f32>';
       return `@group(0) @binding(${4 + i}) var ${name}: ${type};`;
     })
     .join('\n');
@@ -131,8 +133,9 @@ export const POST_PASSES = {
       ['tAO', 'float'],
       ['tVol', 'float'],
       ['tAdapt', 'float'],
+      ['tFroxel', 'float3d'],
     ],
-    body: VIEWMODEL + EXPOSURE + compositeWgsl,
+    body: SKY_HORIZON_WGSL + VIEWMODEL + EXPOSURE + compositeWgsl,
   },
   /** shaders/post/motion.frag */
   motion: {

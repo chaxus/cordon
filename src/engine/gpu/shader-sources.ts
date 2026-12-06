@@ -11,6 +11,7 @@ import {
 } from './bake-shaders';
 import { customShaderSource } from './custom';
 import { CUSTOM_SPECS } from './custom-specs';
+import { FROXEL_INJECT_SHADER, FROXEL_SCATTER_SHADER } from './froxel';
 import { POST_PASSES, postShader } from './post-shaders';
 import DEPTH_RESOLVE_SHADER from './wgsl/util/depth-resolve.wgsl?raw';
 import { SCENE_DRAW_SHADER, SCENE_LIGHTING_WGSL, SCENE_SHADOW_SHADER } from './scene-shaders';
@@ -27,6 +28,8 @@ export const allShaderSources = (useF16 = false): ShaderSource[] => [
   { label: 'sky-prefilter', code: PREFILTER_SHADER },
   { label: 'mip', code: MIP_SHADER },
   { label: 'depth-resolve', code: DEPTH_RESOLVE_SHADER },
+  { label: 'froxel-inject', code: FROXEL_INJECT_SHADER },
+  { label: 'froxel-scatter', code: FROXEL_SCATTER_SHADER },
   { label: 'bake-copy', code: BAKE_COPY_SHADER },
   { label: 'bake-normal', code: BAKE_NORMAL_SHADER },
   ...BAKE_SURFACES.map((surface) => ({
