@@ -3,18 +3,34 @@ const GTAG_SRC = `https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_I
 
 interface AnalyticsWindow extends Window {
   dataLayer?: unknown[];
+  doNotTrack?: string;
   gtag?: (...args: unknown[]) => void;
+}
+
+interface AnalyticsNavigator extends Navigator {
+  globalPrivacyControl?: boolean;
 }
 
 /**
  * Loads Google Analytics 4 from a same-origin module so strict CSP (`script-src`
- * without `'unsafe-inline'`) stays intact. Skipped during local development.
+ * without `'unsafe-inline'`) stays intact. Skipped during local development,
+ * non-production hosts, automated browsers (`navigator.webdriver`), and GPC/DNT.
  */
 export function initAnalytics(): void {
   if (!import.meta.env.PROD) {
     return;
   }
+  const nav = navigator as AnalyticsNavigator;
   const win = window as AnalyticsWindow;
+  if (
+    nav.webdriver ||
+    !/(^|\.)chaxus\.com$/.test(location.hostname) ||
+    nav.globalPrivacyControl ||
+    nav.doNotTrack === '1' ||
+    win.doNotTrack === '1'
+  ) {
+    return;
+  }
   if (document.querySelector(`script[src="${GTAG_SRC}"]`)) {
     return;
   }
