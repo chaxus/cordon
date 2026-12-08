@@ -10,7 +10,7 @@ const walkWgsl = (dir: string): string[] => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...walkWgsl(full));
-    else if (entry.name.endsWith('.wgsl')) out.push(full);
+    else if (entry.name.endsWith('.wgsl') || entry.name.endsWith('.wesl')) out.push(full);
   }
   return out.sort();
 };

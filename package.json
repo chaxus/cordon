@@ -18,6 +18,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check:wgsl": "vitest run src/engine/gpu/wgsl-validate.test.ts src/engine/gpu/wgsl-smoothstep.test.ts",
     "test:e2e": "playwright test",
     "bench": "node scripts/bench.mjs",
     "bench:passes": "node scripts/pass-costs.mjs",
