@@ -1,3 +1,5 @@
+import package::sky::horizon::horizonColorP;
+
 struct FroxelU {
   camWorld: mat4x4f,
   prevViewProj: mat4x4f,

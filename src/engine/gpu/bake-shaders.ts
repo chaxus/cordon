@@ -14,10 +14,8 @@ import asphaltWgsl from './wgsl/bake/asphalt.wgsl?raw';
 import concreteWgsl from './wgsl/bake/concrete.wgsl?raw';
 import brickWgsl from './wgsl/bake/brick.wgsl?raw';
 import epoxyWgsl from './wgsl/bake/epoxy.wgsl?raw';
-import paintHeadWgsl from './wgsl/bake/paint-head.wgsl?raw';
-import paintTailWgsl from './wgsl/bake/paint-tail.wgsl?raw';
-import hazardHeadWgsl from './wgsl/bake/hazard-head.wgsl?raw';
-import hazardTailWgsl from './wgsl/bake/hazard-tail.wgsl?raw';
+import paintWgsl from './wgsl/bake/paint.wgsl?raw';
+import hazardWgsl from './wgsl/bake/hazard.wgsl?raw';
 import hullWgsl from './wgsl/bake/hull.wgsl?raw';
 import galvWgsl from './wgsl/bake/galv.wgsl?raw';
 import metalWgsl from './wgsl/bake/metal.wgsl?raw';
@@ -58,8 +56,8 @@ const BAKE_SURF: Readonly<Record<string, string>> = {
   concrete: concreteWgsl,
   brick: brickWgsl,
   epoxy: epoxyWgsl,
-  paint: paintHeadWgsl + BAKE_N3 + paintTailWgsl,
-  hazard: hazardHeadWgsl + BAKE_N3 + hazardTailWgsl,
+  paint: BAKE_N3 + paintWgsl,
+  hazard: BAKE_N3 + hazardWgsl,
   hull: hullWgsl,
   galv: galvWgsl,
   metal: metalWgsl,

@@ -5,7 +5,7 @@ import viteConfig from './vite.config';
 export default defineConfig({
   ...viteConfig,
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'build/**/*.test.ts'],
     environment: 'node',
   },
 });

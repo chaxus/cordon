@@ -42,6 +42,15 @@ importers:
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+      wesl:
+        specifier: ^0.7.31
+        version: 0.7.31
+      wesl-plugin:
+        specifier: ^0.6.81
+        version: 0.6.81(esbuild@0.28.2)(vite@7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15))
+      wgslender:
+        specifier: ^1.6.0
+        version: 1.6.0
       wrangler:
         specifier: ^4.166.0
         version: 4.166.0(vitest@3.2.7(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15))
@@ -949,6 +958,11 @@ packages:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
 
+  acorn@8.19.0:
+    resolution: {integrity: sha512-oJlA3XiRm7Cyk6qFD2Jn8ak9B7jSy0qy00ADO3+8dpT0LSjFihQYv4C02LFCSYJV3Q37xYwwRy5m+IpIiUzqWw==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
   agentkeepalive@4.6.0:
     resolution: {integrity: sha512-kja8j7PjmncONqaTsB8fQ+wE2mSU2DJ9D4XKoJ5PFWIdRMa6SLSN1ff4mOr4jCbfRSsxR4keIiySJU0N9T5hIQ==}
     engines: {node: '>= 8.0.0'}
@@ -1527,6 +1541,10 @@ packages:
   unist-util-visit@5.2.0:
     resolution: {integrity: sha512-fpsYs/VVoZxfGY9/j3FQpZmN8wdLJaV1Pt38AaJNZu9uKIHcFU3halCdBveEq1HGKO1OEfJY65w1zvoFV1b3qQ==}
 
+  unplugin@2.3.5:
+    resolution: {integrity: sha512-RyWSb5AHmGtjjNQ6gIlA67sHOsWpsbWpwDokLwTcejVdOjEkJZh7QKu14J00gDDVSh8kGH4KYC/TNBceXFZhtw==}
+    engines: {node: '>=18.12.0'}
+
   vfile-message@4.0.4:
     resolution: {integrity: sha512-66ycRswIkNmHH9PHku7ADtv5RVwgIrOcuv3J8Svz6h4qgGRrKVa+9/neuKyJZUXyOpYwLTvS+whZ4R2urHHgQg==}
 
@@ -1612,6 +1630,43 @@ packages:
 
   webidl-conversions@3.0.1:
     resolution: {integrity: sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==}
+
+  webpack-virtual-modules@0.6.2:
+    resolution: {integrity: sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==}
+
+  wesl-plugin@0.6.81:
+    resolution: {integrity: sha512-U6/Ud/25V347XGN2kOsTxoTt7XKCEq/p8sGFZazl1WnsJA+L/67smSrImz4bTYemQqOnjtSpnIukd8CUTp4NOg==}
+    peerDependencies:
+      '@nuxt/kit': ^3
+      '@nuxt/schema': ^3
+      esbuild: '*'
+      rollup: ^3
+      vite: '>=3'
+      webpack: ^4 || ^5
+    peerDependenciesMeta:
+      '@nuxt/kit':
+        optional: true
+      '@nuxt/schema':
+        optional: true
+      esbuild:
+        optional: true
+      rollup:
+        optional: true
+      vite:
+        optional: true
+      webpack:
+        optional: true
+
+  wesl-reflect@0.0.10:
+    resolution: {integrity: sha512-liMPps6lk9XE1vf0wL4Zra2j3zbxzeTnScM5OTQE3fz3wN+g/Vi3A0u4mMUVTr1ucdaxZG0e8Swduu1yv5cQMA==}
+
+  wesl@0.7.31:
+    resolution: {integrity: sha512-raDIkgW3HkOMGLKm4M7RllKVW/1Zc/L2S0FijknKY7IKEagbc4nMyKIjCiVncgRDGAIbEswo6btcGvzOf7Cyvg==}
+
+  wgslender@1.6.0:
+    resolution: {integrity: sha512-oxzT8j5rMgpT7ZTa1L0N9L7T6q14j9fk8Nn+0XoCvOhkZ0GB9RWPBqejNOXmCXRxImFQoEUyrXClAF2heuu0RQ==}
+    engines: {node: '>=16'}
+    hasBin: true
 
   whatwg-url@5.0.0:
     resolution: {integrity: sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==}
@@ -2236,6 +2291,8 @@ snapshots:
     dependencies:
       event-target-shim: 5.0.1
 
+  acorn@8.19.0: {}
+
   agentkeepalive@4.6.0:
     dependencies:
       humanize-ms: 1.2.1
@@ -2855,6 +2912,12 @@ snapshots:
       unist-util-is: 6.0.1
       unist-util-visit-parents: 6.1.0
 
+  unplugin@2.3.5:
+    dependencies:
+      acorn: 8.19.0
+      picomatch: 4.0.7
+      webpack-virtual-modules: 0.6.2
+
   vfile-message@4.0.4:
     dependencies:
       '@types/unist': 3.0.3
@@ -2942,6 +3005,25 @@ snapshots:
   web-streams-polyfill@4.0.0-beta.3: {}
 
   webidl-conversions@3.0.1: {}
+
+  webpack-virtual-modules@0.6.2: {}
+
+  wesl-plugin@0.6.81(esbuild@0.28.2)(vite@7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)):
+    dependencies:
+      unplugin: 2.3.5
+      wesl: 0.7.31
+      wesl-reflect: 0.0.10
+    optionalDependencies:
+      esbuild: 0.28.2
+      vite: 7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  wesl-reflect@0.0.10:
+    dependencies:
+      wesl: 0.7.31
+
+  wesl@0.7.31: {}
+
+  wgslender@1.6.0: {}
 
   whatwg-url@5.0.0:
     dependencies:
