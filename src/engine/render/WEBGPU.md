@@ -11,11 +11,11 @@ Capability inventory: `render/backend.ts` → `WEBGPU_BLOCKER_INVENTORY`.
 ```bash
 pnpm install
 pnpm fmt
-pnpm typecheck && pnpm test
+pnpm check
 pnpm dev   # WebGPU browser required
 ```
 
-Shader changes: run `pnpm test:e2e` (the `?shadercheck=1` case compiles every shader in the browser). New shaders go in `gpu/wgsl/` and are listed in `gpu/shader-sources.ts`.
+Shader changes: run `pnpm check:wgsl` for sub-second static WGSL validation (`wgslender.validate()` + `smoothstep` edge guard across every assembled f32/f16 shader), then `pnpm test:e2e` (`?shadercheck=1` compiles every shader in Chromium). New modular shaders can use `.wesl?static` (`wesl.toml`) for build-time linking and DCE; all assembled shaders are listed in `gpu/shader-sources.ts`.
 
 ## Architecture
 
