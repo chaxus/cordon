@@ -1,26 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import { minifyWgsl } from './wgsl-minify';
 
-describe('minifyWgsl', () => {
-  it('strips line comments, block comments, indentation, and blank lines', () => {
+describe('minifyWgsl (wgslender)', () => {
+  it('strips comments, nested block comments, and redundant whitespace safely', async () => {
     const input = `
-      // Leading comment
-      /* Multi-line
-         block comment */
+      // Line comment with /* fake block start
+      /* Outer /* nested */ comment */
       fn   foo(x: f32) -> f32 { // inline comment
-        let  y = x * 2.0; /* trailing */
-
+        let/*inline*/y = x * 2.0;
         return y;
       }
     `;
-    expect(minifyWgsl(input)).toBe('fn foo(x: f32) -> f32 {\nlet y = x * 2.0;\nreturn y;\n}');
+    const out = await minifyWgsl(input);
+    expect(out).not.toContain('Line comment');
+    expect(out).not.toContain('Outer');
+    expect(out).toContain('fn foo(x:f32)->f32');
+    expect(out).toContain('let y=x*2.0;');
   });
 
-  it('preserves preprocessor/enable directives and WGSL division operators', () => {
+  it('preserves enable directives and division operators', async () => {
     const input = `
       enable f16;
       const INV = 1.0 / 2.0; // half
     `;
-    expect(minifyWgsl(input)).toBe('enable f16;\nconst INV = 1.0 / 2.0;');
+    const out = await minifyWgsl(input);
+    expect(out).toContain('enable f16;');
+    expect(out).toContain('1.0/2.0');
   });
 });

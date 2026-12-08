@@ -7,8 +7,7 @@
 
 import type { GpuTimer } from './gpu-timer';
 import type { PointLightItem } from './render-list';
-import { SKY_HORIZON_WGSL } from './sky-shaders';
-import froxelInjectWgsl from './wgsl/post/froxel-inject.wgsl?raw';
+import froxelInjectWgsl from './wgsl/post/froxel-inject.wesl?static';
 import froxelScatterWgsl from './wgsl/post/froxel-scatter.wgsl?raw';
 
 export const FROXEL_W = 160;
@@ -19,7 +18,7 @@ export const FROXEL_FAR = 170;
 export const FROXEL_MAX_LIGHTS = 16;
 export const FROXEL_U_FLOATS = 240;
 
-export const FROXEL_INJECT_SHADER = `${SKY_HORIZON_WGSL}\n${froxelInjectWgsl}`;
+export const FROXEL_INJECT_SHADER = froxelInjectWgsl;
 export const FROXEL_SCATTER_SHADER = froxelScatterWgsl;
 
 export type FroxelBox = {

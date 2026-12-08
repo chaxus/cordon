@@ -41,6 +41,9 @@
     "typescript": "^5.9.3",
     "vite": "^7.1.12",
     "vitest": "^3.2.7",
+    "wesl": "^0.7.31",
+    "wesl-plugin": "^0.6.81",
+    "wgslender": "^1.6.0",
     "wrangler": "^4.166.0"
   },
   "engines": {

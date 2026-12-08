@@ -11,9 +11,9 @@ fn puddleMask(xz: vec2f) -> f32 {
   let d = tDepthAt(vUv);
   let z = linZ(d);
   // Compute world position & geometric normal in uniform control flow for WGSL derivative rules.
-  let P = vec3f((vUv * 2.0 - 1.0) * u.cam.xy * z, -z);
+  let vp = vec3f((vUv * 2.0 - 1.0) * u.cam.xy * z, -z);
   let camRot = mat3x3f(u.camWorld[0].xyz, u.camWorld[1].xyz, u.camWorld[2].xyz);
-  let W = u.camPos.xyz + camRot * P;
+  let W = u.camPos.xyz + camRot * vp;
   let dWx = dpdx(W);
   let dWy = dpdy(W);
   let cN = cross(dWx, dWy);
@@ -82,7 +82,7 @@ fn puddleMask(xz: vec2f) -> f32 {
         for (var s = 0; s < 12; s++) {
           let frac = (f32(s) + 0.35 + 0.65 * jit) / 12.0;
           let marchD = 0.22 + frac * frac * 22.0;
-          let Q = P + Rv * marchD;
+          let Q = vp + Rv * marchD;
           let qDepth = -Q.z;
           if (qDepth <= 0.15) { break; }
           let qUv = (Q.xy / (u.cam.xy * qDepth)) * 0.5 + 0.5;
@@ -93,7 +93,7 @@ fn puddleMask(xz: vec2f) -> f32 {
           if (diff > 0.04 && diff < stepSpan && !isViewmodel(qUv)) {
             // 1-step midpoint refinement for cleaner reflection silhouette
             let midD = 0.5 * (prevD + marchD);
-            let Qm = P + Rv * midD;
+            let Qm = vp + Rv * midD;
             let qmDepth = -Qm.z;
             let qmUv = (Qm.xy / (u.cam.xy * max(qmDepth, 0.15))) * 0.5 + 0.5;
             let hm = tDepthHalfAt(clamp(qmUv, vec2f(0.001), vec2f(0.999))).r;

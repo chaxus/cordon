@@ -5,15 +5,15 @@ fn vpos(uv: vec2f, z: f32) -> vec3f { return vec3f((uv * 2.0 - 1.0) * u.cam.xy *
   let texel = 1.0 / u.res.xy;
   let z0 = tDepthHalfAt(vUv).r;
   if (z0 < 0.05 || z0 > 140.0) { return vec4f(1.0); }
-  let P = vpos(vUv, z0);
+  let vp = vpos(vUv, z0);
   let ox = vec2f(texel.x, 0.0);
   let oy = vec2f(0.0, texel.y);
   let zl = tDepthHalfAt(vUv - ox).r;
   let zr = tDepthHalfAt(vUv + ox).r;
   let zd = tDepthHalfAt(vUv - oy).r;
   let zu = tDepthHalfAt(vUv + oy).r;
-  let dx = select(vpos(vUv + ox, zr) - P, P - vpos(vUv - ox, zl), abs(zl - z0) < abs(zr - z0));
-  let dy = select(vpos(vUv + oy, zu) - P, P - vpos(vUv - oy, zd), abs(zd - z0) < abs(zu - z0));
+  let dx = select(vpos(vUv + ox, zr) - vp, vp - vpos(vUv - ox, zl), abs(zl - z0) < abs(zr - z0));
+  let dy = select(vpos(vUv + oy, zu) - vp, vp - vpos(vUv - oy, zd), abs(zd - z0) < abs(zu - z0));
   let n = normalize(cross(dx, dy));
   let R = u.horAway.w * (0.6 + 0.4 * clamp(z0 / 12.0, 0.0, 1.0));
   let rUv = clamp(R / (2.0 * z0 * u.cam.y), 3.0 * texel.y, 0.14);
@@ -27,7 +27,7 @@ fn vpos(uv: vec2f, z: f32) -> vec3f { return vec3f((uv * 2.0 - 1.0) * u.cam.xy *
     o.x /= u.cam.z;
     let uv2 = vUv + o;
     let z2 = tDepthHalfAt(uv2).r;
-    let v = vpos(uv2, z2) - P;
+    let v = vpos(uv2, z2) - vp;
     let vv = dot(v, v);
     let vn = dot(v, n);
     let f = max(R2 - vv, 0.0);
@@ -51,7 +51,7 @@ fn vpos(uv: vec2f, z: f32) -> vec3f { return vec3f((uv * 2.0 - 1.0) * u.cam.xy *
       let rayLen = clamp(0.08 + 0.018 * z0, 0.12, 0.65);
       let stepLen = rayLen / 6.0;
       let jitter = ign(in.clip.xy + vec2f(17.0, 31.0));
-      let origin = P + n * (0.014 + 0.002 * z0);
+      let origin = vp + n * (0.014 + 0.002 * z0);
       let bias = 0.008 + 0.0015 * z0;
       let thick = 0.055 + 0.014 * z0;
       var occ = 0.0;

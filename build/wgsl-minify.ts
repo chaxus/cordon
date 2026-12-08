@@ -1,47 +1,71 @@
 /**
- * Build-time WGSL minifier for `?raw` shader imports.
+ * Build-time WGSL minifier for `?raw` shader imports backed by `wgslender` (WASM WGSL parser).
  *
- * Strips block/line comments, leading/trailing indentation, and empty lines during production
- * builds (`apply: 'build'`). Dev mode keeps untouched WGSL so compiler line numbers stay 1:1.
- * WGSL has no string literals, so comment stripping is syntactically exact.
+ * Uses a real WGSL parser instead of regexes so nested block comments, `//` inside block comments,
+ * and token boundaries are handled per the WGSL spec. Runs only during `vite build` (`apply: 'build'`)
+ * so dev/test keep untouched WGSL with 1:1 compiler line numbers.
  */
 import type { Plugin } from 'vite';
+import { initialize, minify } from 'wgslender';
 
-/** Strip WGSL comments and redundant whitespace while preserving newline-delimited statements. */
-export function minifyWgsl(source: string): string {
-  const noBlock = source.replace(/\/\*[\s\S]*?\*\//g, '');
-  const noLine = noBlock.replace(/\/\/[^\n\r]*/g, '');
-  const lines: string[] = [];
-  for (const raw of noLine.split(/\r?\n/)) {
-    const trimmed = raw.trim().replace(/[ \t]{2,}/g, ' ');
-    if (trimmed.length > 0) {
-      lines.push(trimmed);
-    }
+let ready: Promise<void> | null = null;
+
+export const ensureWgslender = (): Promise<void> => {
+  if (!ready) ready = initialize();
+  return ready;
+};
+
+/**
+ * Minify a WGSL source or partial fragment using `wgslender`'s parser.
+ * Keeps identifiers and declarations intact (`minifyIdentifiers: false`, `treeShaking: false`)
+ * because Cordon composes many `.wgsl?raw` partials at runtime.
+ */
+export async function minifyWgsl(source: string): Promise<string> {
+  await ensureWgslender();
+  const result = minify(source, {
+    minifyWhitespace: true,
+    minifyIdentifiers: false,
+    minifySyntax: false,
+    treeShaking: false,
+  });
+  if (result.errors.length > 0) {
+    const first = result.errors[0]!;
+    throw new Error(`wgslender parse error at ${first.line}:${first.column}: ${first.message}`);
   }
-  return lines.join('\n');
+  return result.code;
 }
 
 export const wgslMinify = (): Plugin => ({
   name: 'cordon-wgsl-minify',
   apply: 'build',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.endsWith('.wgsl?raw')) {
+  async buildStart() {
+    await ensureWgslender();
+  },
+  async transform(code, id) {
+    if (!id.endsWith('.wgsl?raw') && !id.endsWith('.wesl?static')) {
       return null;
     }
-    // Vite's ?raw loader hasn't wrapped the file yet when enforce: 'pre' runs on the raw module,
-    // or if another plugin already exported `export default "..."`, decode and re-minify cleanly.
-    if (/^\s*export\s+default\s+"/.test(code)) {
-      const match = /^\s*export\s+default\s+("(?:\\.|[^"\\])*");?\s*$/.exec(code);
-      if (!match?.[1]) return null;
-      const decoded = JSON.parse(match[1]) as string;
+    const rawMatch = /^\s*export\s+default\s+("(?:\\.|[^"\\])*");?\s*$/.exec(code);
+    if (rawMatch?.[1]) {
+      const decoded = JSON.parse(rawMatch[1]) as string;
       return {
-        code: `export default ${JSON.stringify(minifyWgsl(decoded))};`,
+        code: `export default ${JSON.stringify(await minifyWgsl(decoded))};`,
+        map: null,
+      };
+    }
+    const weslMatch =
+      /^\s*export\s+const\s+wgsl\s*=\s*("(?:\\.|[^"\\])*");?\s*export\s+default\s+wgsl;?\s*$/.exec(
+        code,
+      );
+    if (weslMatch?.[1]) {
+      const decoded = JSON.parse(weslMatch[1]) as string;
+      return {
+        code: `export const wgsl = ${JSON.stringify(await minifyWgsl(decoded))};\nexport default wgsl;`,
         map: null,
       };
     }
     return {
-      code: minifyWgsl(code),
+      code: await minifyWgsl(code),
       map: null,
     };
   },

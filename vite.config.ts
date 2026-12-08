@@ -1,5 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { staticBuildExtension } from 'wesl-plugin';
+import viteWesl from 'wesl-plugin/vite';
 import { manualChunks } from './build/chunks';
 import { licenseNotices } from './build/license-notices';
 import { serviceWorker } from './build/service-worker';
@@ -7,7 +9,12 @@ import { wgslMinify } from './build/wgsl-minify';
 
 /** Cordon is a single page: the shell in index.html, the engine behind it. PWA and SEO files live in public/. */
 export default defineConfig({
-  plugins: [wgslMinify(), serviceWorker(), licenseNotices()],
+  plugins: [
+    viteWesl({ extensions: [staticBuildExtension] }),
+    wgslMinify(),
+    serviceWorker(),
+    licenseNotices(),
+  ],
   resolve: {
     alias: { three: fileURLToPath(new URL('src/engine/three/shim.ts', import.meta.url)) },
   },
