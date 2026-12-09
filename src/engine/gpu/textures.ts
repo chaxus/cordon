@@ -4,7 +4,7 @@
  */
 
 import type { ResourceId, SamplerDesc, TextureData } from './render-list';
-import mipWgsl from './wgsl/util/mip.wgsl?raw';
+import mipWgsl from './wgsl/util/mip.wesl?static';
 
 const REPEAT = 1000;
 const MIRRORED = 1002;

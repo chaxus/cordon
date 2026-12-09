@@ -263,7 +263,7 @@ describe('input polarity / viewmodel guards', () => {
   });
 
   it('sky cloud UVs blend to spherical map overhead (no meridian streak)', () => {
-    const sky = readCss('./gpu/wgsl/sky/common.wgsl');
+    const sky = readCss('./gpu/wgsl/sky/common.wesl');
     expect(sky).toMatch(/cuvSphere/);
     expect(sky).toMatch(/mix\(cuvPlanar,\s*cuvSphere/);
   });

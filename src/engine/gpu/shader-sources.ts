@@ -13,7 +13,7 @@ import { customShaderSource } from './custom';
 import { CUSTOM_SPECS } from './custom-specs';
 import { FROXEL_INJECT_SHADER, FROXEL_SCATTER_SHADER } from './froxel';
 import { POST_PASSES, postShader } from './post-shaders';
-import DEPTH_RESOLVE_SHADER from './wgsl/util/depth-resolve.wgsl?raw';
+import DEPTH_RESOLVE_SHADER from './wgsl/util/depth-resolve.wesl?static';
 import { SCENE_DRAW_SHADER, SCENE_LIGHTING_WGSL, SCENE_SHADOW_SHADER } from './scene-shaders';
 import { PREFILTER_SHADER, SKY_ENV_SHADER, SKY_SHADER } from './sky-shaders';
 import { MIP_SHADER } from './textures';

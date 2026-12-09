@@ -12,7 +12,7 @@ export type SkyParams = {
   horizon: readonly [number, number, number];
   horizonAway: readonly [number, number, number];
   flashDir: readonly [number, number, number];
-  /** Weather: [cloud offset, overcast 0..1, sunset warmth multiplier]. Default [0, 0, 1] matches pre-weather sky (wgsl/sky/common-uniforms.wgsl). */
+  /** Weather: [cloud offset, overcast 0..1, sunset warmth multiplier]. Default [0, 0, 1] matches pre-weather sky (wgsl/sky/uniforms.wgsl). */
   weather?: readonly [number, number, number];
   /** Clear-sky tint multiplier, default [1, 1, 1]. */
   tint?: readonly [number, number, number];

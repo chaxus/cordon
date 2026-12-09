@@ -8,7 +8,7 @@
 import type { GpuTimer } from './gpu-timer';
 import type { PointLightItem } from './render-list';
 import froxelInjectWgsl from './wgsl/post/froxel-inject.wesl?static';
-import froxelScatterWgsl from './wgsl/post/froxel-scatter.wgsl?raw';
+import froxelScatterWgsl from './wgsl/post/froxel-scatter.wesl?static';
 
 export const FROXEL_W = 160;
 export const FROXEL_H = 90;
