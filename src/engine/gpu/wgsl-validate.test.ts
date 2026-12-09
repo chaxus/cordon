@@ -5,7 +5,10 @@ import { lintWgsl, reflectWgsl } from 'ranlexer/wgsl';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { link } from 'wesl';
 import { initialize, validate } from 'wgslender';
+import { BAKE_COPY_SHADER, BAKE_NORMAL_SHADER } from './bake-shaders';
 import { FROXEL_INJECT_SHADER, FROXEL_SCATTER_SHADER, FROXEL_U_FLOATS } from './froxel';
+import { POST_PASSES, postShader } from './post-shaders';
+import { SCENE_DRAW_SHADER, SCENE_SHADOW_SHADER } from './scene-shaders';
 import { allShaderSources } from './shader-sources';
 import { PREFILTER_SHADER, SKY_ENV_SHADER, SKY_SHADER } from './sky-shaders';
 import froxelReflected from './wgsl/post/froxel-inject.wesl?reflect';
@@ -108,6 +111,24 @@ describe('WGSL static compilation, linting & layout reflection', () => {
     expect(reflectWgsl(FROXEL_SCATTER_SHADER).entryPoints.map((e) => e.name)).toContain(
       'cs_scatter',
     );
+
+    // Scene uniforms & storage contracts (matches scene-draw.ts FRAME_BYTES=1024, OBJECT_BYTES=256)
+    const sceneDraw = reflectWgsl(SCENE_DRAW_SHADER);
+    expect(sceneDraw.structs['Frame']?.size).toBe(1024);
+    expect(sceneDraw.structs['Obj']?.size).toBe(256);
+
+    const sceneShadow = reflectWgsl(SCENE_SHADOW_SHADER);
+    expect(sceneShadow.structs['ShadowFrame']?.size).toBe(64);
+    expect(sceneShadow.structs['Obj']?.size).toBe(256);
+
+    // Post uniform contracts (matches post.ts U_FLOATS = 176 floats = 704 bytes, per-pass P = 32 bytes)
+    const postGrade = reflectWgsl(postShader(POST_PASSES.grade, false));
+    expect(postGrade.structs['U']?.size).toBe(704);
+    expect(postGrade.structs['P']?.size).toBe(32);
+
+    // Bake blit uniform contract (matches bake-shaders.ts 16-byte BlitUniforms)
+    expect(reflectWgsl(BAKE_NORMAL_SHADER).structs['BlitUniforms']?.size).toBe(16);
+    expect(reflectWgsl(BAKE_COPY_SHADER).structs['BlitUniforms']?.size).toBe(16);
   });
 
   it('links WESL modules at build time with DCE and produces valid WGSL', async () => {
