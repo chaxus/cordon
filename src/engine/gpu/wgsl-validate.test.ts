@@ -1,15 +1,33 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lintWgsl, reflectWgsl } from 'ranlexer/wgsl';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { link } from 'wesl';
 import { initialize, validate } from 'wgslender';
-import { FROXEL_INJECT_SHADER } from './froxel';
+import { FROXEL_INJECT_SHADER, FROXEL_U_FLOATS } from './froxel';
 import { allShaderSources } from './shader-sources';
+import { SKY_SHADER } from './sky-shaders';
+import froxelReflected from './wgsl/post/froxel-inject.wesl?reflect';
 
-describe('WGSL static compilation & semantic validation (wgslender)', () => {
+const wgslRoot = fileURLToPath(new URL('./wgsl', import.meta.url));
+
+const walkShaderFiles = (dir: string): string[] => {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkShaderFiles(full));
+    else if (entry.name.endsWith('.wgsl') || entry.name.endsWith('.wesl')) out.push(full);
+  }
+  return out.sort();
+};
+
+describe('WGSL static compilation, linting & layout reflection', () => {
   beforeAll(async () => {
     await initialize();
   });
 
-  it('validates every assembled f32 shader with zero errors', () => {
+  it('validates every assembled f32 shader with zero errors (wgslender)', () => {
     const shaders = allShaderSources(false);
     expect(shaders.length).toBeGreaterThan(20);
     const failures: string[] = [];
@@ -26,7 +44,7 @@ describe('WGSL static compilation & semantic validation (wgslender)', () => {
     expect(failures).toEqual([]);
   });
 
-  it('validates every assembled f16 shader with zero errors', () => {
+  it('validates every assembled f16 shader with zero errors (wgslender)', () => {
     const shaders = allShaderSources(true);
     const failures: string[] = [];
     for (const { label, code } of shaders) {
@@ -40,6 +58,43 @@ describe('WGSL static compilation & semantic validation (wgslender)', () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  it('passes ranlexer/wgsl static lint (smoothstep, shadowing, duplicate bindings) on all WGSL/WESL sources', () => {
+    const violations: string[] = [];
+    for (const file of walkShaderFiles(wgslRoot)) {
+      const rel = path.relative(wgslRoot, file);
+      const src = fs.readFileSync(file, 'utf8');
+      for (const diag of lintWgsl(src)) {
+        violations.push(`${rel}:${diag.line}:${diag.column} [${diag.rule}] ${diag.message}`);
+      }
+    }
+    for (const { label, code } of allShaderSources(false)) {
+      for (const diag of lintWgsl(code)) {
+        violations.push(`${label}:${diag.line}:${diag.column} [${diag.rule}] ${diag.message}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('locks CPU/GPU uniform struct byte layouts via ranlexer/wgsl reflection', () => {
+    const froxel = reflectWgsl(FROXEL_INJECT_SHADER);
+    expect(froxel.structs['FroxelU']?.size).toBe(FROXEL_U_FLOATS * 4);
+    expect(froxel.structs['FroxelU']?.align).toBe(16);
+    expect(froxel.bindings.length).toBe(5);
+    expect(froxel.entryPoints).toContainEqual({
+      stage: 'compute',
+      name: 'cs_inject',
+      workgroupSize: [8, 8, 1],
+    });
+
+    // Verify wesl-plugin `?reflect` extension produces the same layout metadata
+    expect(froxelReflected.structs['FroxelU']?.size).toBe(FROXEL_U_FLOATS * 4);
+    expect(froxelReflected.bindings.length).toBe(5);
+
+    const sky = reflectWgsl(SKY_SHADER);
+    expect(sky.structs['Sky']?.size).toBe(192);
+    expect(sky.bindings.length).toBe(3);
   });
 
   it('links WESL modules at build time with DCE and produces valid WGSL', async () => {
