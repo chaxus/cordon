@@ -57,7 +57,7 @@
 
 - **[WebGPU 实战指南：从架构原理、WGSL 工程化到 Cordon 浏览器 FPS 落地](https://chaxus.com/cn/notes/cordon/)** — 记录 Cordon 背后的管线架构、WGSL 工程化与性能复盘
 - **[ranlexer](https://github.com/chaxus/ranlexer)**（[在线演练场](https://chaxus.github.io/ranlexer/)）— 支撑 Cordon 着色器静态校验与 W3C Table 15.4.1 结构体字节对齐反射的 `ranlexer/wgsl` 工具库
-- 更多项目见 **[chaxus.com/cn/projects](https://chaxus.com/cn/projects/)**
+- 更多项目和文章见 **[chaxus.com](https://chaxus.com/cn/)**
 
 ## 许可
 
