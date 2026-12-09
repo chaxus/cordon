@@ -56,6 +56,12 @@ in landscape; portrait works too.
 
 English, 简体中文, 日本語, Español, Português, 한국어, Deutsch, and فارسی.
 
+## Engineering notes & tooling
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — architecture trade-offs, render passes, WGSL engineering, and frame-time profiling behind Cordon
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([Live Playground](https://chaxus.github.io/ranlexer/)) — zero-dependency `ranlexer/wgsl` parser, W3C Table 15.4.1 struct layout reflector, and static linter powering Cordon's shader checks
+- More projects at **[chaxus.com/projects](https://chaxus.com/projects/)**
+
 ## License
 
 MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE). By [chaxus](https://chaxus.com/) ·
