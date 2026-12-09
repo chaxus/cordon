@@ -18,10 +18,10 @@ With `wesl-plugin/vite` and `ranlexer/wgsl` (`0.1.0`) landed in PR #62 and PR #6
   - Parameterized `noise2.wgsl` with `n2Tex` / `fbm3Tex` / `fbm5Tex` (keeping thin `n2`/`fbm3`/`fbm5` wrappers for legacy `?raw` `post/dirt.wgsl`, automatically stripped by WESL DCE for sky shaders).
   - Converted `common.wesl`, `dome.wesl`, `env.wesl`, and `prefilter.wesl` to WESL; removed manual `SKY_COMMON + ...` string concatenation in `src/engine/gpu/sky-shaders.ts`.
   - Updated `src/engine/guards.test.ts` and `src/engine/gpu/sky.ts` comment references.
-- **Standalone shaders**:
-  - Converted `post/froxel-scatter.wesl`, `util/mip.wesl`, and `util/depth-resolve.wesl` to `?static` imports in `froxel.ts`, `textures.ts`, `renderer.ts`, and `shader-sources.ts`.
-- **Reflection contracts (`src/engine/gpu/wgsl-validate.test.ts`)**:
-  - Added `sky/dome.wesl?reflect`, `SKY_ENV_SHADER`, `PREFILTER_SHADER`, and `FROXEL_SCATTER_SHADER` entry-point and `Sky` (192 B) struct layout assertions.
+- **Standalone & bake blit shaders**:
+  - Converted `post/froxel-scatter.wesl`, `util/mip.wesl`, `util/depth-resolve.wesl`, `bake/normal.wesl`, and `bake/copy.wesl` (`bake/blit_header.wgsl` + `bakeVertex` helper in `bake/vs.wgsl`) to `?static` imports.
+- **Engine-wide reflection contracts (`src/engine/gpu/wgsl-validate.test.ts`)**:
+  - Locked all major CPU/GPU uniform and storage structs across the renderer: `FroxelU` (960 B), `Sky` (192 B), `Frame` (1024 B), `Obj` (256 B), `ShadowFrame` (64 B), Post `U` (704 B) & `P` (32 B), and `BlitUniforms` (16 B).
 
 ## 4. Problems and Fixes
 

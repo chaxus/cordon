@@ -7,9 +7,8 @@ import vsWgsl from './wgsl/bake/vs.wgsl?raw';
 import preludeWgsl from './wgsl/bake/prelude.wgsl?raw';
 import epilogueWgsl from './wgsl/bake/epilogue.wgsl?raw';
 import n3Wgsl from './wgsl/bake/n3.wgsl?raw';
-import blitHeaderWgsl from './wgsl/bake/blit-header.wgsl?raw';
-import normalWgsl from './wgsl/bake/normal.wgsl?raw';
-import copyWgsl from './wgsl/bake/copy.wgsl?raw';
+import normalWgsl from './wgsl/bake/normal.wesl?static';
+import copyWgsl from './wgsl/bake/copy.wesl?static';
 import asphaltWgsl from './wgsl/bake/asphalt.wgsl?raw';
 import concreteWgsl from './wgsl/bake/concrete.wgsl?raw';
 import brickWgsl from './wgsl/bake/brick.wgsl?raw';
@@ -92,14 +91,13 @@ export const bakeSurfaceShader = (surface: string): string => {
   return BAKE_VS + BAKE_PRELUDE + BAKE_SURF[surface] + BAKE_EPILOGUE;
 };
 
-// Shared bindings for normal and copy passes:
+// Shared bindings for normal and copy passes (bake/blit_header.wgsl):
 // binding 0 uniform buffer 16 bytes: offset 0 uK(vec2f), 8 uTexel(f32), 12 uSq(f32);
 // binding 1 source texture; binding 2 sampler must be nearest + repeat (GL scratch NearestFilter / RepeatWrapping).
 // Both passes derive vUv from fragCoord via uTexel; copy pass must set uTexel = 1 / size.
-const BLIT_HEADER = blitHeaderWgsl;
 
 /** Packed-height Sobel → tangent-space normal. */
-export const BAKE_NORMAL_SHADER: string = BAKE_VS + BLIT_HEADER + normalWgsl;
+export const BAKE_NORMAL_SHADER: string = normalWgsl;
 
 /** Blit copy; when uSq > 0.5, square-restore sqrt-encoded albedo. */
-export const BAKE_COPY_SHADER: string = BAKE_VS + BLIT_HEADER + copyWgsl;
+export const BAKE_COPY_SHADER: string = copyWgsl;
