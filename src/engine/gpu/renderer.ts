@@ -28,7 +28,7 @@ import { createPost } from './post';
 import { createTextureStore, type TextureStore } from './textures';
 import { createBaker, type Baker } from './baker';
 import { createSky, CUBE_FACES } from './sky';
-import depthResolveWgsl from './wgsl/util/depth-resolve.wgsl?raw';
+import depthResolveWgsl from './wgsl/util/depth-resolve.wesl?static';
 
 export type GpuRestoreStatus = {
   readonly backend: 'webgpu';

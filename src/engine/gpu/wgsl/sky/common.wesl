@@ -1,4 +1,12 @@
 
+import package::sky::uniforms::{sky, tNoise, noiseSamp};
+import package::sky::horizon::{skyToSunP, horizonColorP};
+import package::sky::noise2::{n2Tex, fbm3Tex, fbm5Tex};
+
+fn n2(p: vec2f) -> f32 { return n2Tex(p, tNoise, noiseSamp); }
+fn fbm3(p: vec2f) -> f32 { return fbm3Tex(p, tNoise, noiseSamp); }
+fn fbm5(p: vec2f) -> f32 { return fbm5Tex(p, tNoise, noiseSamp); }
+
 fn skyToSun(d: vec3f) -> f32 { return skyToSunP(d, sky.sunDir.xyz); }
 fn horizonColor(d: vec3f) -> vec3f {
   let warmC = horizonColorP(d, sky.sunDir.xyz, sky.hor.rgb, sky.horAway.rgb);
@@ -122,7 +130,7 @@ fn skyColor(dIn: vec3f, env: f32) -> vec3f {
 }
 
 struct V { @builtin(position) clip: vec4f, @location(0) ndc: vec2f };
-@vertex fn vs_main(@builtin(vertex_index) i: u32) -> V {
+fn skyVertex(i: u32) -> V {
   let xy = vec2f(f32((i << 1u) & 2u), f32(i & 2u)) * 2.0 - 1.0;
   var o: V;
   o.clip = vec4f(xy, 1.0, 1.0);

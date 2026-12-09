@@ -5,10 +5,11 @@ import { lintWgsl, reflectWgsl } from 'ranlexer/wgsl';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { link } from 'wesl';
 import { initialize, validate } from 'wgslender';
-import { FROXEL_INJECT_SHADER, FROXEL_U_FLOATS } from './froxel';
+import { FROXEL_INJECT_SHADER, FROXEL_SCATTER_SHADER, FROXEL_U_FLOATS } from './froxel';
 import { allShaderSources } from './shader-sources';
-import { SKY_SHADER } from './sky-shaders';
+import { PREFILTER_SHADER, SKY_ENV_SHADER, SKY_SHADER } from './sky-shaders';
 import froxelReflected from './wgsl/post/froxel-inject.wesl?reflect';
+import skyDomeReflected from './wgsl/sky/dome.wesl?reflect';
 
 const wgslRoot = fileURLToPath(new URL('./wgsl', import.meta.url));
 
@@ -95,6 +96,18 @@ describe('WGSL static compilation, linting & layout reflection', () => {
     const sky = reflectWgsl(SKY_SHADER);
     expect(sky.structs['Sky']?.size).toBe(192);
     expect(sky.bindings.length).toBe(3);
+    expect(sky.entryPoints.map((e) => `${e.stage}:${e.name}`)).toEqual([
+      'vertex:vs_main',
+      'fragment:fs_main',
+    ]);
+    expect(skyDomeReflected.structs['Sky']?.size).toBe(192);
+
+    const skyEnv = reflectWgsl(SKY_ENV_SHADER);
+    expect(skyEnv.structs['Sky']?.size).toBe(192);
+    expect(reflectWgsl(PREFILTER_SHADER).entryPoints.map((e) => e.name)).toContain('fs_main');
+    expect(reflectWgsl(FROXEL_SCATTER_SHADER).entryPoints.map((e) => e.name)).toContain(
+      'cs_scatter',
+    );
   });
 
   it('links WESL modules at build time with DCE and produces valid WGSL', async () => {
