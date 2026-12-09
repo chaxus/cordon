@@ -62,6 +62,12 @@ Barrierefreiheit. Auf dem Handy am besten quer; Hochformat geht auch.
 
 English, 简体中文, 日本語, Español, Português, 한국어, Deutsch und فارسی.
 
+## Engineering-Notizen & Tooling
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — Architektur, WGSL-Engineering und Frame-Time-Profiling hinter Cordon
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([Live-Playground](https://chaxus.github.io/ranlexer/)) — `ranlexer/wgsl`-Parser, W3C Table 15.4.1 Struct-Layout-Reflektor und statischer Linter für Cordons Shader
+- Weitere Projekte und Artikel auf **[chaxus.com](https://chaxus.com/)**
+
 ## Lizenz
 
 MIT — siehe [LICENSE](LICENSE) und [NOTICE](NOTICE). Von [chaxus](https://chaxus.com/) ·

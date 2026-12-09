@@ -60,6 +60,12 @@
 
 英語、简体中文、日本語、Español、Português、한국어、Deutsch、فارسی。
 
+## 技術解説とツールチェーン
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — Cordon のレンダリングパイプライン、WGSL エンジニアリング、フレーム時間計測の解説
+- **[ranlexer](https://github.com/chaxus/ranlexer)**（[オンライン Playground](https://chaxus.github.io/ranlexer/)）— Cordon のシェーダー静的解析と W3C Table 15.4.1 構造体アライメント反射を支える `ranlexer/wgsl`
+- その他のプロジェクトと記事は **[chaxus.com](https://chaxus.com/)**
+
 ## ライセンス
 
 MIT — [LICENSE](LICENSE) と [NOTICE](NOTICE) を参照。作者 [chaxus](https://chaxus.com/) ·

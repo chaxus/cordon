@@ -62,6 +62,12 @@
 
 English، 简体中文، 日本語، Español، Português، 한국어، Deutsch و فارسی.
 
+## یادداشت‌های مهندسی و ابزارها
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — معماری رندر، مهندسی WGSL و تحلیل عملکرد Cordon
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([محیط آنلاین](https://chaxus.github.io/ranlexer/)) — پارسر `ranlexer/wgsl`، بازتاب چیدمان بایتی W3C Table 15.4.1 و لینتر استاتیک شیدرهای Cordon
+- پروژه‌ها و مقاله‌های بیشتر در **[chaxus.com](https://chaxus.com/)**
+
 ## مجوز
 
 MIT — ببینید [LICENSE](LICENSE) و [NOTICE](NOTICE). از [chaxus](https://chaxus.com/) ·

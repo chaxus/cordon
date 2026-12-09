@@ -62,6 +62,12 @@ No telemóvel funciona melhor em horizontal; o vertical também serve.
 
 English, 简体中文, 日本語, Español, Português, 한국어, Deutsch e فارسی.
 
+## Notas de engenharia e ferramentas
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — arquitetura, engenharia WGSL e perfilamento de desempenho por trás do Cordon
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([Playground](https://chaxus.github.io/ranlexer/)) — parser `ranlexer/wgsl`, refletor de alinhamento W3C Table 15.4.1 e linter estático usado no Cordon
+- Mais projetos e artigos em **[chaxus.com](https://chaxus.com/)**
+
 ## Licença
 
 MIT — ver [LICENSE](LICENSE) e [NOTICE](NOTICE). Por [chaxus](https://chaxus.com/) ·

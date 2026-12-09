@@ -61,6 +61,12 @@
 
 English, 简体中文, 日本語, Español, Português, 한국어, Deutsch, فارسی.
 
+## 엔지니어링 노트 및 툴체인
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — Cordon의 렌더 파이프라인, WGSL 엔지니어링, 프레임 타임 프로파일링 정리
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([온라인 Playground](https://chaxus.github.io/ranlexer/)) — Cordon 셰이더 정적 검사와 W3C Table 15.4.1 구조체 정렬 리플렉션을 담당하는 `ranlexer/wgsl`
+- 더 많은 프로젝트와 글: **[chaxus.com](https://chaxus.com/)**
+
 ## 라이선스
 
 MIT — [LICENSE](LICENSE)와 [NOTICE](NOTICE)를 보세요. 제작 [chaxus](https://chaxus.com/) ·

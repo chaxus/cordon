@@ -62,6 +62,12 @@ accesibilidad. En el móvil va mejor en horizontal; el vertical también funcion
 
 English, 简体中文, 日本語, Español, Português, 한국어, Deutsch y فارسی.
 
+## Notas de ingeniería y herramientas
+
+- **[WebGPU in Practice: Architecture, WGSL Engineering, and Shipping the Cordon Browser FPS](https://chaxus.com/notes/cordon/)** — arquitectura, ingeniería WGSL y perfilado de rendimiento detrás de Cordon
+- **[ranlexer](https://github.com/chaxus/ranlexer)** ([Playground](https://chaxus.github.io/ranlexer/)) — analizador `ranlexer/wgsl`, reflector de alineación W3C Table 15.4.1 y linter estático usado en Cordon
+- Más proyectos y artículos en **[chaxus.com](https://chaxus.com/)**
+
 ## Licencia
 
 MIT — ver [LICENSE](LICENSE) y [NOTICE](NOTICE). Por [chaxus](https://chaxus.com/) ·
