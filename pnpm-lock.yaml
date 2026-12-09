@@ -30,6 +30,9 @@ importers:
       oxlint:
         specifier: ^1.95.0
         version: 1.95.0
+      ranlexer:
+        specifier: ^0.1.0
+        version: 0.1.0(vite@7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15))
       three-oracle:
         specifier: npm:three@0.180.0
         version: three@0.180.0
@@ -1391,6 +1394,15 @@ packages:
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
+  ranlexer@0.1.0:
+    resolution: {integrity: sha512-fJsRIX+ih5K9kCWiv+cu/IhB2YQutggm5OLRarIxnQ2Adz4GYUMVkDcG9VbkmWdIs3Qda0Q2NiBSIAoj1JuUZQ==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      vite: '>=5.0.0'
+    peerDependenciesMeta:
+      vite:
+        optional: true
+
   ranui@1.0.0:
     resolution: {integrity: sha512-oVePWprd45Tr/8NpGEJ7uEWx8cN4WOvOYmm19u2jY7SLVVNdWf2rmAbGN8zHa0Ac9dVIEYFG3ITYOdYfIYub1w==}
     engines: {node: '>=24.0.0'}
@@ -2714,6 +2726,12 @@ snapshots:
       source-map-js: 1.2.4
 
   property-information@7.2.0: {}
+
+  ranlexer@0.1.0(vite@7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)):
+    dependencies:
+      magic-string: 0.30.21
+    optionalDependencies:
+      vite: 7.3.8(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
 
   ranui@1.0.0:
     dependencies:

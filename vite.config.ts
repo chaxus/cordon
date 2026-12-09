@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { ranlexerReflectExtension } from 'ranlexer/wgsl';
 import { defineConfig } from 'vite';
 import { staticBuildExtension } from 'wesl-plugin';
 import viteWesl from 'wesl-plugin/vite';
@@ -8,7 +9,11 @@ import { serviceWorker } from './build/service-worker';
 
 /** Cordon is a single page: the shell in index.html, the engine behind it. PWA and SEO files live in public/. */
 export default defineConfig({
-  plugins: [viteWesl({ extensions: [staticBuildExtension] }), serviceWorker(), licenseNotices()],
+  plugins: [
+    viteWesl({ extensions: [staticBuildExtension, ranlexerReflectExtension()] }),
+    serviceWorker(),
+    licenseNotices(),
+  ],
   resolve: {
     alias: { three: fileURLToPath(new URL('src/engine/three/shim.ts', import.meta.url)) },
   },
