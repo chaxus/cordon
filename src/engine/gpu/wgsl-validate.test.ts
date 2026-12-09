@@ -1,8 +1,10 @@
+import { parseWgsl, reflectWgsl } from 'ranlexer/wgsl';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { link } from 'wesl';
 import { initialize, validate } from 'wgslender';
-import { FROXEL_INJECT_SHADER } from './froxel';
+import { FROXEL_INJECT_SHADER, FROXEL_U_FLOATS } from './froxel';
 import { allShaderSources } from './shader-sources';
+import froxelInjectReflected from './wgsl/post/froxel-inject.wesl?reflect';
 
 describe('WGSL static compilation & semantic validation (wgslender)', () => {
   beforeAll(async () => {
@@ -69,5 +71,17 @@ describe('WGSL static compilation & semantic validation (wgslender)', () => {
     expect(code).not.toContain('unusedDeadHelper');
     const res = validate(code);
     expect(res.valid).toBe(true);
+  });
+
+  it('reflects FroxelU layout and bindings via ranlexer/wgsl and ?reflect extension', () => {
+    const reflection = reflectWgsl(parseWgsl(FROXEL_INJECT_SHADER));
+    const froxelU = reflection.structs['FroxelU'];
+    expect(froxelU).toBeDefined();
+    expect(froxelU?.size).toBe(FROXEL_U_FLOATS * 4);
+    expect(reflection.entryPoints.map((e) => e.name)).toContain('cs_inject');
+
+    expect(froxelInjectReflected.structs['FroxelU']?.size).toBe(FROXEL_U_FLOATS * 4);
+    expect(froxelInjectReflected.bindings.length).toBeGreaterThan(0);
+    expect(validate(froxelInjectReflected.code).valid).toBe(true);
   });
 });

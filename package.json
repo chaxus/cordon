@@ -39,6 +39,7 @@
     "@webgpu/types": "^0.1.74",
     "oxfmt": "0.79.0",
     "oxlint": "^1.95.0",
+    "ranlexer": "^0.1.0",
     "three-oracle": "npm:three@0.180.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.12",

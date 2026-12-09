@@ -42,7 +42,7 @@ Registry: `src/i18n/locale.ts`. Catalogs: `src/i18n/locales/<code>.ts` (English 
 
 ## Rules
 
-- Shaders live in `gpu/wgsl/*.{wgsl,wesl}`; do not embed WGSL strings in TS. Prefer WESL (`.wesl?static` with `import package::...;`) for new modular shaders so `wesl-plugin` handles linking and dead-code elimination at build time. After shader changes run `pnpm check:wgsl` (sub-second `wgslender.validate()` + `smoothstep` edge guard across all assembled f32/f16 shaders) and `pnpm test:e2e` (`?shadercheck=1` compiles every shader in Chromium). New shaders go in `gpu/shader-sources.ts`.
+- Shaders live in `gpu/wgsl/*.{wgsl,wesl}`; do not embed WGSL strings in TS. Prefer WESL (`.wesl?static` or `.wesl?reflect` via `ranlexerReflectExtension()` with `import package::...;`) for new modular shaders so `wesl-plugin` + `ranlexer/wgsl` handle linking, dead-code elimination, and struct reflection at build time. After shader changes run `pnpm check:wgsl` (sub-second `wgslender.validate()` + `ranlexer/wgsl` AST lint & reflection guard across all assembled f32/f16 shaders) and `pnpm test:e2e` (`?shadercheck=1` compiles every shader in Chromium). New shaders go in `gpu/shader-sources.ts`.
 - Layers: `gpu/` reads only `RenderList` (`gpu/render-list.ts`); it does not read the scene graph, materials, geometry, or texture objects (those arrive as resource ids and packed content) and must not import world / props / systems. Game scene conventions (layers, material types and names, userData params) belong only in `render/extract.ts`. For custom WGSL materials set `material.userData.gpuSpec = '<spec name>'` at creation (specs in `gpu/custom-specs.ts` / `water-specs.ts`; telegraph cone is `'telegraph'`, renderer built-in shading). Do not identify materials by name. `world/` must not import `systems/` (only systems may depend on world; guard tests enforce); shared data goes in `core/` (e.g. `core/run-variations.ts`).
 - Shim math must match real three: changes under `math/` need oracle tests (`three-oracle` is three@0.180.0 devDependency, tests only).
 - Do not trade visual quality for frame rate; quality is controlled only by quality tiers and automatic downshift.
@@ -53,17 +53,17 @@ Registry: `src/i18n/locale.ts`. Catalogs: `src/i18n/locales/<code>.ts` (English 
 
 ## Commands
 
-| Command           | Purpose                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| `pnpm dev`        | Vite dev server                                                                                  |
-| `pnpm typecheck`  | `tsc --noEmit`                                                                                   |
-| `pnpm test`       | vitest (shim oracle, gpu unit tests, static WGSL validation, gameplay unit tests)                |
-| `pnpm check`      | `fmt:check` + `lint` + `typecheck` + `test` (local pre-push gate)                                |
-| `pnpm check:wgsl` | Static WGSL compilation/semantic validation (`wgslender.validate()`) + `smoothstep` edge guard   |
-| `pnpm build`      | typecheck + production build                                                                     |
-| `pnpm test:e2e`   | Playwright on `pnpm preview`; build first                                                        |
-| `pnpm bench`      | Alternating benchmarks (`scripts/bench.mjs`, server running; `--uncapped`, `--dpr`, `--variant`) |
-| `pnpm fmt`        | oxfmt; format-only commits separately                                                            |
+| Command           | Purpose                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`        | Vite dev server                                                                                                           |
+| `pnpm typecheck`  | `tsc --noEmit`                                                                                                            |
+| `pnpm test`       | vitest (shim oracle, gpu unit tests, static WGSL validation, gameplay unit tests)                                         |
+| `pnpm check`      | `fmt:check` + `lint` + `typecheck` + `test` (local pre-push gate)                                                         |
+| `pnpm check:wgsl` | Static WGSL compilation/semantic validation (`wgslender.validate()`) + `ranlexer/wgsl` AST lint & layout reflection guard |
+| `pnpm build`      | typecheck + production build                                                                                              |
+| `pnpm test:e2e`   | Playwright on `pnpm preview`; build first                                                                                 |
+| `pnpm bench`      | Alternating benchmarks (`scripts/bench.mjs`, server running; `--uncapped`, `--dpr`, `--variant`)                          |
+| `pnpm fmt`        | oxfmt; format-only commits separately                                                                                     |
 
 Debug: `?noaudio=1` mute, `?dynres=0` disable dynamic resolution, `?q=<tier>` quality tier, `?cells=<meters>` static scene chunk merge size (0 = no chunking, default 24, see `world/level.ts`); `window.__stats()` frame stats, `window.__G` game context.
 
